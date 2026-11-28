@@ -74,4 +74,49 @@ struct NotificationWiringTests {
         #expect(granted)
         #expect(await scheduling.pendingRequests() == scheduled)
     }
+
+    @Test("A grant the user refuses runs no scheduling pass")
+    func refusedGrantRunsNoPass() async throws {
+        let counter = PassCounter()
+        let base = DebugNotificationScheduling(status: .notDetermined, requestOutcome: .deny)
+        let seam = NotificationGrantPassSeam(base: base) { await counter.bump() }
+
+        let granted = try await seam.requestAuthorization()
+
+        #expect(!granted)
+        #expect(await counter.count == 0)
+        #expect(await base.authorizationStatus() == .denied)
+    }
+
+    @Test("A request that throws runs no scheduling pass and still throws")
+    func failedGrantRequestRunsNoPass() async throws {
+        let counter = PassCounter()
+        let base = DebugNotificationScheduling(status: .notDetermined, requestOutcome: .fail)
+        let seam = NotificationGrantPassSeam(base: base) { await counter.bump() }
+
+        await #expect(throws: DebugNotificationScheduling.RequestFailed.self) {
+            _ = try await seam.requestAuthorization()
+        }
+        #expect(await counter.count == 0)
+    }
+
+    @Test("A grant runs the pass once, and the seam forwards actions to the one consumer stream")
+    func grantRunsPassOnceAndForwardsActions() async throws {
+        let counter = PassCounter()
+        let base = DebugNotificationScheduling(status: .notDetermined, requestOutcome: .grant)
+        let seam = NotificationGrantPassSeam(base: base) { await counter.bump() }
+
+        #expect(try await seam.requestAuthorization())
+        #expect(await counter.count == 1)
+
+        let contactId = UUID()
+        base.send(.snooze(contactId))
+        var iterator = seam.actions.makeAsyncIterator()
+        #expect(await iterator.next() == .snooze(contactId))
+    }
+}
+
+private actor PassCounter {
+    private(set) var count = 0
+    func bump() { count += 1 }
 }
