@@ -327,7 +327,7 @@ struct ContactDetailViewModelTests {
         let message = ChannelAction.openedAnnouncement(channel: .whatsapp, name: "Leia Organa")
         #expect(message == "Opened WhatsApp for Leia Organa. Marked caught up")
         #expect(ChannelAction.openedAnnouncement(channel: .phoneCall, name: "Leia Organa") == nil)
-        #expect(ChannelAction.openedAnnouncement(channel: .faceTime, name: "Leia Organa") == nil)
+        #expect(ChannelAction.openedAnnouncement(channel: .facetime, name: "Leia Organa") == nil)
 
         RowActionAnnouncer().fire(
             message ?? "",
