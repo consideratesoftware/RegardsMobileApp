@@ -135,4 +135,61 @@ struct OverdueViewModelTests {
 
         #expect(viewModel.rows.map(\.contactId) == [overdue.id])
     }
+
+    // MARK: - Next digest time (TF-07g, §10 item 1)
+
+    private static func cadenceRow(
+        _ contact: Contact, at date: Date, state: ReminderState = .pending
+    ) -> ScheduledReminder {
+        ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: contact.id, kind: .cadence),
+            contactId: contact.id,
+            kind: .cadence,
+            scheduledFor: date,
+            osNotificationId: "cadence-\(contact.id.uuidString)",
+            state: state
+        )
+    }
+
+    @Test("The next digest time is the earliest pending cadence slot ahead among listed overdue contacts")
+    func nextDigestIsTheEarliestListedSlotAhead() async {
+        let now = OverdueViewModelActionTests.now
+        let long = now.addingTimeInterval(-30 * 86_400)
+        let first = OverdueViewModelActionTests.overdueContact(lastInteractedAt: long)
+        let second = OverdueViewModelActionTests.overdueContact(lastInteractedAt: long)
+        let due = OverdueViewModelActionTests.overdueContact(lastInteractedAt: long)
+        let onTrack = OverdueViewModelActionTests.overdueContact(lastInteractedAt: now)
+        let contacts = StubContactRepository([first, second, due, onTrack])
+        let reminders = StubReminderRepository([
+            Self.cadenceRow(first, at: now.addingTimeInterval(7_200)),
+            Self.cadenceRow(second, at: now.addingTimeInterval(3_600)),
+            // Due but not yet marked fired, and a contact Overdue doesn't list: neither is the next digest.
+            Self.cadenceRow(due, at: now.addingTimeInterval(-60)),
+            Self.cadenceRow(onTrack, at: now.addingTimeInterval(1_800)),
+        ], schedule: contacts)
+        let viewModel = OverdueViewModelActionTests.viewModel(contacts: contacts, reminders: reminders)
+
+        await viewModel.load()
+
+        #expect(viewModel.rows.count == 3)
+        #expect(viewModel.nextDigestDate == now.addingTimeInterval(3_600))
+        #expect(viewModel.nextDigestLabel == ContactDetailViewModel.nextReminderText(
+            for: now.addingTimeInterval(3_600), now: now, calendar: .current))
+    }
+
+    @Test("Overdue shows no next digest time once every listed contact's reminder has fired")
+    func noNextDigestWhenEveryReminderFired() async {
+        let now = OverdueViewModelActionTests.now
+        let contact = OverdueViewModelActionTests.overdueContact(lastInteractedAt: now.addingTimeInterval(-30 * 86_400))
+        let contacts = StubContactRepository([contact])
+        let reminders = StubReminderRepository(
+            [Self.cadenceRow(contact, at: now.addingTimeInterval(-3_600), state: .fired)], schedule: contacts)
+        let viewModel = OverdueViewModelActionTests.viewModel(contacts: contacts, reminders: reminders)
+
+        await viewModel.load()
+
+        #expect(viewModel.rows.map(\.contactId) == [contact.id])
+        #expect(viewModel.nextDigestDate == nil)
+        #expect(viewModel.nextDigestLabel == nil)
+    }
 }

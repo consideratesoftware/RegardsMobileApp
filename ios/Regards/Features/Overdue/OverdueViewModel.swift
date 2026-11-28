@@ -41,6 +41,10 @@ public struct OverdueRowState: Sendable, Identifiable, Equatable {
 public final class OverdueViewModel {
 
     public private(set) var rows: [OverdueRowState] = []
+    /// Each contact's earliest pending cadence `scheduledFor`, from the same
+    /// snapshot as `rows`. `nextDigestDate` reads it against `rows`, so a
+    /// row removed on Caught up or Snooze drops its time at once.
+    private var pendingCadenceSlots: [UUID: Date] = [:]
     private(set) var loadState: RegardsLoadState = .loading
 
     private let contacts: any ContactRepository
@@ -131,6 +135,7 @@ public final class OverdueViewModel {
                 // newer state with what it read before.
                 self.loadGeneration += 1
                 self.rows = self.overdueRows(from: snapshot)
+                self.pendingCadenceSlots = Self.pendingCadenceSlots(in: snapshot)
                 self.loadState = .loaded
             }
             // The stream ended on its own — GRDB's `onError` finished it, or
@@ -156,12 +161,14 @@ public final class OverdueViewModel {
             let snapshot = try await reminders.fetchSchedule()
             guard generation == loadGeneration else { return }
             rows = overdueRows(from: snapshot)
+            pendingCadenceSlots = Self.pendingCadenceSlots(in: snapshot)
             loadState = .loaded
         } catch {
             guard generation == loadGeneration else { return }
             let errorType = String(describing: type(of: error))
             Self.log.error("failed to load the schedule: \(errorType, privacy: .public)")
             rows = []
+            pendingCadenceSlots = [:]
             loadState = .failed
         }
     }
@@ -350,6 +357,28 @@ public final class OverdueViewModel {
     }
 
     public var overdueCount: Int { rows.count }
+
+    /// When the next reminder for a listed contact fires (§10 item 1, R11):
+    /// the earliest pending cadence slot still ahead of `clock()`. Nil when
+    /// no listed contact has one, for example once the digest has fired.
+    public var nextDigestDate: Date? {
+        let now = clock()
+        return rows.compactMap { pendingCadenceSlots[$0.contactId] }.filter { $0 > now }.min()
+    }
+
+    /// `nextDigestDate` in Contact Detail's Next reminder format.
+    public var nextDigestLabel: String? {
+        nextDigestDate.map { ContactDetailViewModel.nextReminderText(for: $0, now: clock(), calendar: calendar) }
+    }
+
+    private static func pendingCadenceSlots(in snapshot: ScheduleSnapshot) -> [UUID: Date] {
+        Dictionary(
+            snapshot.reminders
+                .filter { $0.state == .pending && $0.kind == .cadence }
+                .map { ($0.contactId, $0.scheduledFor) },
+            uniquingKeysWith: { min($0, $1) }
+        )
+    }
 
     static let log = RegardsLogger.feature("Overdue")
 

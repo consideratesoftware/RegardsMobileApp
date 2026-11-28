@@ -161,6 +161,20 @@ public struct OverdueScreen: View {
             if !viewModel.otherRows.isEmpty {
                 rowSection(for: viewModel.otherRows, header: "Others · overdue")
             }
+            // Re-evaluated at that time, so the footer moves on or hides
+            // itself when the reminder fires while the screen stays open.
+            if let date = viewModel.nextDigestDate {
+                TimelineView(.explicit([date])) { _ in
+                    if let label = viewModel.nextDigestLabel {
+                        Text("Next reminder: \(label)")
+                            .font(.footnote)
+                            .foregroundStyle(RegardsDS.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("overdue.next-reminder")
+                    }
+                }
+                .plainListRow(topPadding: 12)
+            }
         }
     }
 
