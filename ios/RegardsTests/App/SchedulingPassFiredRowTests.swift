@@ -261,8 +261,8 @@ struct SchedulingPassFiredRowTests {
     /// to a pending one for the next slot. The hold must also check that the
     /// row belongs to the current cycle: this fails if "fired" alone holds.
     /// Its stored cycle (06-03 18:30, the overdue time it joined the slot at) is stale too, so this also fails
-    /// if a non-nil cycle alone counts as proof that the row follows the current anchor; slice 4's P6 fix must
-    /// keep it green.
+    /// if a non-nil cycle alone counts as proof that the row follows the current anchor. It guards the P6
+    /// stamp (anchor before the stored cycle) against holding too much.
     @Test(
         "An old cycle's fired row is replaced once the new cycle is overdue",
         arguments: RepositoryContractBackend.allCases

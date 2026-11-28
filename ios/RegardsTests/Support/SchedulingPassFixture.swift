@@ -118,6 +118,10 @@ actor CountingReminderRepository: ReminderRepository {
 ///
 /// The mock backend carries its seed cast, which the pass schedules too, so
 /// assertions look rows up by the test's own contact ids.
+///
+/// `scheduling: true` hands the pass a `ScriptedNotifications` (authorized) as
+/// `notifications`, on `notificationClock` or else the pass clock. The fake's
+/// clock is the instant iOS reads at each add. Otherwise the pass makes no OS calls.
 struct PassFixture {
     static let zone = "America/New_York"
 
@@ -125,6 +129,7 @@ struct PassFixture {
     let reminders: CountingReminderRepository
     let clock: MutableClock
     let pass: SchedulingPass
+    let notifications: ScriptedNotifications?
 
     init(
         backend: RepositoryContractBackend,
@@ -132,21 +137,30 @@ struct PassFixture {
         window: ReminderWindow = PassFixture.eveningWindow(),
         occasions: @escaping @Sendable ([Contact]) async -> [ContactOccasion] = { _ in [] },
         upsertGate: AsyncGate? = nil,
-        interactions: (any InteractionRepository)? = nil
+        interactions: (any InteractionRepository)? = nil,
+        scheduling: Bool = false,
+        notificationClock: (@Sendable () -> Date)? = nil,
+        failUpsertsForContact: UUID? = nil
     ) async throws {
         let repositories = try backend.makeRepositories()
         try await repositories.window.saveGlobal(window)
         let clock = MutableClock(Self.at(now))
-        let reminders = CountingReminderRepository(repositories.reminders, upsertGate: upsertGate)
+        let reminders = CountingReminderRepository(
+            repositories.reminders, upsertGate: upsertGate, failUpsertsForContact: failUpsertsForContact)
+        let notifications = scheduling
+            ? ScriptedNotifications(status: .authorized, clock: notificationClock ?? { clock.now() })
+            : nil
         self.repositories = repositories
         self.reminders = reminders
         self.clock = clock
+        self.notifications = notifications
         self.pass = SchedulingPass(
             reminders: reminders,
             contacts: repositories.contacts,
             interactions: interactions ?? repositories.interactions,
             window: repositories.window,
             occasions: occasions,
+            notifications: notifications,
             clock: { clock.now() }
         )
     }
@@ -268,4 +282,28 @@ func makeScheduler(
         occasions: { _ in [] },
         clock: clock
     )
+}
+
+// MARK: - Notification helpers
+
+extension PassFixture {
+    /// The OS request id of a contact's row of `kind` (§9 contract 5).
+    static func requestId(_ contact: Contact, _ kind: ReminderKind = .cadence) -> String {
+        "contact-\(contact.id.uuidString)-\(kind.rawValue)"
+    }
+
+    /// The fake handed to the pass. Fails the test when the fixture was built without `scheduling`.
+    func scheduler() throws -> ScriptedNotifications {
+        try #require(notifications, "build the fixture with scheduling: true")
+    }
+
+    /// `schedule` calls naming `identifier`, in order.
+    func scheduleCalls(_ identifier: String) async throws -> [ReminderNotificationRequest] {
+        try await scheduler().scheduleCalls.filter { $0.identifier == identifier }
+    }
+
+    /// The pending request with `identifier`, if any.
+    func pendingRequest(_ identifier: String) async throws -> ReminderNotificationRequest? {
+        try await scheduler().pendingRequests().first { $0.identifier == identifier }
+    }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UserNotifications
 @testable import Regards
 
 /// TF-08 slice 2. The default tap on a delivered notification only routes.
@@ -70,6 +71,46 @@ struct NotificationOpenedRoutingTests {
 
         try await Helpers.expectUntouched(harness, contact)
         #expect(try await harness.scheduler.pendingSnoozeDate(contactId: contact.id) == nil)
+    }
+
+    /// End to end: requests built by the real planner and the adapter's `makeRequest`, decoded by the
+    /// adapter's response decoder, then routed. A single-contact request names its contact; a digest
+    /// names nobody and lands on the Overdue root.
+    /// Mutation: `makeRequest` writes the contact id under another `userInfo` key → the single-contact
+    /// tap decodes to `.opened(nil)`.
+    @Test(
+        "A tap on a request the planner built routes as the planner meant",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func plannedRequestsRouteThroughTheResponseDecoder(backend: RepositoryContractBackend) async throws {
+        let harness = try await Helpers.readyHarness(backend: backend)
+        let single = try await Helpers.seed(harness, id: 644, suffix: "tap-single")
+        let first = try await Helpers.seed(harness, id: 645, suffix: "tap-digest-a")
+        let second = try await Helpers.seed(harness, id: 646, suffix: "tap-digest-b")
+        let slot = Helpers.now.addingTimeInterval(86_400)
+        func cadenceRow(_ contact: Contact, at date: Date) -> ScheduledReminder {
+            ScheduledReminder(
+                id: SchedulingPass.reminderID(contactId: contact.id, kind: .cadence), contactId: contact.id,
+                kind: .cadence, scheduledFor: date, osNotificationId: "contact-\(contact.id.uuidString)-cadence")
+        }
+        let rows = [cadenceRow(single, at: slot.addingTimeInterval(3_600)), cadenceRow(first, at: slot),
+                    cadenceRow(second, at: slot)]
+        let names = Dictionary(uniqueKeysWithValues: [single, first, second].map { ($0.id, $0.displayName) })
+        let requests = SchedulingPass.notificationRequests(for: rows, names: names)
+        let singleRequest = try #require(requests.first { $0.kind == .cadence(contactId: single.id) })
+        let digest = try #require(requests.first { $0.kind == .digest })
+
+        for (request, expected) in [(singleRequest, Optional(single.id)), (digest, nil)] {
+            let built = UserNotificationsAdapter.makeRequest(request, now: Helpers.now)
+            let action = UserNotificationsAdapter.action(
+                identifier: UNNotificationDefaultActionIdentifier, userInfo: built.content.userInfo)
+            #expect(action == .opened(expected))
+            let router = RegardsIntentRouter()
+            await harness.launch.handleNotificationAction(try #require(action), router: router)
+            let routed = try #require(router.request)
+            #expect(routed.tab == .overdue)
+            #expect(routed.contactId == expected)
+        }
     }
 
     @Test("A default tap before the app is ready is dropped")

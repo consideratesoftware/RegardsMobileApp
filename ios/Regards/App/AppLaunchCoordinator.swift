@@ -129,8 +129,8 @@ final class AppLaunchCoordinator {
     // there's no external write-protection guarantee to restore.
     @ObservationIgnored let dependencies: Dependencies?
     /// `dependencies.notifications`, or the DEBUG mock launch's fake, which
-    /// has no `Dependencies`. Settings reads it for permission state.
-    @ObservationIgnored let notifications: (any NotificationScheduling)?
+    /// has no `Dependencies`. Read through `notifications` (+Notifications).
+    @ObservationIgnored let notificationSeam: (any NotificationScheduling)?
     /// The single consumer of `notifications.actions`, started once per
     /// process (AppLaunchCoordinator+Notifications.swift).
     @ObservationIgnored var notificationActionTask: Task<Void, Never>?
@@ -168,14 +168,14 @@ final class AppLaunchCoordinator {
     init(dependencies: Dependencies) {
         self.phase = .loading
         self.dependencies = dependencies
-        self.notifications = dependencies.notifications
+        self.notificationSeam = dependencies.notifications
     }
 
 #if DEBUG
     init(dependencies: Dependencies, testingPhase: Phase) {
         self.phase = testingPhase
         self.dependencies = dependencies
-        self.notifications = dependencies.notifications
+        self.notificationSeam = dependencies.notifications
         self.didStart = true
     }
 #endif
@@ -189,7 +189,7 @@ final class AppLaunchCoordinator {
         self.phase = .loading
         self.runtime = mockRuntime
         self.dependencies = nil
-        self.notifications = notifications
+        self.notificationSeam = notifications
         self.didStart = true
     }
 
@@ -206,7 +206,8 @@ final class AppLaunchCoordinator {
                     let environment = try await Task.detached(priority: .userInitiated) {
                         try ProductionRepositoryFactory.makeFileBackedEnvironment()
                     }.value
-                    return try await AppRuntime.makeProduction(environment: environment)
+                    return try await AppRuntime.makeProduction(
+                        environment: environment, notifications: UserNotificationsAdapter.shared)
                 },
                 contactsSource: CNContactsSource(),
                 clock: { Date() },
@@ -369,7 +370,7 @@ final class AppLaunchCoordinator {
             return
         }
 
-        advanceToStarterStep()
+        await advanceAfterImport()
     }
 
     func continueWithoutContacts() async {
@@ -458,7 +459,7 @@ final class AppLaunchCoordinator {
             return
         }
 
-        advanceToStarterStep()
+        await advanceAfterImport()
     }
 
     /// R35 made a single row's write failure non-throwing — logged and
@@ -485,7 +486,7 @@ final class AppLaunchCoordinator {
     /// The starter step's Done and Skip (TF-11), through the "Finish setup"
     /// path. A failed save returns to the Contacts step's "Finish setup".
     func finishOnboarding() async {
-        guard phase == .onboarding, onboardingStep == .starter, runtime != nil, !isImporting else { return }
+        guard phase == .onboarding, onboardingStep.completesOnboarding, runtime != nil, !isImporting else { return }
         onboardingCompletionPending = true
         await continueWithoutContacts()
         if phase != .ready { onboardingStep = .contacts }

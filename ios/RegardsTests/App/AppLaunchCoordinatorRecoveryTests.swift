@@ -245,7 +245,8 @@ struct AppLaunchCoordinatorRecoveryTests {
             window: MockRepositories.defaultWindow,
             userCalendar: calendar,
             clock: { Self.now },
-            occasions: { _ in [] }
+            occasions: { _ in [] },
+            notifications: nil
         )
     }
 

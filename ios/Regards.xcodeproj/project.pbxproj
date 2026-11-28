@@ -17,6 +17,7 @@
 		07652D6EACC9086F53177FC3 /* AppLaunchCoordinatorDefaultChannelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602212C4A2AE43E53B85720F /* AppLaunchCoordinatorDefaultChannelTests.swift */; };
 		0815A1A47A5CC93B518AF1DC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 576F4E6A2792FA1CDCE73454 /* Assets.xcassets */; };
 		0D9F6D68E95C990A88436829 /* UpcomingViewModelRaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A032C37BB9536A4B49D799 /* UpcomingViewModelRaceTests.swift */; };
+		0F51484C4517D05E1BA79A0C /* ScreensAccessibilityTests+NotificationStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D914ABF4F5F7ABF56A9A460 /* ScreensAccessibilityTests+NotificationStep.swift */; };
 		0F5E6EC8CFAE9AF2AFFB2460 /* AccessibilityAdaptiveLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB3CF306CE30CEC43F02ACC /* AccessibilityAdaptiveLayout.swift */; };
 		0FEA06BF27917BB5A18D3D30 /* UpcomingViewModelStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F90D6F679A5D94DE1A45302 /* UpcomingViewModelStateTests.swift */; };
 		1047270A81B933694BD9B8F8 /* DatabaseMigratorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F801281CA1EC0111165A9B8 /* DatabaseMigratorTests.swift */; };
@@ -65,6 +66,7 @@
 		3E11B6A82AE271F7A0D0AFAC /* DefaultChannelContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D93712E8DFCB65AF62CC382 /* DefaultChannelContractTests.swift */; };
 		3F41DC0E58374974EDAA29C9 /* SchedulingPassCaughtUpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABBA009B745C8E8BB5DD68B1 /* SchedulingPassCaughtUpTests.swift */; };
 		3F6DC0DB288028F70A255584 /* StarterContactsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44DB3CC465DD48A5112C4E91 /* StarterContactsScreen.swift */; };
+		409A73C5C97AD5B63936E280 /* SchedulingPassNotificationPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85683C263B0A7063A7383EB8 /* SchedulingPassNotificationPlannerTests.swift */; };
 		41104597B6F35D584519B9AE /* RegardsNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 843338B9ADB21D66831CBD33 /* RegardsNavigation.swift */; };
 		420D99B905258F36BAA53237 /* ContactRepositoryValidationContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7BAFAF663E3C29B2AA69355 /* ContactRepositoryValidationContractTests.swift */; };
 		4259270440C964E040D9BE4D /* AllContactsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D76123545E584E57C62C887 /* AllContactsViewModelTests.swift */; };
@@ -78,7 +80,6 @@
 		46BDE040140A2537136D6D43 /* OverdueViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00E53F04678C9EC8FC3E2C3 /* OverdueViewModelTests.swift */; };
 		471A6E656E760A2A289E16D0 /* Contact+Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8343690FABEA01958056C82 /* Contact+Accessibility.swift */; };
 		480ADB8111662E1E1846371C /* DuplicateDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C323AA4C4A8ED52B96B70D7 /* DuplicateDetectorTests.swift */; };
-		4ADC1DA1F8105819644CA0FA /* NotificationCallerGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF960DCF1CFBA791F6A75D44 /* NotificationCallerGateTests.swift */; };
 		4B668D6DFA64D62381BB7324 /* SchedulingPassSnoozeCalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A40C514B390F4D2E4D15531 /* SchedulingPassSnoozeCalendarTests.swift */; };
 		4D50819664D5008945EC9D15 /* CadenceDescriptorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 069B04546D68874FB8492E5F /* CadenceDescriptorTests.swift */; };
 		4DC3FCCE2BE3579953F30E74 /* ContactValueAccessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0F1602FA69250B09439710 /* ContactValueAccessibility.swift */; };
@@ -98,6 +99,7 @@
 		5D36A7874AE199580C968218 /* UpcomingViewModel+Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA572793D3C00A1A6C26838A /* UpcomingViewModel+Formatting.swift */; };
 		5D6FB5A12729EF021C9D04DC /* DayOfWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3C46E8CED7412E12D16392 /* DayOfWeek.swift */; };
 		5EF2B954605E25F062B36C40 /* OnboardingAccessibilityEffectsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5535E603517DD36100438771 /* OnboardingAccessibilityEffectsTests.swift */; };
+		5FA7C44F3B0A5633F220AC25 /* OnboardingNotificationsScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9040F99DED44ABE984D24E26 /* OnboardingNotificationsScreenTests.swift */; };
 		607728A371DB3C42AE7707DC /* AppLaunchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF37C281EC11771129182D9C /* AppLaunchCoordinator.swift */; };
 		61121F1874E9A98316873732 /* ScheduleFetchContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81904B579CDF5680DC996C17 /* ScheduleFetchContractTests.swift */; };
 		612D14E2C0A4D65F50DB4C52 /* InteractionLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F35FFABA2F385B00DA6FAC7 /* InteractionLogging.swift */; };
@@ -106,8 +108,10 @@
 		634D7738559553C47AAAD8A5 /* StarterContactsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30EA0721D0E9460F2AD564B4 /* StarterContactsViewModel.swift */; };
 		642A6B9C73657D97CF22CB14 /* RegardsApp+ViewModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D7968D3C4F277905163294 /* RegardsApp+ViewModifiers.swift */; };
 		659508D920B26092B4F3B910 /* OverdueViewModelOpenChannelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84321DC5D2E361E13E6CB418 /* OverdueViewModelOpenChannelTests.swift */; };
+		66C0B6DEFE3C5D6A4F1FAA1F /* AppLaunchCoordinatorNotificationStepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8D909458E5E2359F5580AE7 /* AppLaunchCoordinatorNotificationStepTests.swift */; };
 		66F6609E3BEBF32932BBA054 /* AppLaunchCoordinatorImportFailureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40F36D00920F373317A664A /* AppLaunchCoordinatorImportFailureTests.swift */; };
 		6734B0E2612FBD640782D869 /* MergeDuplicatesViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 282A9FA27C27C33B29E89167 /* MergeDuplicatesViewModel.swift */; };
+		6B0B71E8CBC9E2E4770BFB6D /* NotificationWiringTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B250FE5DF1D8C80B7F59FE4D /* NotificationWiringTests.swift */; };
 		6BDBCCAB29C3A16FAE2A7310 /* Repositories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6503B3BB978A8B62DEF9F730 /* Repositories.swift */; };
 		6C557EB0EBEA7FD4A7C058BB /* RegardsSegmentedControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = C944612D292E51EDBE75D2D4 /* RegardsSegmentedControl.swift */; };
 		6C59100FB3E0AFC19E83EBAF /* DatabaseMigratorV5Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE44E520A0F825D29EE39BAA /* DatabaseMigratorV5Tests.swift */; };
@@ -148,6 +152,7 @@
 		89AFC1B2598F645EFC30F244 /* CancellableBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9429573F87B0DEC54F1099B6 /* CancellableBox.swift */; };
 		89B44E98910D79F72FE1CCDC /* UpcomingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858D00E29EA76BF067B5CF33 /* UpcomingViewModel.swift */; };
 		89E654766C446D32758871CD /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 07DFCE9573BE0729618E8E9F /* PrivacyInfo.xcprivacy */; };
+		8A14C969E67B6A52AB54DFF4 /* DefaultChannelNotificationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D12CBAE8C52F812CB516FC3B /* DefaultChannelNotificationTests.swift */; };
 		8A4B3D3EAD4926C9111667B5 /* SchedulingPassCancellationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E92261F2C5BB319C26042E /* SchedulingPassCancellationTests.swift */; };
 		8A5241F35FD827211755D5F9 /* Channel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13E842ECF76B44914750B2A /* Channel.swift */; };
 		8AB2F404FE525C0D7F43A21C /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0950902FF5E235B5FB5F695E /* SettingsScreen.swift */; };
@@ -159,6 +164,7 @@
 		8FE57C05706DB9DF84A51CA2 /* ChannelGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34C83038855D3F5D94D87075 /* ChannelGlyph.swift */; };
 		91AA22329B690A59D62757E8 /* SchedulingPassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B64397CFE1EC38502A0F6B7F /* SchedulingPassTests.swift */; };
 		9231B5BB5919CC130787145A /* AllContactsScreenReconciliationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879C79B7F43F0161D326FDC0 /* AllContactsScreenReconciliationTests.swift */; };
+		92A3E668EECAA61C8823F84A /* SchedulingPassNotificationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBD71853917C3D9388C53DB1 /* SchedulingPassNotificationTests.swift */; };
 		95985B0A2B1E3B341A104B3D /* OverdueScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA83CFB2493F560AB4FF030 /* OverdueScreen.swift */; };
 		967291AAE0550EFE7431FDD3 /* CadenceDescriptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD23D49A80EFB8405D107012 /* CadenceDescriptor.swift */; };
 		9756FE37241E597783BF280C /* WCAGContrast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9D3AD772EF6A6169CE51278 /* WCAGContrast.swift */; };
@@ -169,8 +175,10 @@
 		9B5B50E84C27E718BAB9279D /* RegardsTabRoot+StarterContacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F96EB014374551D674F554BF /* RegardsTabRoot+StarterContacts.swift */; };
 		9B66FB0D46991918A1DA760E /* DefaultChannelViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23616EB4655E3640085001E /* DefaultChannelViewModelTests.swift */; };
 		9C21800EF35738C4209D8A07 /* RegardsTabRoot+ReminderWindows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8726A1F1905B5171325F4C3C /* RegardsTabRoot+ReminderWindows.swift */; };
+		9CD1C372B3E9560404BC51FE /* SchedulingPassNotificationDiffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE4E3294C2ADD1361A9B414 /* SchedulingPassNotificationDiffTests.swift */; };
 		9CE96DB402E3799B9C5B7003 /* NotificationPermissionViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D724A1BF06AFB2F71F85CA2 /* NotificationPermissionViewModelTests.swift */; };
 		9D872359157DA01ECDBB62A0 /* RepositoryFakes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0ABE512E2B05FB378890460 /* RepositoryFakes.swift */; };
+		9D8C7EB27A4F6685245B89F0 /* SchedulingPass+Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33F2060BD93921525715B9C /* SchedulingPass+Notifications.swift */; };
 		A014E843B51D4756241CEE84 /* MergeDuplicatesViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E06DD4E5622574D16D1559B7 /* MergeDuplicatesViewModelTests.swift */; };
 		A1E87B76C389D824AE7CD74D /* SettingsNotificationsHostingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E43C83076CB67828B7C40E17 /* SettingsNotificationsHostingTests.swift */; };
 		A4D82212A458F42B0030D583 /* DatabaseMigratorV4Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3327C7AC957F1135BB3FF4 /* DatabaseMigratorV4Tests.swift */; };
@@ -201,6 +209,7 @@
 		BBE8F66D8E022B86E8E4A1D6 /* RecordingDeepLinker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15847B57DBAD27D920978676 /* RecordingDeepLinker.swift */; };
 		BDFBC9B3DEA4BCB0B1E492C7 /* OverdueViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D86ADF0B31A3FC6974F389C /* OverdueViewModel.swift */; };
 		BE5D02DD089ECCAD940257DA /* ColorContrastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 046C9467DCBC3F837F1538AA /* ColorContrastTests.swift */; };
+		BF0876311095299E8B7CF353 /* OnboardingNotificationsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E232D0E14E9F8CDFF344A4A /* OnboardingNotificationsScreen.swift */; };
 		BF0DDFBC9797235B076928A9 /* AppLaunchArchivePersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02CF83C240B9A7DA03AB6E53 /* AppLaunchArchivePersistenceTests.swift */; };
 		BF1E714D2F33ABC6529B1823 /* ReminderWindowOverrideContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97947E73AD0975A89695E0FC /* ReminderWindowOverrideContractTests.swift */; };
 		BF2966B855ED03C360BFC2F8 /* NotificationPermissionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 912C65B12865EEB131803362 /* NotificationPermissionViewModel.swift */; };
@@ -313,6 +322,7 @@
 		0950902FF5E235B5FB5F695E /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
 		0B718FFDD5767AE98D80A1EF /* ContactAccessibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactAccessibilityTests.swift; sourceTree = "<group>"; };
 		0F801281CA1EC0111165A9B8 /* DatabaseMigratorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseMigratorTests.swift; sourceTree = "<group>"; };
+		0FE4E3294C2ADD1361A9B414 /* SchedulingPassNotificationDiffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulingPassNotificationDiffTests.swift; sourceTree = "<group>"; };
 		10AFB91724C972036043E115 /* RegardsIntentRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegardsIntentRouterTests.swift; sourceTree = "<group>"; };
 		11810902C3217ECA1F287118 /* ContactsSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsSource.swift; sourceTree = "<group>"; };
 		11E0102D9499D35503808FA5 /* AppLaunchCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLaunchCoordinatorTests.swift; sourceTree = "<group>"; };
@@ -328,6 +338,7 @@
 		1BBBEA1C5E37978D1F64D781 /* ScreensAccessibilityTests+DefaultChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreensAccessibilityTests+DefaultChannel.swift"; sourceTree = "<group>"; };
 		1C1D42ECD5853B0E9AC5413D /* UserNotificationsAdapterRequestTests+ContactId.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserNotificationsAdapterRequestTests+ContactId.swift"; sourceTree = "<group>"; };
 		1D391EC6269B1A1F6020933D /* ReminderWindowsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderWindowsScreen.swift; sourceTree = "<group>"; };
+		1D914ABF4F5F7ABF56A9A460 /* ScreensAccessibilityTests+NotificationStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreensAccessibilityTests+NotificationStep.swift"; sourceTree = "<group>"; };
 		1E4A9258C35656EBBD01F3D2 /* AppLaunchCoordinator+Onboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppLaunchCoordinator+Onboarding.swift"; sourceTree = "<group>"; };
 		1EBAEAC8C5F2751C38594416 /* OnboardingConceptScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingConceptScreen.swift; sourceTree = "<group>"; };
 		1F689971BE4DBB05FA8657B6 /* DefaultChannelViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefaultChannelViewModel.swift; sourceTree = "<group>"; };
@@ -436,6 +447,7 @@
 		8422BFBA98540419934AFFB6 /* RegardsAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegardsAppIntents.swift; sourceTree = "<group>"; };
 		84321DC5D2E361E13E6CB418 /* OverdueViewModelOpenChannelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverdueViewModelOpenChannelTests.swift; sourceTree = "<group>"; };
 		843338B9ADB21D66831CBD33 /* RegardsNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegardsNavigation.swift; sourceTree = "<group>"; };
+		85683C263B0A7063A7383EB8 /* SchedulingPassNotificationPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulingPassNotificationPlannerTests.swift; sourceTree = "<group>"; };
 		858D00E29EA76BF067B5CF33 /* UpcomingViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpcomingViewModel.swift; sourceTree = "<group>"; };
 		8660B33741B4961FAB6E2884 /* DatabaseMigrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseMigrator.swift; sourceTree = "<group>"; };
 		86A6A21C2DCA33AADA047708 /* ContactsReconcilerResilienceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsReconcilerResilienceTests.swift; sourceTree = "<group>"; };
@@ -445,8 +457,10 @@
 		8C323AA4C4A8ED52B96B70D7 /* DuplicateDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateDetectorTests.swift; sourceTree = "<group>"; };
 		8D76123545E584E57C62C887 /* AllContactsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AllContactsViewModelTests.swift; sourceTree = "<group>"; };
 		8E0FFD3AB5B457701C2773E4 /* MutableClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MutableClock.swift; sourceTree = "<group>"; };
+		8E232D0E14E9F8CDFF344A4A /* OnboardingNotificationsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingNotificationsScreen.swift; sourceTree = "<group>"; };
 		8F90D6F679A5D94DE1A45302 /* UpcomingViewModelStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpcomingViewModelStateTests.swift; sourceTree = "<group>"; };
 		9012876C74CD19927B53370F /* SchedulingPassRunFullTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulingPassRunFullTests.swift; sourceTree = "<group>"; };
+		9040F99DED44ABE984D24E26 /* OnboardingNotificationsScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingNotificationsScreenTests.swift; sourceTree = "<group>"; };
 		912C65B12865EEB131803362 /* NotificationPermissionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPermissionViewModel.swift; sourceTree = "<group>"; };
 		9337143263D1CE0320C55554 /* RepositoriesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoriesTests.swift; sourceTree = "<group>"; };
 		93F66D1A796C1ADC15E58FD9 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
@@ -462,6 +476,7 @@
 		9F7FD5E0AF76BF4C9C09CD90 /* OnboardingFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlowView.swift; sourceTree = "<group>"; };
 		A0496D02B389DD5FAAF6CD67 /* ContactsImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsImporter.swift; sourceTree = "<group>"; };
 		A2F4670B031CE56CDA5A9152 /* LogOtherChannelSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogOtherChannelSheet.swift; sourceTree = "<group>"; };
+		A33F2060BD93921525715B9C /* SchedulingPass+Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SchedulingPass+Notifications.swift"; sourceTree = "<group>"; };
 		A3A5B86E2C444859AF9C274C /* ContactDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactDetailViewModel.swift; sourceTree = "<group>"; };
 		A3B9E81A3643CB7480549D8D /* AppLaunchCoordinator+DebugLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppLaunchCoordinator+DebugLaunch.swift"; sourceTree = "<group>"; };
 		A591319D2F55F5CC5A837F26 /* ReminderWindowsViewModelOverrideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderWindowsViewModelOverrideTests.swift; sourceTree = "<group>"; };
@@ -469,6 +484,7 @@
 		A789120A492E594593C32F96 /* ScheduleSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSnapshot.swift; sourceTree = "<group>"; };
 		A814573BE991E0A35C84653E /* ChannelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelCatalog.swift; sourceTree = "<group>"; };
 		A8C375ABFF83FEB8CDC70427 /* ReminderEngineMidnightGapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderEngineMidnightGapTests.swift; sourceTree = "<group>"; };
+		A8D909458E5E2359F5580AE7 /* AppLaunchCoordinatorNotificationStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLaunchCoordinatorNotificationStepTests.swift; sourceTree = "<group>"; };
 		AA0ED82A6D4AF73A19B55814 /* DatabaseMigratorV3Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseMigratorV3Tests.swift; sourceTree = "<group>"; };
 		ABBA009B745C8E8BB5DD68B1 /* SchedulingPassCaughtUpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulingPassCaughtUpTests.swift; sourceTree = "<group>"; };
 		ACAF82F1B446277BBAF4B1BD /* ScreensAccessibilityTests+Assertions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreensAccessibilityTests+Assertions.swift"; sourceTree = "<group>"; };
@@ -481,6 +497,7 @@
 		B13E842ECF76B44914750B2A /* Channel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Channel.swift; sourceTree = "<group>"; };
 		B1E67C1B927F6D7E8F58F9EF /* NotificationActionHandlingTests+Launch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotificationActionHandlingTests+Launch.swift"; sourceTree = "<group>"; };
 		B2493B33C517BB8115C32A4A /* InteractionLoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractionLoggingTests.swift; sourceTree = "<group>"; };
+		B250FE5DF1D8C80B7F59FE4D /* NotificationWiringTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationWiringTests.swift; sourceTree = "<group>"; };
 		B4B5E6620099016E635E9FB5 /* Contact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Contact.swift; sourceTree = "<group>"; };
 		B4E7DA965F6B235782ED5844 /* SchedulingPassOccasionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulingPassOccasionTests.swift; sourceTree = "<group>"; };
 		B57C28CA08D1BB3A9563C562 /* UpcomingViewModelWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpcomingViewModelWindowTests.swift; sourceTree = "<group>"; };
@@ -515,6 +532,7 @@
 		CB607CCCC040C3AD14A834A3 /* ScreensAccessibilityTests+ContactsAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreensAccessibilityTests+ContactsAccess.swift"; sourceTree = "<group>"; };
 		CB6E204DDDBDE42F14EB95FB /* Avatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Avatar.swift; sourceTree = "<group>"; };
 		CC2597D8561B07D85505D5CA /* OverdueRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverdueRow.swift; sourceTree = "<group>"; };
+		D12CBAE8C52F812CB516FC3B /* DefaultChannelNotificationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefaultChannelNotificationTests.swift; sourceTree = "<group>"; };
 		D178B179F7E4FDEF2E3C5577 /* OverdueMembershipWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverdueMembershipWindowTests.swift; sourceTree = "<group>"; };
 		D2CC9BCC1E60EC505A655ACE /* ContactDetailViewModelWindowGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactDetailViewModelWindowGateTests.swift; sourceTree = "<group>"; };
 		D41F30FBE59A2C13DD47309A /* RegardsLoadStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegardsLoadStateTests.swift; sourceTree = "<group>"; };
@@ -545,10 +563,10 @@
 		E9201CCAEE0C75CB1D57FB65 /* RowActionAccessibilityEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowActionAccessibilityEffects.swift; sourceTree = "<group>"; };
 		EA3C46E8CED7412E12D16392 /* DayOfWeek.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayOfWeek.swift; sourceTree = "<group>"; };
 		EA572793D3C00A1A6C26838A /* UpcomingViewModel+Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UpcomingViewModel+Formatting.swift"; sourceTree = "<group>"; };
+		EBD71853917C3D9388C53DB1 /* SchedulingPassNotificationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulingPassNotificationTests.swift; sourceTree = "<group>"; };
 		EEA29F14385740AA99CD1AF6 /* ChannelActionPhraseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelActionPhraseTests.swift; sourceTree = "<group>"; };
 		EEAC7D0796929127167DE692 /* ReminderWindowsScreenAnnouncementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderWindowsScreenAnnouncementTests.swift; sourceTree = "<group>"; };
 		EF3327C7AC957F1135BB3FF4 /* DatabaseMigratorV4Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseMigratorV4Tests.swift; sourceTree = "<group>"; };
-		EF960DCF1CFBA791F6A75D44 /* NotificationCallerGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationCallerGateTests.swift; sourceTree = "<group>"; };
 		EFCB01A0AB276C59369DCF5F /* ContactRepositoryOverrideFallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactRepositoryOverrideFallbackTests.swift; sourceTree = "<group>"; };
 		F0554DB8A736749004658979 /* NotificationFakeParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFakeParityTests.swift; sourceTree = "<group>"; };
 		F0796D2167027FBCEF07289C /* ContactsReconciler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsReconciler.swift; sourceTree = "<group>"; };
@@ -763,6 +781,7 @@
 				44784660B920D198E5EFCB5A /* ScreensAccessibilityTests+Navigation.swift */,
 				7AAA351624691C85A8CD1799 /* ScreensAccessibilityTests+NoInventedTimes.swift */,
 				DEED67A526A2E67A56F9E0A6 /* ScreensAccessibilityTests+Notifications.swift */,
+				1D914ABF4F5F7ABF56A9A460 /* ScreensAccessibilityTests+NotificationStep.swift */,
 				1B4D4CD40D911D13AA4D2BFE /* ScreensAccessibilityTests+Onboarding.swift */,
 				81AAC5A27726A4A3B00D4A15 /* ScreensAccessibilityTests+PresentedSurfaces.swift */,
 				35F9A2DC2ADCBC31904F66FE /* ScreensAccessibilityTests+ReminderWindows.swift */,
@@ -791,6 +810,7 @@
 				DC86E18BA8994005B512DEA4 /* AppLaunchCoordinatorCompletionTests.swift */,
 				602212C4A2AE43E53B85720F /* AppLaunchCoordinatorDefaultChannelTests.swift */,
 				F40F36D00920F373317A664A /* AppLaunchCoordinatorImportFailureTests.swift */,
+				A8D909458E5E2359F5580AE7 /* AppLaunchCoordinatorNotificationStepTests.swift */,
 				449EA81E2DFB7533461CB9E7 /* AppLaunchCoordinatorOnboardingFlowTests.swift */,
 				B012902AB1F37B1756A73733 /* AppLaunchCoordinatorReconciliationTests.swift */,
 				C28CE29967E05F396B675AFC /* AppLaunchCoordinatorReconciliationTests+SchedulingPass.swift */,
@@ -799,8 +819,8 @@
 				C97F0CC9EFBD1158613E9519 /* AppRuntimeTests.swift */,
 				A77D67185D9D3AB9DDF06CBD /* NotificationActionHandlingTests.swift */,
 				B1E67C1B927F6D7E8F58F9EF /* NotificationActionHandlingTests+Launch.swift */,
-				EF960DCF1CFBA791F6A75D44 /* NotificationCallerGateTests.swift */,
 				9EE06EDE7221DB685CE9BA13 /* NotificationOpenedRoutingTests.swift */,
+				B250FE5DF1D8C80B7F59FE4D /* NotificationWiringTests.swift */,
 				DC16A190DA2644DE6DF69935 /* ReconciliationCoalescingTests.swift */,
 				10AFB91724C972036043E115 /* RegardsIntentRouterTests.swift */,
 				9628392A18BE56DFD931C1CC /* RootViewSceneActivationTests.swift */,
@@ -812,6 +832,9 @@
 				7037202B9A34D960362032D2 /* SchedulingPassFiredRowTests+Cycle.swift */,
 				7A0CE061C08AC8FBFDA1A751 /* SchedulingPassFiredRowTests+DST.swift */,
 				DDBBD586D0378FB4D7D4FC13 /* SchedulingPassFiredRowTests+Marking.swift */,
+				0FE4E3294C2ADD1361A9B414 /* SchedulingPassNotificationDiffTests.swift */,
+				85683C263B0A7063A7383EB8 /* SchedulingPassNotificationPlannerTests.swift */,
+				EBD71853917C3D9388C53DB1 /* SchedulingPassNotificationTests.swift */,
 				F46075CFC653012C9FA7E025 /* SchedulingPassOccasionRolloverTests.swift */,
 				B4E7DA965F6B235782ED5844 /* SchedulingPassOccasionTests.swift */,
 				9A9BDEDFCF463B218AA79A92 /* SchedulingPassOccasionTests+ZeroCapacity.swift */,
@@ -841,6 +864,7 @@
 			isa = PBXGroup;
 			children = (
 				1EBAEAC8C5F2751C38594416 /* OnboardingConceptScreen.swift */,
+				8E232D0E14E9F8CDFF344A4A /* OnboardingNotificationsScreen.swift */,
 				7DF5695280B533191F946271 /* OnboardingScreen.swift */,
 				44DB3CC465DD48A5112C4E91 /* StarterContactsScreen.swift */,
 				30EA0721D0E9460F2AD564B4 /* StarterContactsViewModel.swift */,
@@ -937,12 +961,14 @@
 				4C4A0E8A11015F4D928597C9 /* ContactDetailViewModelSnoozeTests.swift */,
 				6ECBEE4461B73A577811E570 /* ContactDetailViewModelTests.swift */,
 				D2CC9BCC1E60EC505A655ACE /* ContactDetailViewModelWindowGateTests.swift */,
+				D12CBAE8C52F812CB516FC3B /* DefaultChannelNotificationTests.swift */,
 				C23616EB4655E3640085001E /* DefaultChannelViewModelTests.swift */,
 				B2493B33C517BB8115C32A4A /* InteractionLoggingTests.swift */,
 				E06DD4E5622574D16D1559B7 /* MergeDuplicatesViewModelTests.swift */,
 				2BF733CEBB77D886C318D9F6 /* NeverContactedAnchorParityTests.swift */,
 				3D724A1BF06AFB2F71F85CA2 /* NotificationPermissionViewModelTests.swift */,
 				5535E603517DD36100438771 /* OnboardingAccessibilityEffectsTests.swift */,
+				9040F99DED44ABE984D24E26 /* OnboardingNotificationsScreenTests.swift */,
 				D178B179F7E4FDEF2E3C5577 /* OverdueMembershipWindowTests.swift */,
 				FFEAB693894E205010B8179E /* OverdueViewModelActionTests.swift */,
 				84321DC5D2E361E13E6CB418 /* OverdueViewModelOpenChannelTests.swift */,
@@ -1097,6 +1123,7 @@
 				D90D9B286906C7E1333B0DD6 /* SchedulingPass.swift */,
 				6F056BF9368FD29A330275FD /* SchedulingPass+Derivation.swift */,
 				CAAED9CE656C86B59537F936 /* SchedulingPass+Interactions.swift */,
+				A33F2060BD93921525715B9C /* SchedulingPass+Notifications.swift */,
 				BBCD234F80BF387EA1EC9CA6 /* SplashView.swift */,
 			);
 			path = App;
@@ -1276,6 +1303,7 @@
 				C11509CEA9F101B25238F948 /* AppLaunchCoordinatorCompletionTests.swift in Sources */,
 				07652D6EACC9086F53177FC3 /* AppLaunchCoordinatorDefaultChannelTests.swift in Sources */,
 				66F6609E3BEBF32932BBA054 /* AppLaunchCoordinatorImportFailureTests.swift in Sources */,
+				66C0B6DEFE3C5D6A4F1FAA1F /* AppLaunchCoordinatorNotificationStepTests.swift in Sources */,
 				445CA4A7984D005D6F318A0C /* AppLaunchCoordinatorOnboardingFlowTests.swift in Sources */,
 				829548017F5851DB6FE5B2FF /* AppLaunchCoordinatorReconciliationTests+SchedulingPass.swift in Sources */,
 				8C1DE13FD942E53BBE0B58CA /* AppLaunchCoordinatorReconciliationTests.swift in Sources */,
@@ -1318,6 +1346,7 @@
 				6C59100FB3E0AFC19E83EBAF /* DatabaseMigratorV5Tests.swift in Sources */,
 				70BDE3ED7D6ECD99828DE4A2 /* DeepLinkBuilderTests.swift in Sources */,
 				3E11B6A82AE271F7A0D0AFAC /* DefaultChannelContractTests.swift in Sources */,
+				8A14C969E67B6A52AB54DFF4 /* DefaultChannelNotificationTests.swift in Sources */,
 				9B66FB0D46991918A1DA760E /* DefaultChannelViewModelTests.swift in Sources */,
 				99AB35948075A597695E82D5 /* DispatchWaitHelpers.swift in Sources */,
 				480ADB8111662E1E1846371C /* DuplicateDetectorTests.swift in Sources */,
@@ -1332,13 +1361,14 @@
 				070D9BDEF30DD04CC38E0BFA /* NeverContactedAnchorParityTests.swift in Sources */,
 				1D7CEC7E13382900B298A9F2 /* NotificationActionHandlingTests+Launch.swift in Sources */,
 				57BB9159AD431542A73741EA /* NotificationActionHandlingTests.swift in Sources */,
-				4ADC1DA1F8105819644CA0FA /* NotificationCallerGateTests.swift in Sources */,
 				E244C3AA32EAF05275B29B44 /* NotificationFakeParityTests.swift in Sources */,
 				CD5F6408FE0A4E9DB84D5C43 /* NotificationOpenedRoutingTests.swift in Sources */,
 				9CE96DB402E3799B9C5B7003 /* NotificationPermissionViewModelTests.swift in Sources */,
+				6B0B71E8CBC9E2E4770BFB6D /* NotificationWiringTests.swift in Sources */,
 				6D23C79551DF9CA7A9705689 /* OccasionFireDateDSTTests.swift in Sources */,
 				AA1A09F770BC6F672F321FEE /* OccasionFireDateTransitionPinTests.swift in Sources */,
 				5EF2B954605E25F062B36C40 /* OnboardingAccessibilityEffectsTests.swift in Sources */,
+				5FA7C44F3B0A5633F220AC25 /* OnboardingNotificationsScreenTests.swift in Sources */,
 				EDB37AA3518121E3F85CCDAC /* OverdueMembershipWindowTests.swift in Sources */,
 				A8875687A7350049E9019ACE /* OverdueViewModelActionTests.swift in Sources */,
 				659508D920B26092B4F3B910 /* OverdueViewModelOpenChannelTests.swift in Sources */,
@@ -1384,6 +1414,9 @@
 				72EA0F34F27C7E5E9266D5F8 /* SchedulingPassFiredRowTests+Marking.swift in Sources */,
 				E1BF4D4F535EEA83DE753DA0 /* SchedulingPassFiredRowTests.swift in Sources */,
 				FB76558A0530FD8F3A2529FE /* SchedulingPassFixture.swift in Sources */,
+				9CD1C372B3E9560404BC51FE /* SchedulingPassNotificationDiffTests.swift in Sources */,
+				409A73C5C97AD5B63936E280 /* SchedulingPassNotificationPlannerTests.swift in Sources */,
+				92A3E668EECAA61C8823F84A /* SchedulingPassNotificationTests.swift in Sources */,
 				3CA248C5CE3CBD0AF401BD99 /* SchedulingPassOccasionRolloverTests.swift in Sources */,
 				E3F0A663EF4FFA6BB23B962D /* SchedulingPassOccasionTests+ZeroCapacity.swift in Sources */,
 				8E842741B1438E20F9046760 /* SchedulingPassOccasionTests.swift in Sources */,
@@ -1476,6 +1509,7 @@
 				21C13F2242D52556CDF87D28 /* ObservationSubscriptionToken.swift in Sources */,
 				75CA24FE5CFC4C0368C61CA6 /* OnboardingConceptScreen.swift in Sources */,
 				B639FE86FB55926D5F5A43A9 /* OnboardingFlowView.swift in Sources */,
+				BF0876311095299E8B7CF353 /* OnboardingNotificationsScreen.swift in Sources */,
 				D928A420E34C0B47420C0BD5 /* OnboardingScreen.swift in Sources */,
 				8688A4974A05E6E784F3DEAC /* OverdueRow.swift in Sources */,
 				95985B0A2B1E3B341A104B3D /* OverdueScreen.swift in Sources */,
@@ -1508,6 +1542,7 @@
 				45A19FA90FA08753E7B86571 /* ScheduledReminder.swift in Sources */,
 				4431FE3231F5CD97479EE94B /* SchedulingPass+Derivation.swift in Sources */,
 				79D2B5C063B58A7A124C3BE0 /* SchedulingPass+Interactions.swift in Sources */,
+				9D8C7EB27A4F6685245B89F0 /* SchedulingPass+Notifications.swift in Sources */,
 				537EBABD04D21D985843D4CA /* SchedulingPass.swift in Sources */,
 				8AB2F404FE525C0D7F43A21C /* SettingsScreen.swift in Sources */,
 				1C2A8BD23E72A67A6C88AB09 /* SplashView.swift in Sources */,
@@ -1538,6 +1573,7 @@
 				9A8BAF1B2C2B7ACEBCFB9C5B /* ScreensAccessibilityTests+DefaultChannel.swift in Sources */,
 				72F4EC4397F159AD0AE72961 /* ScreensAccessibilityTests+Navigation.swift in Sources */,
 				3716B8FC6F64783F45EC86CD /* ScreensAccessibilityTests+NoInventedTimes.swift in Sources */,
+				0F51484C4517D05E1BA79A0C /* ScreensAccessibilityTests+NotificationStep.swift in Sources */,
 				76D69778DEA708EADCA07EDE /* ScreensAccessibilityTests+Notifications.swift in Sources */,
 				CFE946F42B8BB0A443EFFDC0 /* ScreensAccessibilityTests+Onboarding.swift in Sources */,
 				B8514599BE1D235865740300 /* ScreensAccessibilityTests+PresentedSurfaces.swift in Sources */,

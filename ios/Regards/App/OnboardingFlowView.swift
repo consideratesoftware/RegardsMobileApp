@@ -44,7 +44,7 @@ struct OnboardingFlowView: View {
                         ),
                         showsSkip: true,
                         showsLimitedAccessNote: launch.starterAccessIsLimited,
-                        onFinish: { Task { await launch.finishOnboarding() } }
+                        onFinish: { Task { await launch.finishStarterStep() } }
                     )
                 }
                 .transition(.opacity)
@@ -53,6 +53,14 @@ struct OnboardingFlowView: View {
                 // runtime. The splash beats an empty screen if that changes.
                 SplashView()
             }
+        case .notifications(let starterNames):
+            OnboardingNotificationsScreen(
+                starterNames: starterNames,
+                onAnswer: { turnOn in
+                    Task { await launch.answerNotificationStep(turnOn: turnOn) }
+                }
+            )
+            .transition(.opacity)
         }
     }
 }

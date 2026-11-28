@@ -36,13 +36,19 @@ import Foundation
 /// a write at an undecodable row's id replaces it. The orphan sweep's reads
 /// fail closed and skip only the sweep: `runFull()` over any undecodable
 /// pending row, `run(for:)` only over that contact's.
+///
+/// **OS notifications (§9a).** The pass is the only caller of the scheduling
+/// members. After every run and every Snooze it syncs the OS pending list to
+/// the rows (`SchedulingPass+Notifications.swift`); nil `notifications` means no OS calls.
 public actor SchedulingPass {
-    private let reminders: any ReminderRepository
+    // Internal, not private, so the notification sync in its own file reads them.
+    let reminders: any ReminderRepository
     private let contacts: any ContactRepository
     private let interactions: any InteractionRepository
     private let window: any ReminderWindowRepository
-    private let occasions: @Sendable ([Contact]) async -> [ContactOccasion]
-    private let clock: @Sendable () -> Date
+    let occasions: @Sendable ([Contact]) async -> [ContactOccasion]
+    let notifications: (any NotificationScheduling)?
+    let clock: @Sendable () -> Date
 
     /// Cadence-eligible contacts whose effective window has zero capacity, as of the last run that
     /// covered them (§9 contract 2, R4). They get no cadence row; occasion rows ignore capacity
@@ -82,13 +88,15 @@ public actor SchedulingPass {
 
     /// `interactions`, `window` and `occasions` have no default: a silent
     /// fallback is the R9 bug. Production passes an `occasions` that returns
-    /// `[]` until PR30 reads Contacts and Calendar.
+    /// `[]` until PR30 reads Contacts and Calendar. `notifications` nil
+    /// means the pass makes no OS calls at all.
     public init(
         reminders: any ReminderRepository,
         contacts: any ContactRepository,
         interactions: any InteractionRepository,
         window: any ReminderWindowRepository,
         occasions: @escaping @Sendable ([Contact]) async -> [ContactOccasion],
+        notifications: (any NotificationScheduling)? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.reminders = reminders
@@ -96,6 +104,7 @@ public actor SchedulingPass {
         self.interactions = interactions
         self.window = window
         self.occasions = occasions
+        self.notifications = notifications
         self.clock = clock
     }
 
@@ -116,15 +125,30 @@ public actor SchedulingPass {
         try await reschedule(only: contactId)
     }
 
+    /// One `now` for the whole run: the rows are derived with it and every OS call of the sync uses it.
+    /// The sync runs when the derivation throws too, so a row written fired before the throw is delivered.
+    private func reschedule(only contactId: UUID?) async throws {
+        let now = clock()
+        var delivering: [ScheduledReminder] = []
+        do {
+            try await deriveRows(only: contactId, now: now, delivering: &delivering)
+        } catch {
+            await syncNotifications(now: now, delivering: delivering)
+            throw error
+        }
+        await syncNotifications(now: now, delivering: delivering)
+    }
+
     /// A contact this run covers: every tracked, active contact in the snapshot, or only `contactId` if
     /// it is one. Marks its due pending rows fired, writes its rows, cancels pending rows it shouldn't have.
-    private func reschedule(only contactId: UUID?) async throws {
+    /// `delivering` collects each row this call wrote fired as a new delivery (`isNewDelivery`).
+    private func deriveRows(only contactId: UUID?, now: Date, delivering: inout [ScheduledReminder]) async throws {
         // One read holds the contacts, the pending and fired rows, and the
         // window. A one-shot fetch, never the observation: GRDB delivers that
         // on the main queue, and this await holds the lock (R66).
         let snapshot = try await reminders.fetchSchedule()
-        let context = Context(now: clock(), global: snapshot.window)
-        let (now, global, calendar) = (context.now, context.global, context.calendar)
+        let context = Context(now: now, global: snapshot.window)
+        let (global, calendar) = (context.global, context.calendar)
         let targets = snapshot.contacts.filter { contactId == nil || $0.id == contactId }
         let targetIds = Set(targets.map(\.id))
         // §9 "Notification fired": a due covered pending row counts as delivered and is marked fired, and a
@@ -161,22 +185,27 @@ public actor SchedulingPass {
                    calendar.compare(occurrence, to: lastFired, toGranularity: .day) != .orderedDescending {
                     continue
                 }
+                let fireDate = context.engine.occasionFireDate(
+                    for: occurrence,
+                    in: effective,
+                    timeZone: calendar.timeZone
+                )
                 var desired = ScheduledReminder(
                     id: id,
                     contactId: contact.id,
                     kind: occasion.kind,
                     occasionDate: occasion.monthDay.isoString,
                     occasionLabel: occasion.label,
-                    scheduledFor: context.engine.occasionFireDate(
-                        for: occurrence,
-                        in: effective,
-                        timeZone: calendar.timeZone
-                    ) ?? occurrence,
+                    scheduledFor: fireDate ?? occurrence,
                     osNotificationId: Self.notificationId(contactId: contact.id, kind: occasion.kind),
                     firedCycle: lastFired
                 )
                 if desired.scheduledFor <= now { desired.state = .fired }
-                if existing != desired { try await reminders.upsert(desired) }
+                if existing != desired {
+                    try await reminders.upsert(desired)
+                    // A row that never notifies (quiet hours past its day) is written fired but delivers nothing.
+                    if fireDate != nil && Self.isNewDelivery(desired, existing: existing) { delivering.append(desired) }
+                }
             }
 
             guard contact.isCadenceEligible, let cadenceDays = contact.cadenceDays else { continue }
@@ -207,11 +236,12 @@ public actor SchedulingPass {
             // overdue, keep a fired row slotted at or after the anchor and store the new cycle on it: a longer
             // cadence that is already overdue, or a row with no cycle (written before v4). The first run that
             // sees it reads the clock for that answer, and later runs keep the stored one.
-            // A row slotted before its anchor (a 1-day cadence on a 25-hour day) misses the stamp, so a longer
-            // cadence derives it again and notifies once more; TF-07e slice 4 fixes that (§9).
+            // A stored cycle after the anchor was derived from this anchor (anchor plus the old cadence), so
+            // the row is this cycle's even when its slot starts before the anchor (a 1-day cadence on a 25-hour
+            // day). An old cycle's stored value is at or before the anchor. Rows with no cycle use the slot.
             if let existing, existing.state == .fired {
                 if let cycle = existing.firedCycle, cycle >= overdueAt { continue }
-                if overdueAt <= now && anchor <= existing.scheduledFor {
+                if overdueAt <= now && existing.firedCycle.map({ anchor < $0 }) ?? (anchor <= existing.scheduledFor) {
                     var stamped = existing
                     stamped.firedCycle = overdueAt
                     try await reminders.upsert(stamped)
@@ -230,7 +260,10 @@ public actor SchedulingPass {
                 snoozedUntil: floor,
                 firedCycle: overdueAt
             )
-            if existing != desired { try await reminders.upsert(desired) }
+            if existing != desired {
+                try await reminders.upsert(desired)
+                if Self.isNewDelivery(desired, existing: existing) { delivering.append(desired) }
+            }
         }
 
         // Pending rows of covered contacts that no longer belong: a cadence
@@ -340,6 +373,8 @@ public actor SchedulingPass {
             // The run stores this too, so it doesn't rewrite a snoozed row.
             firedCycle: overdueAt
         ))
+        // The old request (or a digest naming this contact) is replaced before Snooze returns.
+        await syncNotifications(now: now, delivering: [])
         return true
     }
 
@@ -444,5 +479,6 @@ extension SchedulingPass {
         ))
     }
 
-    private static let log = RegardsLogger.feature("SchedulingPass")
+    // Internal so the notification sync in its own file logs under the same category.
+    static let log = RegardsLogger.feature("SchedulingPass")
 }

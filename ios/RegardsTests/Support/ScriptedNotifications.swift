@@ -23,13 +23,20 @@ enum ScriptedRequestStep: Sendable {
 /// - `delivered`, the requests the fake treats as delivered: fake-only
 ///   bookkeeping for tests;
 /// - `UnreadableRequest`, which `schedule` throws when the adapter can't read
-///   back the request it just built.
+///   back the request it just built;
+/// - `setScheduleFails(_:)`, which makes `schedule` record the call and then
+///   throw, as iOS refuses an add while notifications are not allowed;
+/// - `statusReads`, the number of `authorizationStatus()` calls;
+/// - `setBeforePendingRead(_:)`, an action run at the start of each
+///   `pendingRequests()` call, so a test can let time pass mid-run.
 actor ScriptedNotifications: NotificationScheduling {
     // MARK: - State
 
     private var status: NotificationAuthorizationStatus
     private var steps: [ScriptedRequestStep]
     private(set) var requestCount = 0
+    private(set) var statusReads = 0
+    private var scheduleFails = false
     private var immediateReads: Int
     private var holdsRemaining: Int
     private var heldReads: [CheckedContinuation<NotificationAuthorizationStatus, Never>] = []
@@ -46,6 +53,7 @@ actor ScriptedNotifications: NotificationScheduling {
     /// rely on the real center's order for requests that come due together.
     private(set) var delivered: [ReminderNotificationRequest] = []
     private let clock: @Sendable () -> Date
+    private var beforePendingRead: (@Sendable () -> Void)?
 
     /// Thrown by `schedule` when the adapter can't read back the request it
     /// just built. It means the adapter is broken, and it fails the one test
@@ -87,6 +95,7 @@ actor ScriptedNotifications: NotificationScheduling {
     }
 
     func authorizationStatus() async -> NotificationAuthorizationStatus {
+        statusReads += 1
         if immediateReads > 0 {
             immediateReads -= 1
             return status
@@ -120,6 +129,7 @@ actor ScriptedNotifications: NotificationScheduling {
     /// same-id schedule can't hide it. `delivered` always holds the whole-second
     /// fire date.
     func pendingRequests() async -> [ReminderNotificationRequest] {
+        beforePendingRead?()
         deliverDue()
         return pending.values.sorted { $0.identifier < $1.identifier }
     }
@@ -127,6 +137,7 @@ actor ScriptedNotifications: NotificationScheduling {
     func schedule(_ request: ReminderNotificationRequest) async throws {
         deliverDue()
         scheduleCalls.append(request)
+        if scheduleFails { throw RepositoryFakeFailure() }
         let built = UserNotificationsAdapter.makeRequest(request, now: clock())
         if let stored = UserNotificationsAdapter.decode(built) {
             pending[request.identifier] = stored
@@ -149,6 +160,16 @@ actor ScriptedNotifications: NotificationScheduling {
                 kind: request.kind
             ))
         }
+    }
+
+    /// Runs `action` at the start of every later `pendingRequests()` call, before due requests deliver.
+    func setBeforePendingRead(_ action: @escaping @Sendable () -> Void) {
+        beforePendingRead = action
+    }
+
+    /// While on, every `schedule` is recorded and then throws without adding.
+    func setScheduleFails(_ fails: Bool) {
+        scheduleFails = fails
     }
 
     func cancel(identifiers: [String]) async {
