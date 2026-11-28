@@ -60,6 +60,10 @@ These steps belong to the pre-release device pass. They are not merge gates
       force-quit and relaunch. The step opens with no picks, because only Done
       saves. A save that fails part way (the screen stays, and the picks that
       landed show after relaunch) is covered by unit tests, not on the device.
+- [ ] Notification step (fresh install, grant, pick 1 person, Done): VoiceOver
+      reads the heading, the starter names, and both buttons. Turn on
+      notifications raises the iOS prompt once. Denial and Not now both reach
+      the tabs. Note where focus lands on the tabs.
 - [ ] Done with picks: VoiceOver hears "Saved. Keeping in touch with N people."
       Note whether the announcement survives the change to the tab root in
       onboarding, and the pop back to Settings from Choose people.
