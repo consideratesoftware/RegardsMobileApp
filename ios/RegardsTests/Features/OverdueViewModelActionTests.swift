@@ -393,17 +393,16 @@ struct OverdueViewModelActionTests {
         await schedulerGate.waitUntilArrived()
         #expect(viewModel.rows.isEmpty)
 
-        // A reload starting *now* — after the bump, before the write. It
-        // reads the contact as still overdue and puts the row back.
+        // A reload starting *now*, after the bump and before the write. It
+        // reads the contact as still overdue, but the in-flight Caught up
+        // keeps the row hidden (it used to put the row back).
         await viewModel.load()
-        #expect(viewModel.rows.map(\.contactId) == [contact.id],
-                "precondition: a post-bump load legitimately re-adds the row")
+        #expect(viewModel.rows.isEmpty, "a load during the write must not put the row back")
 
-        // The action's write then commits and its trailing reload runs,
-        // which is the only thing that can correct the row set now.
+        // The action's write then commits and its trailing reload runs.
         await schedulerGate.open()
         _ = await action.value
-        #expect(viewModel.rows.isEmpty, "the trailing reload must clear the row the post-bump load restored")
+        #expect(viewModel.rows.isEmpty, "the trailing reload must keep the row out")
     }
 
     /// A fired row keeps its old `snoozedUntil`. Only a pending cadence row is a

@@ -49,6 +49,12 @@ public final class OverdueViewModel {
     private let clock: () -> Date
     private let calendar: Calendar
     private var loadGeneration = 0
+    /// Contacts whose Caught up write is still running. `recordInteraction`
+    /// clears the cadence row before it moves `lastInteractedAt`, and the
+    /// first write alone emits a snapshot that still computes the contact as
+    /// overdue. Hiding these ids keeps that snapshot from putting the row
+    /// back (§14 PR22, "moves the contact out of Overdue instantly").
+    private var caughtUpInFlight: Set<UUID> = []
     // `ObservationSubscriptionToken`, not a plain `Task<Void, Never>?`
     // stored property (staged review round 10 coverage gap; see that
     // type's own doc comment for the full reasoning): a `deinit` directly
@@ -176,7 +182,7 @@ public final class OverdueViewModel {
             uniquingKeysWith: { max($0, $1) }
         )
         let now = clock()
-        return snapshot.contacts.compactMap {
+        return snapshot.contacts.filter { !caughtUpInFlight.contains($0.id) }.compactMap {
             Self.makeOverdueRow(
                 for: $0,
                 now: now,
@@ -235,9 +241,12 @@ public final class OverdueViewModel {
         // invalidates that in-flight load the same way a genuine
         // `performLoad()` call would.
         loadGeneration += 1
+        caughtUpInFlight.insert(contactId)
         rows.removeAll { $0.contactId == contactId }
         do {
             try await scheduler.recordInteraction(contactId: contactId, .caughtUp)
+            // Every write has landed, so the reload below shows the truth.
+            caughtUpInFlight.remove(contactId)
             // Reload on success too, matching `UpcomingViewModel
             // .markCaughtUp` — which already did, and is why this bug was
             // only ever reachable here (staged review round 19). The
@@ -253,6 +262,8 @@ public final class OverdueViewModel {
         } catch {
             let errorType = String(describing: type(of: error))
             Self.log.error("failed to mark caught up: \(errorType, privacy: .public)")
+            // Before the reload, so a failed write brings the row back.
+            caughtUpInFlight.remove(contactId)
             await performLoad()
             return false
         }
