@@ -33,6 +33,13 @@ public final class ContactDetailViewModel {
     /// method's doc comment for why. `overdueSummary` below is the only
     /// current reader.
     public private(set) var pendingSnoozeDate: Date?
+    /// The pending cadence row's `scheduledFor` while it is still ahead,
+    /// from `scheduler.nextReminderDate(contactId:)` on every `load()`
+    /// (TF-07g, R11). `nil` when there is none or the read failed.
+    public private(set) var nextReminderDate: Date?
+    /// Whether the last pass run found this contact's effective window has
+    /// zero capacity (§9 contract 2), read on every `load()`.
+    public private(set) var windowNeverOpens = false
 
     private let contacts: any ContactRepository
     private let interactionsRepo: any InteractionRepository
@@ -114,6 +121,22 @@ public final class ContactDetailViewModel {
                 )
                 pendingSnoozeDate = nil
             }
+            // Same tolerance as the snooze lookup: a failed read hides the
+            // Next reminder row instead of blanking the screen.
+            do {
+                let next = try await scheduler.nextReminderDate(contactId: contactId)
+                guard generation == loadGeneration else { return }
+                nextReminderDate = next
+            } catch {
+                guard generation == loadGeneration else { return }
+                Self.log.error(
+                    "failed to load next reminder for \(self.contactId, privacy: .private): \(error, privacy: .private)"
+                )
+                nextReminderDate = nil
+            }
+            let zeroCapacity = await scheduler.zeroCapacityContactIds
+            guard generation == loadGeneration else { return }
+            windowNeverOpens = zeroCapacity.contains(contactId)
         } catch {
             guard generation == loadGeneration else { return }
             Self.log.error(
@@ -122,6 +145,8 @@ public final class ContactDetailViewModel {
             contact = nil
             interactions = []
             pendingSnoozeDate = nil
+            nextReminderDate = nil
+            windowNeverOpens = false
         }
     }
 
@@ -310,6 +335,46 @@ public final class ContactDetailViewModel {
     /// override write refuses an archived one.
     public var canEditReminderWindow: Bool {
         contact?.isCadenceEligible ?? false
+    }
+
+    /// The Next reminder row's value, or nil to hide the row: no eligible
+    /// contact, no pending slot, or the slot is no longer ahead of `clock()`.
+    /// The screen re-reads this at the slot (`TimelineView`), so the row
+    /// hides itself when the reminder fires.
+    public var nextReminderLabel: String? {
+        let now = clock()
+        guard canEditReminderWindow, let date = nextReminderDate, date > now else { return nil }
+        return Self.nextReminderText(for: date, now: now, calendar: calendar)
+    }
+
+    /// Whether the Reminder window row shows the zero-capacity badge.
+    public var showsWindowNeverOpens: Bool {
+        canEditReminderWindow && windowNeverOpens
+    }
+
+    /// The badge copy. Production occasions are empty until PR30, so it
+    /// names only catch-up reminders and never says "no reminders".
+    public static let windowNeverOpensMessage = "This window never opens, so catch-up reminders can't fire."
+
+    /// "Today, 6:30 pm", "Tomorrow, 9:00 am" or "Tue Dec 3, 9:00 am", in
+    /// `calendar`'s zone. Today and Tomorrow compare calendar days, so a
+    /// 23- or 25-hour DST day still reads Tomorrow.
+    static func nextReminderText(for date: Date, now: Date, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "h:mm a"
+        let time = formatter.string(from: date).lowercased()
+        let days = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)
+        ).day
+        switch days {
+        case 0: return "Today, \(time)"
+        case 1: return "Tomorrow, \(time)"
+        default:
+            formatter.dateFormat = "EEE MMM d"
+            return "\(formatter.string(from: date)), \(time)"
+        }
     }
 
     /// Folds in a pending snooze (R56 fix, promoted from deferred at staged
