@@ -329,7 +329,8 @@ struct ContactDetailViewModelTests {
         #expect(ChannelAction.openedAnnouncement(channel: .phoneCall, name: "Leia Organa") == nil)
         #expect(ChannelAction.openedAnnouncement(channel: .facetime, name: "Leia Organa") == nil)
 
-        RowActionAnnouncer().fire(
+        let announcer = RowActionAnnouncer()
+        announcer.fire(
             message ?? "",
             effects: RowActionAccessibilityEffects(
                 announce: { recorder.announcements.append($0) },
