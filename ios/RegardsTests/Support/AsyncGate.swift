@@ -129,6 +129,33 @@ struct GatedTransitionStateReminderRepository: ReminderRepository {
     func fetchSchedule() async throws -> ScheduleSnapshot { try await wrapped.fetchSchedule() }
 }
 
+/// Holds `fetchSchedule()` open: the one read `OverdueViewModel.performLoad()`
+/// awaits before checking `loadGeneration`. Every other method passes
+/// straight through, so a row action's own writes are never gated.
+struct GatedFetchScheduleReminderRepository: ReminderRepository {
+    let wrapped: any ReminderRepository
+    let gate: AsyncGate
+
+    func fetchAllPending() async throws -> [ScheduledReminder] { try await wrapped.fetchAllPending() }
+    func fetchPending(forContact contactId: UUID) async throws -> [ScheduledReminder] {
+        try await wrapped.fetchPending(forContact: contactId)
+    }
+    func upsert(_ reminder: ScheduledReminder) async throws { try await wrapped.upsert(reminder) }
+    func updateState(id: UUID, state: ReminderState) async throws {
+        try await wrapped.updateState(id: id, state: state)
+    }
+    @discardableResult
+    func transitionState(id: UUID, from: ReminderState, to: ReminderState) async throws -> Bool {
+        try await wrapped.transitionState(id: id, from: from, to: to)
+    }
+    func delete(id: UUID) async throws { try await wrapped.delete(id: id) }
+    func observeSchedule() async -> AsyncStream<ScheduleSnapshot> { await wrapped.observeSchedule() }
+    func fetchSchedule() async throws -> ScheduleSnapshot {
+        await gate.wait()
+        return try await wrapped.fetchSchedule()
+    }
+}
+
 /// Counts calls so a fake can treat the first one differently.
 actor CallCounter {
     private var count = 0
