@@ -32,6 +32,8 @@ extension AppLaunchCoordinator {
             let contactsOutcome = FirstLaunchUITestContactsOutcome(
                 rawValue: environment["REGARDS_UI_TEST_CONTACTS_OUTCOME"] ?? "authorized"
             ) ?? .authorized
+            let fixtureClock: @Sendable () -> Date = { Date(timeIntervalSince1970: 1_785_600_000) }
+            let notifications = firstLaunchNotifications(environment: environment, clock: fixtureClock)
             return AppLaunchCoordinator(
                 dependencies: Dependencies(
                     makeRuntime: {
@@ -39,7 +41,8 @@ extension AppLaunchCoordinator {
                         return try await AppRuntime.makeProduction(environment: environment)
                     },
                     contactsSource: FirstLaunchUITestContactsSource(outcome: contactsOutcome),
-                    clock: { Date(timeIntervalSince1970: 1_785_600_000) }
+                    clock: fixtureClock,
+                    notifications: notifications
                 )
             )
         }
@@ -57,6 +60,29 @@ extension AppLaunchCoordinator {
             )
         }
         return production()
+    }
+
+    /// The first-launch fake notification center. The notification step needs
+    /// a seam, so only a test that sets `REGARDS_UI_TEST_NOTIFICATION_STATUS`
+    /// gets one and every other first-launch test skips the step. Never the
+    /// real adapter: a system alert would cover the audits. `deny` and `fail`
+    /// script the request outcome; anything else grants.
+    private static func firstLaunchNotifications(
+        environment: [String: String],
+        clock: @escaping @Sendable () -> Date
+    ) -> DebugNotificationScheduling? {
+        guard let status = environment["REGARDS_UI_TEST_NOTIFICATION_STATUS"] else { return nil }
+        let outcome: DebugNotificationScheduling.RequestOutcome
+        switch environment["REGARDS_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] {
+        case "deny": outcome = .deny
+        case "fail": outcome = .fail
+        default: outcome = .grant
+        }
+        return DebugNotificationScheduling(
+            status: NotificationAuthorizationStatus(rawValue: status) ?? .notDetermined,
+            requestOutcome: outcome,
+            clock: clock
+        )
     }
 
     /// The `--regards-mock-runtime` launch. It takes the environment, not

@@ -1,0 +1,222 @@
+import Foundation
+import Testing
+@testable import Regards
+
+/// TF-11 slice 5: the notification step after the starter step. A coordinator
+/// without a notification seam keeps the old flow, which the existing suites
+/// cover unchanged.
+extension AppLaunchCoordinatorTests {
+    private static let han = SystemContact(
+        identifier: "notification-han", givenName: "Han", familyName: "Solo",
+        phoneNumbers: ["+1 555 010 2001"], emailAddresses: [])
+    private static let luke = SystemContact(
+        identifier: "notification-luke", givenName: "Luke", familyName: "Skywalker",
+        phoneNumbers: ["+1 555 010 2002"], emailAddresses: [])
+
+    private func notificationCoordinator(
+        environment: AppEnvironment,
+        notifications: DebugNotificationScheduling,
+        offersStep: Bool = true
+    ) -> AppLaunchCoordinator {
+        let now = self.now
+        let source = ScriptedLaunchContactsSource(
+            status: .authorized, contacts: [Self.systemContact, Self.han, Self.luke])
+        return AppLaunchCoordinator(dependencies: .init(
+            makeRuntime: { try await AppRuntime.makeProduction(environment: environment, clock: { now }) },
+            contactsSource: source,
+            clock: { now },
+            notifications: notifications,
+            offersNotificationStep: offersStep))
+    }
+
+    /// Tracks the named contacts, as the starter step's Done does.
+    private func track(_ names: [String], in environment: AppEnvironment) async throws {
+        for contact in try await environment.contacts.fetchAll() where names.contains(contact.displayName) {
+            #expect(try await environment.contacts.updateTracking(id: contact.id, cadenceDays: 14))
+        }
+    }
+
+    /// Starts at the starter step with the given people tracked, then finishes it.
+    private func reachNotificationStep(
+        status: NotificationAuthorizationStatus = .notDetermined,
+        outcome: DebugNotificationScheduling.RequestOutcome = .grant,
+        tracking names: [String] = ["Leia Organa"]
+    ) async throws -> (AppLaunchCoordinator, DebugNotificationScheduling, AppEnvironment) {
+        let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
+        let now = self.now
+        let fake = DebugNotificationScheduling(status: status, requestOutcome: outcome, clock: { now })
+        let launch = notificationCoordinator(environment: environment, notifications: fake)
+        await launch.start()
+        #expect(launch.onboardingStep == .starter)
+        try await track(names, in: environment)
+        await launch.finishStarterStep()
+        return (launch, fake, environment)
+    }
+
+    @Test("A launch that does not offer the step skips it and completes onboarding")
+    func disabledNotificationStepIsSkipped() async throws {
+        let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
+        let now = self.now
+        let fake = DebugNotificationScheduling(status: .notDetermined, requestOutcome: .grant, clock: { now })
+        let launch = notificationCoordinator(environment: environment, notifications: fake, offersStep: false)
+        await launch.start()
+        try await track(["Leia Organa"], in: environment)
+        await launch.finishStarterStep()
+
+        #expect(launch.phase != .onboarding)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt != nil)
+        #expect(await fake.requestCount == 0)
+    }
+
+    @Test("Done with picks shows the notification step with the names and asks nothing yet")
+    func starterDoneWithPicksShowsTheNotificationStep() async throws {
+        let (launch, fake, environment) = try await reachNotificationStep(tracking: ["Leia Organa", "Han Solo"])
+
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Han Solo", "Leia Organa"]))
+        #expect(launch.phase == .onboarding)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt == nil)
+        #expect(await fake.requestCount == 0)
+    }
+
+    @Test("No scheduling pass runs while the step shows, and one runs after the answer")
+    func noPassRunsWhileTheNotificationStepShows() async throws {
+        let (launch, _, environment) = try await reachNotificationStep()
+        #expect(try await environment.reminders.fetchAllPending().isEmpty)
+
+        await launch.answerNotificationStep(turnOn: true)
+
+        let rows = try await environment.reminders.fetchAllPending().sorted { $0.id.uuidString < $1.id.uuidString }
+        #expect(rows.contains { $0.kind == .cadence })
+        try await #require(launch.runtime).scheduler.runFull()
+        let again = try await environment.reminders.fetchAllPending().sorted { $0.id.uuidString < $1.id.uuidString }
+        #expect(again == rows)
+    }
+
+    @Test("A second Done at the notification step does not complete onboarding or name untracked people")
+    func secondStarterFinishAtTheNotificationStepChangesNothing() async throws {
+        let (launch, fake, environment) = try await reachNotificationStep()
+
+        await launch.finishStarterStep()
+
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(launch.phase == .onboarding)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt == nil)
+        #expect(await fake.requestCount == 0)
+    }
+
+    @Test("A decided permission skips the step", arguments: [NotificationAuthorizationStatus.authorized, .denied])
+    func notificationStepIsSkippedWhenPermissionIsDecided(status: NotificationAuthorizationStatus) async throws {
+        let (launch, fake, environment) = try await reachNotificationStep(status: status)
+
+        #expect(launch.phase == .ready)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt == now)
+        #expect(await fake.requestCount == 0)
+    }
+
+    @Test("Skip with nobody tracked completes without the step")
+    func notificationStepIsSkippedWithNoStarter() async throws {
+        let (launch, fake, _) = try await reachNotificationStep(tracking: [])
+
+        #expect(launch.phase == .ready)
+        #expect(await fake.requestCount == 0)
+    }
+
+    @Test("Turn on asks once, then every outcome reaches the tabs",
+          arguments: [DebugNotificationScheduling.RequestOutcome.grant, .deny, .fail])
+    func turnOnRequestsOnceThenFinishes(outcome: DebugNotificationScheduling.RequestOutcome) async throws {
+        let (launch, fake, environment) = try await reachNotificationStep(outcome: outcome)
+
+        await launch.answerNotificationStep(turnOn: true)
+        await launch.answerNotificationStep(turnOn: true)
+
+        #expect(await fake.requestCount == 1)
+        #expect(launch.phase == .ready)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt == now)
+    }
+
+    @Test("Not now finishes without raising the iOS prompt")
+    func notNowFinishesWithoutPrompting() async throws {
+        let (launch, fake, _) = try await reachNotificationStep()
+
+        await launch.answerNotificationStep(turnOn: false)
+
+        #expect(await fake.requestCount == 0)
+        #expect(await fake.authorizationStatus() == .notDetermined)
+        #expect(launch.phase == .ready)
+    }
+
+    @Test("An answer is ignored off the notification step")
+    func answerIsIgnoredOffTheNotificationStep() async throws {
+        let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
+        let fake = DebugNotificationScheduling()
+        let launch = notificationCoordinator(environment: environment, notifications: fake)
+        await launch.start()
+        #expect(launch.onboardingStep == .starter)
+
+        await launch.answerNotificationStep(turnOn: true)
+
+        #expect(await fake.requestCount == 0)
+        #expect(launch.onboardingStep == .starter)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt == nil)
+    }
+
+    @Test("A relaunch during the notification step resumes there")
+    func relaunchDuringTheNotificationStepResumesThere() async throws {
+        let (_, _, environment) = try await reachNotificationStep()
+        let fake = DebugNotificationScheduling()
+        let relaunched = notificationCoordinator(environment: environment, notifications: fake)
+
+        await relaunched.start()
+
+        #expect(relaunched.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(relaunched.phase == .onboarding)
+        #expect(await fake.requestCount == 0)
+    }
+
+    @Test("A relaunch after the user answered resumes at the starter step")
+    func relaunchAfterTheUserAnsweredResumesAtTheStarterStep() async throws {
+        let (_, _, environment) = try await reachNotificationStep()
+        let fake = DebugNotificationScheduling(status: .denied)
+        let relaunched = notificationCoordinator(environment: environment, notifications: fake)
+
+        await relaunched.start()
+
+        #expect(relaunched.onboardingStep == .starter)
+        #expect(relaunched.phase == .onboarding)
+    }
+}
+
+extension AppLaunchCoordinatorRecoveryTests {
+    @Test("A failed completion from the notification step shows Finish setup and never asks again")
+    func completionFailureFromTheNotificationStepShowsFinishSetup() async throws {
+        let profile = RetryingRecoveryProfileRepository(profile: Self.startedTrialProfile, failuresRemaining: 1)
+        let source = RecoveryContactsSource(status: .authorized, contacts: [Self.systemContact])
+        let base = try ProductionRepositoryFactory.makeInMemoryEnvironment()
+        let environment = AppEnvironment(
+            contacts: base.contacts, groups: base.groups, reminders: base.reminders,
+            interactions: base.interactions, window: base.window, profile: profile)
+        let fake = DebugNotificationScheduling()
+        let launch = AppLaunchCoordinator(dependencies: .init(
+            makeRuntime: { try await AppRuntime.makeProduction(environment: environment) },
+            contactsSource: source,
+            clock: { Self.now },
+            notifications: fake))
+        await launch.start()
+        let leia = try #require(try await environment.contacts.fetchAll().first)
+        #expect(try await environment.contacts.updateTracking(id: leia.id, cadenceDays: 14))
+        await launch.finishStarterStep()
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+
+        await launch.answerNotificationStep(turnOn: false)
+
+        #expect(launch.phase == .onboarding)
+        #expect(launch.onboardingStep == .contacts)
+        #expect(launch.onboardingCompletionPending)
+        #expect(launch.statusMessage == Self.finishSetupFailureMessage)
+
+        await launch.continueWithoutContacts()
+
+        #expect(launch.phase == .ready)
+        #expect(await fake.requestCount == 0)
+    }
+}
