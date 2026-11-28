@@ -48,7 +48,7 @@ public actor SchedulingPass {
     private let window: any ReminderWindowRepository
     let occasions: @Sendable ([Contact]) async -> [ContactOccasion]
     let notifications: (any NotificationScheduling)?
-    private let clock: @Sendable () -> Date
+    let clock: @Sendable () -> Date
 
     /// Cadence-eligible contacts whose effective window has zero capacity, as of the last run that
     /// covered them (§9 contract 2, R4). They get no cadence row; occasion rows ignore capacity

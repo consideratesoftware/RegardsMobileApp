@@ -92,6 +92,40 @@ struct SchedulingPassNotificationTests {
         #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
     }
 
+    /// Run 1 adds the 18:00 request at 17:59:59. Run 2 starts at 17:59:59.6, so the row is still future,
+    /// and iOS delivers the request before the sync reads the pending list at 18:00:01. The sync must
+    /// not add it again: the add would deliver at once, a second notification for the same cycle.
+    @Test(
+        "A pending request that fires during a run is not added again",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func pendingRequestFiringMidRunIsNotReAdded(backend: RepositoryContractBackend) async throws {
+        let slot = PassFixture.at("2026-06-10 18:00")
+        let osClock = MutableClock(slot.addingTimeInterval(-1))
+        let fixture = try await PassFixture(
+            backend: backend, scheduling: true, notificationClock: { osClock.now() })
+        fixture.setNow(slot.addingTimeInterval(-1))
+        let contact = try await fixture.addContact(1)
+        let id = PassFixture.requestId(contact)
+        let fake = try fixture.scheduler()
+
+        try await fixture.pass.runFull()
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+        #expect(try await fixture.pendingRequest(id)?.fireDate == slot)
+
+        fixture.setNow(slot.addingTimeInterval(-0.4))
+        let passClock = fixture.clock
+        await fake.setBeforePendingRead {
+            let later = slot.addingTimeInterval(1)
+            osClock.advance(by: later.timeIntervalSince(osClock.now()))
+            passClock.advance(by: later.timeIntervalSince(passClock.now()))
+        }
+        try await fixture.pass.runFull()
+
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+        #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
+    }
+
     enum DueKind: String, CaseIterable, Sendable {
         case cadence
         case birthday

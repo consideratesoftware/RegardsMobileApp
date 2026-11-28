@@ -29,7 +29,8 @@ extension SchedulingPass {
     /// 3. Cancel every pending request with a fire date after `now` that the future set lacks or holds
     ///    with another value. A request at or before `now` is firing (a forward clock jump) and stays.
     ///    Cancelling a changed one first means a refused add (no permission) leaves nothing stale.
-    /// 4. Add the immediate deliveries, then each future request that isn't pending as planned.
+    /// 4. Add the immediate deliveries, then each future request that isn't pending as planned and is
+    ///    still due after the clock read right after the pending list.
     ///
     /// Accepted residual: if the re-read throws, this run's immediate deliveries are lost (the contact
     /// still shows in Overdue), and the next run's sync fixes the future requests.
@@ -74,6 +75,11 @@ extension SchedulingPass {
         let immediate = Self.notificationRequests(for: delivering, names: names)
 
         let pending = await notifications.pendingRequests()
+        // The run's writes and reads took real time, so iOS may have delivered a request due after
+        // `now` before this read. A future request missing from the list then is skipped, never added
+        // again, because the add would deliver at once: a second notification for that cycle. The next
+        // run marks its row fired. Accepted residual: a row first planned in that gap never notifies.
+        let readAt = clock()
         let pendingById = Dictionary(pending.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
         let cancels = pending
             .filter { $0.fireDate > now && futureById[$0.identifier] != $0 }
@@ -83,7 +89,7 @@ extension SchedulingPass {
 
         var failures = 0
         var lastErrorType = ""
-        let adds = immediate + future.filter { pendingById[$0.identifier] != $0 }
+        let adds = immediate + future.filter { $0.fireDate > readAt && pendingById[$0.identifier] != $0 }
         for request in adds {
             do {
                 try await notifications.schedule(request)
