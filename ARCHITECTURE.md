@@ -1033,7 +1033,7 @@ work.
 - **Onboarding in the launch path.** The concept screen, the Contacts step, and the starter step (§10.8 item 8). The step logic is in `AppLaunchCoordinator+Onboarding.swift`.
 - **Settings re-entry.** A Contacts access row (§10.7). `ContactsAccessViewModel` takes the reconcile as a closure, which the coordinator passes as `handleSceneActivation()`. A launch with no Contacts source shows no row.
 - **Scheduling.** A Settings starter save runs `run(for:)` for each contact whose tracking write landed, before Save returns (`StarterContactsViewModel.onSaved`, `RegardsTabRoot+StarterContacts.swift`). An onboarding starter is scheduled by completion's `runFull()` (§9). Suites: `StarterContactsViewModelRescheduleTests` (including `noLandedWriteRunsNoPass`), `AppRuntimeTests` (including `settingsStarterSaveReschedulesRemainingContactsWhenOneRunThrows`), and `StarterContactsScreenAnnouncementTests`.
-- **Notification step (slice 5).** A fourth onboarding step after the starter step (§10.8 item 8). `AppLaunchCoordinator+Onboarding.swift` derives it, and `OnboardingNotificationsScreen` shows it. Both answers complete onboarding. R14 is closed. Production passes `offersNotificationStep: false` until TF-07e slice 4 schedules requests, so a shipping build skips the step until then.
+- **Notification step (slice 5).** A fourth onboarding step after the starter step (§10.8 item 8). `AppLaunchCoordinator+Onboarding.swift` derives it, and `OnboardingNotificationsScreen` shows it. Both answers complete onboarding. R14 is closed.
 - **Not in this change.** The Calendar pre-prompt (PR30).
 
 ### What is broken (fix before building — full detail in §19)

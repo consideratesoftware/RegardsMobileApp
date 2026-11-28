@@ -25,8 +25,6 @@ final class AppLaunchCoordinator {
         /// Settings notifications section and no action consumer, which is
         /// what every test that doesn't care about notifications gets.
         let notifications: (any NotificationScheduling)?
-        /// False in `production()` until TF-07e slice 4 schedules requests.
-        let offersNotificationStep: Bool
 
         /// Explicit, not relying on the synthesized memberwise init to pick
         /// up `missingContactRefStore`'s default: it defaults to
@@ -41,14 +39,13 @@ final class AppLaunchCoordinator {
             contactsSource: any ContactsSource,
             clock: @escaping @Sendable () -> Date,
             missingContactRefStore: MissingContactRefStore = .ephemeral(),
-            notifications: (any NotificationScheduling)? = nil,
-            offersNotificationStep: Bool = true
+            notifications: (any NotificationScheduling)? = nil
         ) {
             self.makeRuntime = makeRuntime
             self.contactsSource = contactsSource
             self.clock = clock
             self.missingContactRefStore = missingContactRefStore
-            (self.notifications, self.offersNotificationStep) = (notifications, offersNotificationStep)
+            self.notifications = notifications
         }
     }
 
@@ -225,8 +222,7 @@ final class AppLaunchCoordinator {
                 // refusing to launch over it.
                 missingContactRefStore: (try? MissingContactRefStore.applicationSupport())
                     ?? MissingContactRefStore.ephemeral(),
-                notifications: UserNotificationsAdapter.shared,
-                offersNotificationStep: false
+                notifications: UserNotificationsAdapter.shared
             )
         )
     }

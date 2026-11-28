@@ -15,8 +15,7 @@ extension AppLaunchCoordinatorTests {
 
     private func notificationCoordinator(
         environment: AppEnvironment,
-        notifications: DebugNotificationScheduling,
-        offersStep: Bool = true
+        notifications: DebugNotificationScheduling
     ) -> AppLaunchCoordinator {
         let now = self.now
         let source = ScriptedLaunchContactsSource(
@@ -25,8 +24,7 @@ extension AppLaunchCoordinatorTests {
             makeRuntime: { try await AppRuntime.makeProduction(environment: environment, clock: { now }) },
             contactsSource: source,
             clock: { now },
-            notifications: notifications,
-            offersNotificationStep: offersStep))
+            notifications: notifications))
     }
 
     /// Tracks the named contacts, as the starter step's Done does.
@@ -53,18 +51,21 @@ extension AppLaunchCoordinatorTests {
         return (launch, fake, environment)
     }
 
-    @Test("A launch that does not offer the step skips it and completes onboarding")
-    func disabledNotificationStepIsSkipped() async throws {
+    /// Production passes the step's only launch condition, a notification
+    /// seam, and nothing else turns the step off: a shipping build asks.
+    @Test("A launch built like production offers the step")
+    func productionShapedLaunchOffersTheNotificationStep() async throws {
+        #expect(AppLaunchCoordinator.production().dependencies?.notifications != nil)
         let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
         let now = self.now
         let fake = DebugNotificationScheduling(status: .notDetermined, requestOutcome: .grant, clock: { now })
-        let launch = notificationCoordinator(environment: environment, notifications: fake, offersStep: false)
+        let launch = notificationCoordinator(environment: environment, notifications: fake)
         await launch.start()
         try await track(["Leia Organa"], in: environment)
         await launch.finishStarterStep()
 
-        #expect(launch.phase != .onboarding)
-        #expect(try await environment.profile.fetch().onboardingCompletedAt != nil)
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(launch.phase == .onboarding)
         #expect(await fake.requestCount == 0)
     }
 
