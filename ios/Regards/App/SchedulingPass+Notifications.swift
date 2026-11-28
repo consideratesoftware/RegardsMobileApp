@@ -27,11 +27,13 @@ extension SchedulingPass {
     ///    `run(for:)` too, because a digest spans contacts.
     /// 2. The future set: pending rows with `scheduledFor > now`, cadence rows and occasions that will
     ///    notify, nearest 60 by (fire date, identifier), or fewer so the immediate ones fit under 64.
-    /// 3. Cancel every pending request with a fire date after `now` that the future set lacks or holds
-    ///    with another value. A request at or before `now` is firing (a forward clock jump) and stays.
+    /// 3. Cancel every pending request with a fire date after `readAt` (the clock read right after the
+    ///    pending list) that the future set lacks or holds with another value. A request at or before
+    ///    `readAt` is firing (a forward clock jump, or its time passed during the run) and stays.
     ///    Cancelling a changed one first means a refused add (no permission) leaves nothing stale.
-    /// 4. Add the immediate deliveries, then each future request that isn't pending as planned and is
-    ///    still due after the clock read right after the pending list.
+    /// 4. Add the immediate deliveries, then each future request that isn't pending as planned and has
+    ///    a fire date after `readAt`. One cutoff on both sides: whatever step 3 cancels because its plan
+    ///    changed is added back in its new form, and a firing request is neither cancelled nor added.
     ///
     /// Accepted residual: if the re-read throws, this run's immediate deliveries are lost (the contact
     /// still shows in Overdue), and the next run's sync fixes the future requests.
@@ -83,10 +85,13 @@ extension SchedulingPass {
         // `now` before this read. A future request missing from the list then is skipped, never added
         // again, because the add would deliver at once: a second notification for that cycle. The next
         // run marks its row fired. Accepted residual: a row first planned in that gap never notifies.
+        // Accepted residual: a firing request whose plan changed (a contact joined its slot, or it was
+        // caught up) still fires as it was. Cancelling it would lose the cycle, since its replacement
+        // is past the cutoff too.
         let readAt = clock()
         let pendingById = Dictionary(pending.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
         let cancels = pending
-            .filter { $0.fireDate > now && futureById[$0.identifier] != $0 }
+            .filter { $0.fireDate > readAt && futureById[$0.identifier] != $0 }
             .map(\.identifier)
             .sorted()
         if !cancels.isEmpty { await notifications.cancel(identifiers: cancels) }
