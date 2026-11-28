@@ -258,10 +258,6 @@ struct NotificationFakeParityTests {
     /// frozen clock (`MockRepositories.defaultNow`). On the real clock, a
     /// request 60 s after that instant would read as already due and never be
     /// pending.
-    ///
-    /// This test lives here because `NotificationCallerGateTests` allows
-    /// `.schedule(` and `.pendingRequests(` calls only in this file and the
-    /// adapter folder. Slice 4 deletes that gate.
     @Test("The mock launch's fake lists a request scheduled for 60 s after the runtime's frozen now")
     @MainActor
     func mockLaunchFakeUsesTheFrozenClock() async throws {

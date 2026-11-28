@@ -1,0 +1,325 @@
+import Foundation
+import Testing
+@testable import Regards
+
+/// The pass's OS calls (TF-07e slice 4, §9a, R57): delivery once per cycle, rows that must never be
+/// scheduled, failures that never fail a run, and the permission ruling. Dates are New York local
+/// times (`PassFixture`), window every day 18:00-19:00. Mock-backend tests filter calls by the test's
+/// own contacts, because the seed cast is scheduled too.
+struct SchedulingPassNotificationTests {
+
+    // MARK: - Delivery once
+
+    /// R57 item 6: an overdue contact joins the 18:00 slot in progress at 18:30, so the run writes the
+    /// row fired and delivers now. A second run adds nothing, so the user hears it once.
+    @Test(
+        "An overdue contact joining the slot in progress is delivered now, once",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func overdueContactJoiningTheSlotInProgressDeliversNow(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend, now: "2026-06-10 18:30", scheduling: true)
+        let contact = try await fixture.addContact(1)
+        let id = PassFixture.requestId(contact)
+        let fake = try fixture.scheduler()
+
+        try await fixture.pass.runFull()
+
+        let row = try #require(try await fixture.row(fixture.cadenceID(contact)))
+        #expect(row.state == .fired)
+        #expect(row.scheduledFor == PassFixture.at("2026-06-10 18:00"))
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+        #expect(await fake.delivered.map(\.identifier).filter { $0 == id }.count == 1)
+        #expect(try await fixture.pendingRequest(id) == nil)
+
+        let (writes, schedules, cancels) = (
+            await fixture.reminders.writeCount, await fake.scheduleCalls.count, await fake.cancelCalls.count)
+        try await fixture.pass.runFull()
+        #expect(await fixture.reminders.writeCount == writes)
+        #expect(await fake.scheduleCalls.count == schedules)
+        #expect(await fake.cancelCalls.count == cancels)
+    }
+
+    /// §9 contract 4 (R5): a birthday today whose 09:00 has passed fires at the next moment. The run at
+    /// 12:00 delivers it now; the next run, still on the same day, adds nothing.
+    @Test("A late same-day birthday is delivered once", arguments: RepositoryContractBackend.allCases)
+    func sameDayLateOccasionIsScheduledOnce(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-06-10 12:00",
+            occasions: try SchedulingPassOccasionTests.birthdays(on: MonthDay(month: 6, day: 10), for: [1]),
+            scheduling: true)
+        let contact = try await fixture.addContact(1, cadenceDays: nil)
+        let id = PassFixture.requestId(contact, .birthday)
+        let fake = try fixture.scheduler()
+
+        try await fixture.pass.runFull()
+
+        let calls = try await fixture.scheduleCalls(id)
+        #expect(calls.map(\.body) == ["🎂 It's Pass 1's birthday today."])
+        #expect(calls.first?.kind == .occasion(contactId: contact.id))
+        #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
+
+        try await fixture.pass.runFull()
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+    }
+
+    /// The add reaches iOS 1 s after the slot starts, so the fake delivers it at once. The next run marks
+    /// the row fired; marking is never a new delivery, so nothing is added again.
+    /// Mutation: append marked rows to `delivering` → a second call.
+    @Test(
+        "A future request whose add lands after its slot start is not added again",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func futureRequestWhoseAddLandsAfterItsSlotIsNotReAdded(backend: RepositoryContractBackend) async throws {
+        let slot = PassFixture.at("2026-06-10 18:00")
+        let osClock = MutableClock(slot.addingTimeInterval(1))
+        let fixture = try await PassFixture(
+            backend: backend, scheduling: true, notificationClock: { osClock.now() })
+        fixture.setNow(slot.addingTimeInterval(-1))
+        let contact = try await fixture.addContact(1)
+        let id = PassFixture.requestId(contact)
+        let fake = try fixture.scheduler()
+
+        try await fixture.pass.runFull()
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+        #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
+
+        fixture.setNow(slot.addingTimeInterval(5))
+        osClock.advance(by: 4)
+        try await fixture.pass.runFull()
+
+        #expect(try await fixture.row(fixture.cadenceID(contact))?.state == .fired)
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+        #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
+    }
+
+    enum DueKind: String, CaseIterable, Sendable {
+        case cadence
+        case birthday
+    }
+
+    /// R57 item 6: `run(for: A)` doesn't cover B, so B's pending row 1 h in the past stays pending. The sync
+    /// plans across every contact, and must never add a request whose time has passed: iOS would deliver it
+    /// now, outside the slot. Mutation: drop `scheduledFor > now` → B is scheduled.
+    @Test(
+        "A due row another run left pending is never scheduled",
+        arguments: RepositoryContractBackend.allCases, DueKind.allCases
+    )
+    func dueRowFromAnEarlierRunIsNeverScheduled(backend: RepositoryContractBackend, kind: DueKind) async throws {
+        let fixture = try await PassFixture(
+            backend: backend,
+            occasions: try SchedulingPassOccasionTests.birthdays(on: MonthDay(month: 6, day: 10), for: [2]),
+            scheduling: true)
+        let first = try await fixture.addContact(1)
+        let other = try await fixture.addContact(2, cadenceDays: kind == .cadence ? 7 : nil)
+        let reminderKind: ReminderKind = kind == .cadence ? .cadence : .birthday
+        try await fixture.repositories.reminders.upsert(ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: other.id, kind: reminderKind),
+            contactId: other.id,
+            kind: reminderKind,
+            occasionDate: kind == .birthday ? "06-10" : nil,
+            scheduledFor: PassFixture.at("2026-06-10 09:00"),
+            osNotificationId: PassFixture.requestId(other, reminderKind),
+            firedCycle: kind == .cadence ? PassFixture.at("2026-05-08 10:00") : nil))
+
+        try await fixture.pass.run(for: first.id)
+
+        #expect(try await fixture.scheduleCalls(PassFixture.requestId(first)).count == 1)
+        let otherCalls = try await fixture.scheduler().scheduleCalls.filter { $0.contactId == other.id }
+        #expect(otherCalls.isEmpty)
+    }
+
+    /// A due pending row whose contact was untracked is retired fired by the orphan sweep. It gets no request.
+    @Test("An orphaned due row gets no request", arguments: RepositoryContractBackend.allCases)
+    func orphanedDueRowGetsNoRequest(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend, scheduling: true)
+        let orphan = try await fixture.addContact(1, tracked: false)
+        let rowId = fixture.cadenceID(orphan)
+        try await fixture.repositories.reminders.upsert(ScheduledReminder(
+            id: rowId, contactId: orphan.id, kind: .cadence,
+            scheduledFor: PassFixture.at("2026-06-10 09:00"), osNotificationId: PassFixture.requestId(orphan)))
+
+        try await fixture.pass.runFull()
+
+        #expect(await fixture.reminders.transitionLog.contains(
+            TransitionCall(id: rowId, from: .pending, to: .fired, applied: true)))
+        #expect(try await fixture.repositories.reminders.fetchPending(forContact: orphan.id).isEmpty)
+        #expect(try await fixture.scheduler().scheduleCalls.allSatisfy { $0.contactId != orphan.id })
+    }
+
+    enum FiredRewrite: String, CaseIterable, Sendable {
+        /// A lengthened cadence that is still overdue stamps its new cycle on the fired row.
+        case stamp
+        /// A fired row with no cycle, slotted before the anchor on a 25-hour day, is derived again at the
+        /// same slot and rewritten with its cycle.
+        case nullCycle
+    }
+
+    /// A rewrite of a fired row at its own `scheduledFor` is the same cycle's notification, which already
+    /// went out. Mutation: drop the exclusion in `isNewDelivery` → the null-cycle rewrite is delivered.
+    @Test(
+        "A fired row rewritten at its own slot gets no request",
+        arguments: RepositoryContractBackend.allCases, FiredRewrite.allCases
+    )
+    func stampedFiredRowGetsNoRequest(backend: RepositoryContractBackend, rewrite: FiredRewrite) async throws {
+        switch rewrite {
+        case .stamp:
+            let fixture = try await PassFixture(backend: backend, now: "2026-06-10 18:30", scheduling: true)
+            var contact = try await fixture.addContact(1)
+            try await fixture.pass.runFull()
+            #expect(try await fixture.scheduleCalls(PassFixture.requestId(contact)).count == 1)
+            contact.cadenceDays = 8
+            try await fixture.repositories.contacts.upsert(contact)
+
+            try await fixture.pass.runFull()
+
+            let row = try #require(try await fixture.row(fixture.cadenceID(contact)))
+            #expect(row.firedCycle == PassFixture.at("2026-05-09 10:00"))
+            #expect(try await fixture.scheduleCalls(PassFixture.requestId(contact)).count == 1)
+        case .nullCycle:
+            let fixture = try await PassFixture(
+                backend: backend,
+                window: ReminderWindow(
+                    allowedDays: .allDays,
+                    allowedTimeRanges: [TimeRange(start: TimeOfDay(hour: 0), end: TimeOfDay(hour: 23, minute: 59))],
+                    quietHours: nil, timezoneIdentifier: "America/Los_Angeles"),
+                scheduling: true)
+            let contact = Contact(
+                id: try contractUUID(7_001), systemContactRef: "pass-1", displayName: "Pass 1", tracked: true,
+                cadenceDays: 1, lastInteractedAt: EngineFixtures.date("2026-11-01T00:30:00-07:00"),
+                createdAt: EngineFixtures.date("2026-01-01T10:00:00-08:00"))
+            try await fixture.repositories.contacts.upsert(contact)
+            let slot = EngineFixtures.date("2026-11-01T00:00:00-07:00")
+            try await fixture.repositories.reminders.upsert(ScheduledReminder(
+                id: fixture.cadenceID(contact), contactId: contact.id, kind: .cadence, scheduledFor: slot,
+                osNotificationId: PassFixture.requestId(contact), state: .fired))
+            fixture.setNow(EngineFixtures.date("2026-11-01T23:45:00-08:00"))
+
+            try await fixture.pass.runFull()
+
+            let row = try #require(try await fixture.row(fixture.cadenceID(contact)))
+            #expect(row.state == .fired)
+            #expect(row.scheduledFor == slot)
+            #expect(row.firedCycle == EngineFixtures.date("2026-11-01T23:30:00-08:00"))
+            #expect(try await fixture.scheduleCalls(PassFixture.requestId(contact)).isEmpty)
+        }
+    }
+
+    /// The device clock jumps past the birthday's 09:00 before iOS fires it (the OS clock lags). The run
+    /// marks the row fired, and the diff leaves the request alone because its fire date has passed, so iOS
+    /// still delivers it once. Mutation: cancel undesired requests whatever their fire date → cancelled.
+    @Test(
+        "A forward clock jump leaves the occasion request to fire",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func forwardClockJumpLeavesTheOccasionRequestToFire(backend: RepositoryContractBackend) async throws {
+        let osClock = MutableClock(PassFixture.at("2026-06-11 20:00"))
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-06-11 20:00",
+            occasions: try SchedulingPassOccasionTests.birthdays(for: [1]),
+            scheduling: true, notificationClock: { osClock.now() })
+        let contact = try await fixture.addContact(1, cadenceDays: nil)
+        let id = PassFixture.requestId(contact, .birthday)
+        let fake = try fixture.scheduler()
+        try await fixture.pass.runFull()
+        #expect(try await fixture.pendingRequest(id)?.fireDate == PassFixture.at("2026-06-12 09:00"))
+
+        fixture.setNow("2026-06-12 10:00")
+        osClock.advance(by: PassFixture.at("2026-06-12 08:59").timeIntervalSince(osClock.now()))
+        try await fixture.pass.runFull()
+
+        #expect(try await fixture.row(SchedulingPass.reminderID(contactId: contact.id, kind: .birthday))?.state
+                == .fired)
+        #expect(await fake.cancelCalls.allSatisfy { !$0.contains(id) })
+        #expect(try await fixture.pendingRequest(id) != nil)
+
+        osClock.advance(by: 60)
+        #expect(try await fixture.pendingRequest(id) == nil)
+        #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
+    }
+
+    // MARK: - Failures
+
+    /// iOS refuses adds while notifications are off. The run still writes its rows and returns, and the
+    /// next run adds what was refused, because the diff keeps no state.
+    @Test("A failed add never fails the run", arguments: RepositoryContractBackend.allCases)
+    func failedScheduleDoesNotFailTheRun(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend, scheduling: true)
+        let fake = try fixture.scheduler()
+        await fake.setScheduleFails(true)
+        let contact = try await fixture.addContact(1)
+        let id = PassFixture.requestId(contact)
+
+        try await fixture.pass.runFull()
+
+        #expect(try await fixture.cadenceRow(contact)?.scheduledFor == PassFixture.at("2026-06-10 18:00"))
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+        #expect(try await fixture.pendingRequest(id) == nil)
+
+        await fake.setScheduleFails(false)
+        try await fixture.pass.runFull()
+        #expect(try await fixture.pendingRequest(id)?.fireDate == PassFixture.at("2026-06-10 18:00"))
+    }
+
+    /// Retry ruling (§9a): an immediate delivery is tried only by the run that wrote its row fired. A later
+    /// run may be after the slot ends, so it would land outside the window.
+    @Test("A refused immediate delivery is not retried", arguments: RepositoryContractBackend.allCases)
+    func failedImmediateRequestIsNotRetriedOnTheNextRun(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend, now: "2026-06-10 18:30", scheduling: true)
+        let fake = try fixture.scheduler()
+        await fake.setScheduleFails(true)
+        let contact = try await fixture.addContact(1)
+        let id = PassFixture.requestId(contact)
+
+        try await fixture.pass.runFull()
+        #expect(try await fixture.row(fixture.cadenceID(contact))?.state == .fired)
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+
+        await fake.setScheduleFails(false)
+        try await fixture.pass.runFull()
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+        #expect(await fake.delivered.allSatisfy { $0.identifier != id })
+    }
+
+    /// A joins the slot in progress, then B's write throws and the run throws. The sync still runs, so A
+    /// is delivered; the next run delivers nothing more for A. Old code skipped the sync on a throw.
+    @Test("A later step throwing still delivers the row the run wrote fired")
+    func laterStepThrowingStillDeliversTheJoinedRow() async throws {
+        let failing = try contractUUID(7_002)
+        let fixture = try await PassFixture(
+            backend: .grdb, now: "2026-06-10 18:30", scheduling: true, failUpsertsForContact: failing)
+        let first = try await fixture.addContact(1)
+        _ = try await fixture.addContact(2)
+        let id = PassFixture.requestId(first)
+        let fake = try fixture.scheduler()
+
+        await #expect(throws: RepositoryFakeFailure.self) { try await fixture.pass.runFull() }
+        #expect(await fake.delivered.map(\.identifier) == [id])
+
+        await #expect(throws: RepositoryFakeFailure.self) { try await fixture.pass.runFull() }
+        #expect(try await fixture.scheduleCalls(id).count == 1)
+    }
+
+    // MARK: - Permission
+
+    /// The permission ruling (§9 triggers): the pass never reads the authorization status. It plans the same
+    /// way undecided or denied, and iOS keeps or refuses each add.
+    @Test(
+        "Scheduling does not wait for permission",
+        arguments: [NotificationAuthorizationStatus.notDetermined, .denied]
+    )
+    func schedulingDoesNotWaitForPermission(status: NotificationAuthorizationStatus) async throws {
+        let fixture = try await PassFixture(backend: .grdb)
+        let clock = fixture.clock
+        let fake = ScriptedNotifications(status: status, clock: { clock.now() })
+        let pass = SchedulingPass(
+            reminders: fixture.reminders, contacts: fixture.repositories.contacts,
+            interactions: fixture.repositories.interactions, window: fixture.repositories.window,
+            occasions: { _ in [] }, notifications: fake, clock: { clock.now() })
+        let contact = try await fixture.addContact(1)
+
+        try await pass.runFull()
+
+        #expect(await fake.pendingRequests().map(\.identifier) == [PassFixture.requestId(contact)])
+        #expect(await fake.statusReads == 0)
+    }
+}

@@ -17,7 +17,7 @@ struct SchedulingPassCorruptRowTests {
         let clock: MutableClock
         let pass: SchedulingPass
 
-        init() async throws {
+        init(notifications: ScriptedNotifications? = nil) async throws {
             queue = try DatabaseFactory.makeInMemoryDatabase()
             repositories = GRDBRepositories(dbQueue: queue)
             try await repositories.window.saveGlobal(PassFixture.eveningWindow())
@@ -29,6 +29,7 @@ struct SchedulingPassCorruptRowTests {
                 interactions: repositories.interactions,
                 window: repositories.window,
                 occasions: { _ in [] },
+                notifications: notifications,
                 clock: { clock.now() })
         }
 
@@ -78,6 +79,21 @@ struct SchedulingPassCorruptRowTests {
         let healthyRow = try await world.repositories.reminders.fetchPending(forContact: healthy.id).first
         #expect(healthyRow?.scheduledFor == PassFixture.at("2026-06-10 18:00"))
         #expect(try await world.repositories.reminders.fetchPending(forContact: corrupt.id) == [storedRow])
+    }
+
+    /// The sync re-reads the snapshot, which drops the undecodable row, so the good contacts are still
+    /// scheduled (§9a "Corrupt rows"). Both share the 18:00 slot, so they get one digest.
+    @Test("An undecodable pending row does not stop the requests for everyone else")
+    func corruptPendingRowStillSchedulesOthers() async throws {
+        let notifications = ScriptedNotifications(status: .authorized, clock: { PassFixture.at("2026-06-10 10:00") })
+        let world = try await World(notifications: notifications)
+        let first = try await world.addContact(1)
+        _ = try await world.addContact(2)
+        try await world.insertUndecodableRow(for: first, id: try contractUUID(7_191))
+
+        try await world.pass.runFull()
+
+        #expect(await notifications.pendingRequests().map(\.body) == ["Corrupt 1 and Corrupt 2 are overdue."])
     }
 
     /// `fetchAllPending()` fails while any pending row is undecodable, so the
