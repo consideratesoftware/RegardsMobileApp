@@ -25,4 +25,26 @@ extension ScreensAccessibilityTests {
         waitForExpectations(timeout: 10)
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
     }
+
+    /// The Contact Detail Open button does something (TF-08): with the `fails`
+    /// stub, a tap shows the channel alert and OK dismisses it, leaving the
+    /// contact on screen.
+    @MainActor
+    func testContactDetailOpenChannelFailureShowsAlert() throws {
+        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_DEEP_LINKS": "fails"])
+        openContactDetail(named: "Leia Organa", fromTabIdentifier: "screen.overdue", in: app)
+        let open = app.buttons["contact-detail.open-channel"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        let okButton = app.buttons["OK"]
+        for attempt in 0..<3 {
+            guard waitUntilLiveAndHittable(open) else { continue }
+            activate(open, attempt: attempt)
+            if okButton.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(okButton.exists, "A failed open from Contact Detail should show the channel alert.")
+        XCTAssertTrue(app.alerts.firstMatch.label.hasPrefix("Couldn't "))
+        activate(okButton, attempt: 0)
+        XCTAssertTrue(okButton.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["screen.contact-detail"].exists)
+    }
 }
