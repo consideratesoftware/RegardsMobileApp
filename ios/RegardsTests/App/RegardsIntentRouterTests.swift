@@ -85,4 +85,32 @@ struct RegardsIntentRouterTests {
         #expect(navigation.selected == .settings)
         #expect(navigation.settingsPath.isEmpty)
     }
+
+    @Test("Opening with a contact resets Overdue and pushes that contact")
+    func openWithContactResetsOverdueAndPushesIt() throws {
+        let navigation = RegardsNavigationState(selected: .settings)
+        navigation.overduePath.append(UUID())
+        navigation.overduePath.append(UUID())
+        let router = RegardsIntentRouter()
+        router.submit(.overdue, contactId: UUID())
+        let request = try #require(router.request)
+
+        navigation.open(request)
+
+        #expect(navigation.selected == .overdue)
+        #expect(navigation.overduePath.count == 1)
+    }
+
+    @Test("Opening without a contact leaves Overdue at its root")
+    func openWithoutContactShowsOverdueRoot() throws {
+        let navigation = RegardsNavigationState(selected: .settings)
+        navigation.overduePath.append(UUID())
+        let router = RegardsIntentRouter()
+        router.submit(.overdue)
+
+        navigation.open(try #require(router.request))
+
+        #expect(navigation.selected == .overdue)
+        #expect(navigation.overduePath.isEmpty)
+    }
 }

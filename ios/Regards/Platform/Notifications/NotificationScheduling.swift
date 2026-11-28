@@ -29,6 +29,9 @@ public enum NotificationCategory: String, Sendable, Equatable, CaseIterable {
 public enum NotificationAction: Sendable, Equatable {
     case caughtUp(UUID)
     case snooze(UUID)
+    /// The default tap on a delivered notification. The id is nil for a digest
+    /// or a notification with no readable contact id.
+    case opened(UUID?)
 }
 
 /// One OS notification to schedule. `fireDate` is the absolute instant
@@ -380,12 +383,14 @@ public final class UserNotificationsAdapter: NSObject, NotificationScheduling, U
         ]
     }
 
-    /// Decodes a response into an action. Nil for the default tap, dismiss,
-    /// an unknown identifier, or a missing or malformed `contactId`.
+    /// Decodes a response into an action. The default tap is `.opened`, with
+    /// the contact id when `userInfo` holds a valid one. Nil for dismiss, an
+    /// unknown identifier, or a Caught up or Snooze with a missing or
+    /// malformed `contactId`.
     static func action(identifier: String, userInfo: [AnyHashable: Any]) -> NotificationAction? {
-        guard let raw = userInfo[contactIdKey] as? String, let contactId = UUID(uuidString: raw) else {
-            return nil
-        }
+        let contactId = (userInfo[contactIdKey] as? String).flatMap { UUID(uuidString: $0) }
+        if identifier == UNNotificationDefaultActionIdentifier { return .opened(contactId) }
+        guard let contactId else { return nil }
         switch identifier {
         case caughtUpActionIdentifier: return .caughtUp(contactId)
         case snoozeActionIdentifier: return .snooze(contactId)

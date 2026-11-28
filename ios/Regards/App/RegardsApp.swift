@@ -422,7 +422,7 @@ struct RegardsTabRoot: View {
 
     private func handleIntentRequest(_ request: RegardsIntentRouter.Request?) {
         guard let request else { return }
-        navigation.openRoot(request.tab)
+        navigation.open(request)
         intentRouter.consume(request.id)
     }
 

@@ -41,6 +41,15 @@ final class RegardsNavigationState {
         }
         selected = tab
     }
+
+    /// Opens a system request: the tab root, then the contact's detail when
+    /// the request names one. Only Overdue takes a contact today.
+    func open(_ request: RegardsIntentRouter.Request) {
+        openRoot(request.tab)
+        if let contactId = request.contactId, request.tab == .overdue {
+            overduePath.append(contactId)
+        }
+    }
 }
 
 /// One explicit handoff point for system experiences that need to open the
@@ -51,6 +60,7 @@ final class RegardsIntentRouter {
     struct Request: Equatable, Sendable {
         let id: UUID
         let tab: RegardsTab
+        let contactId: UUID?
     }
 
     static let shared = RegardsIntentRouter()
@@ -64,8 +74,8 @@ final class RegardsIntentRouter {
 
     init() {}
 
-    func submit(_ tab: RegardsTab) {
-        let newRequest = Request(id: UUID(), tab: tab)
+    func submit(_ tab: RegardsTab, contactId: UUID? = nil) {
+        let newRequest = Request(id: UUID(), tab: tab, contactId: contactId)
         request = newRequest
 #if DEBUG
         lastSubmittedRequest = newRequest
