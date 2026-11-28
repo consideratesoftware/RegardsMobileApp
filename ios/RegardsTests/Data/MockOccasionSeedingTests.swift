@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import Regards
 
-/// The mock's representative birthday and anniversary come from
-/// `MockRepositories.occasionProvider` through `SchedulingPass` (the store seeds
-/// no occasion rows), and must survive DST-transition days: a wall-clock hour
+/// The mock's representative occasions (Chewbacca's Life Day today, Shmi's
+/// birthday, Obi-Wan's anniversary) come from `MockRepositories
+/// .occasionProvider` through `SchedulingPass` (the store seeds no occasion
+/// rows), and must survive DST-transition days: a wall-clock hour
 /// that does not exist must not drop the occasion, since that would make the
 /// representative states R34 guarantees unreachable on exactly the days most
 /// likely to expose a scheduling bug.
@@ -13,9 +14,9 @@ struct MockOccasionSeedingTests {
     @Test("The shipped fixture never puts a cadence and an occasion on one day")
     @MainActor
     func shippedFixtureHasNoSameDayDuplicate() async throws {
-        // Upcoming computes its cadence rows itself until TF-07f, so a seeded
-        // cadence or occasion offset that lands both on one day would double
-        // a row in every screenshot and demo. This pins the shipped fixture.
+        // The pass moves a cadence row off an occasion's day (§9 contract 6),
+        // and Upcoming shows the persisted rows, so no contact has 2 rows on
+        // one day in any screenshot or demo. This pins the shipped fixture.
         // The shipped window, not a UTC stand-in: guarding the fixture means
         // guarding it under the timezone the app actually boots with.
         let window = MockRepositories.defaultWindow
@@ -28,7 +29,6 @@ struct MockOccasionSeedingTests {
             contacts: mocks.contacts,
             reminders: mocks.reminders,
             scheduler: scheduler,
-            interactions: mocks.interactions,
             window: window,
             clock: { now }
         )
@@ -47,7 +47,9 @@ struct MockOccasionSeedingTests {
         }
     }
 
-    @Test("The store seeds no occasion rows; the pass writes the representative birthday and anniversary")
+    /// At `defaultNow` (14:00 Kolkata) Life Day's 09:00 has passed, so the
+    /// pass writes it fired; it stays in the snapshot for Upcoming's Today.
+    @Test("The store seeds no occasion rows; the pass writes the representative occasions")
     func representativeOccasionState() async throws {
         let now = MockRepositories.defaultNow
         let mocks = MockRepositories(now: now)
@@ -55,9 +57,16 @@ struct MockOccasionSeedingTests {
 
         try await mocks.occasionPass(now: now).runFull()
 
-        let occasions = try await mocks.reminders.fetchAllPending().filter { $0.kind != .cadence }
-        #expect(Set(occasions.map(\.kind)) == [.birthday, .anniversary])
-        #expect(occasions.allSatisfy { $0.state == .pending })
+        let occasions = try await mocks.reminders.fetchSchedule().reminders.filter { $0.kind != .cadence }
+        #expect(Set(occasions.map(\.kind)) == [.birthday, .anniversary, .customOccasion])
+        #expect(occasions.filter { $0.kind != .customOccasion }.allSatisfy { $0.state == .pending })
+        let lifeDay = try #require(occasions.first { $0.kind == .customOccasion })
+        #expect(lifeDay.occasionLabel == "Life Day")
+        #expect(lifeDay.state == .fired)
+        #expect(lifeDay.scheduledFor <= now)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = MockRepositories.defaultWindow.timeZone
+        #expect(calendar.isDate(lifeDay.scheduledFor, inSameDayAs: now))
     }
 
     @Test("Occasion rows the pass writes for the seed cast use the §9 contract-5 identity")
@@ -69,9 +78,9 @@ struct MockOccasionSeedingTests {
         let mocks = MockRepositories(now: now)
         try await mocks.occasionPass(now: now).runFull()
 
-        let occasions = try await mocks.reminders.fetchAllPending().filter { $0.kind != .cadence }
+        let occasions = try await mocks.reminders.fetchSchedule().reminders.filter { $0.kind != .cadence }
 
-        #expect(Set(occasions.map(\.kind)) == [.birthday, .anniversary])
+        #expect(Set(occasions.map(\.kind)) == [.birthday, .anniversary, .customOccasion])
         for reminder in occasions {
             let expected = "contact-\(reminder.contactId.uuidString)-\(reminder.kind.rawValue)"
             #expect(reminder.osNotificationId == expected)

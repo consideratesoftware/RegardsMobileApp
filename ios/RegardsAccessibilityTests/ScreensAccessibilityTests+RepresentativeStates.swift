@@ -53,6 +53,12 @@ extension ScreensAccessibilityTests {
             labels.contains(where: { $0.localizedCaseInsensitiveContains("anniversary") }),
             "The representative anniversary state must remain reachable and announced."
         )
+        // Chewbacca's Life Day fired at 09:00 and stays under Today at the
+        // 14:00 mock clock (§9 contract 4).
+        XCTAssertTrue(
+            labels.contains(where: { $0.localizedCaseInsensitiveContains("Life Day") }),
+            "A same-day occasion that already fired must stay reachable and announced."
+        )
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
     }
 

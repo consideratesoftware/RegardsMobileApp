@@ -232,22 +232,13 @@ struct RowActionAccessibilityEffectsTests {
             preferredChannelValue: "+14155550140",
             lastInteractedAt: Date(timeIntervalSince1970: 1_800_000_000).addingTimeInterval(-30 * 86_400)
         )
-        let contacts = StubContactRepository([contact])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: nil,
-            scheduler: SchedulingPass(
-                reminders: StubReminderRepository(),
-                contacts: contacts,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { Date(timeIntervalSince1970: 1_800_000_000) }
-            ),
-            interactions: StubInteractionRepository(),
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
             window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
             clock: { Date(timeIntervalSince1970: 1_800_000_000) }
         )
+        try await harness.scheduler.runFull()
+        let viewModel = harness.viewModel
         await viewModel.load()
         #expect(viewModel.totalCount == 1)
 

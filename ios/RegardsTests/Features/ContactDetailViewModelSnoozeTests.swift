@@ -283,15 +283,8 @@ struct ContactDetailViewModelSnoozeTests {
         )
         let contact = Self.contact(cadenceDays: 3, lastInteractedAt: Self.now.addingTimeInterval(-10 * 86_400))
         let contacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository()
-        let scheduler = SchedulingPass(
-            reminders: reminders,
-            contacts: contacts,
-            interactions: StubInteractionRepository(),
-            window: FixedReminderWindowRepository(),
-            occasions: { _ in [] },
-            clock: { Self.now }
-        )
+        let harness = await UpcomingHarness(contacts: contacts, window: window, clock: { Self.now })
+        let (reminders, scheduler) = (harness.reminders, harness.scheduler)
         let viewModel = ContactDetailViewModel(
             contactId: contact.id,
             contacts: contacts,
@@ -302,32 +295,26 @@ struct ContactDetailViewModelSnoozeTests {
         await viewModel.load()
 
         try await scheduler.snooze(contactId: contact.id) // pending cadence @ now + 7d
-        let beforeUpcoming = UpcomingViewModel(
-            contacts: contacts,
-            reminders: reminders,
-            scheduler: scheduler,
-            interactions: StubInteractionRepository(),
-            window: window,
-            clock: { Self.now }
-        )
+        let beforeUpcoming = harness.viewModel
         await beforeUpcoming.load()
         #expect(beforeUpcoming.groups.flatMap(\.rows).first?.scheduledFor == Self.now.addingTimeInterval(7 * 86_400))
 
         await viewModel.logOther(channel: .email)
 
-        // The pending cadence row is gone outright — direct proof
-        // `scheduler.recordInteraction` ran, independent of any Upcoming math.
+        // The snoozed row is gone: the one pending cadence row is the pass's
+        // fresh one at now + 3d with no floor — direct proof
+        // `scheduler.recordInteraction` cleared the snooze.
         let pending = try await reminders.fetchPending(forContact: contact.id)
-        #expect(pending.isEmpty)
+        #expect(pending.map(\.scheduledFor) == [Self.now.addingTimeInterval(3 * 86_400)])
+        #expect(pending.allSatisfy { $0.snoozedUntil == nil })
 
         // And the downstream effect actually visible to a user: a fresh
-        // Upcoming load computes the row from now + 3d, not the stale
-        // now + 7d snooze.
+        // Upcoming load shows the row at now + 3d, not the stale now + 7d
+        // snooze.
         let afterUpcoming = UpcomingViewModel(
             contacts: contacts,
             reminders: reminders,
             scheduler: scheduler,
-            interactions: StubInteractionRepository(),
             window: window,
             clock: { Self.now }
         )

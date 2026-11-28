@@ -58,15 +58,23 @@ struct MockRepositoriesTests {
         let mocks = MockRepositories(now: now)
         let scheduler = mocks.occasionPass(now: now)
         try await scheduler.runFull()
-        let reminders = try await mocks.reminders.fetchAllPending().filter { $0.kind != .cadence }
-
         let timezone = try #require(TimeZone(identifier: "Asia/Kolkata"))
+        let window = ReminderWindow.defaultV1(timezone: timezone)
+        // The rows Upcoming shows: pending and fired occasion rows from today
+        // through the exclusive horizon end, the fired same-day Life Day too.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timezone
+        let startOfToday = calendar.startOfDay(for: now)
+        let horizonEnd = try #require(calendar.date(byAdding: .day, value: window.digestHorizonDays, to: now))
+        let reminders = try await mocks.reminders.fetchSchedule().reminders.filter {
+            $0.kind != .cadence && ($0.state == .pending || $0.state == .fired)
+                && $0.scheduledFor >= startOfToday && $0.scheduledFor < horizonEnd
+        }
         let viewModel = UpcomingViewModel(
             contacts: mocks.contacts,
             reminders: mocks.reminders,
             scheduler: scheduler,
-            interactions: mocks.interactions,
-            window: .defaultV1(timezone: timezone),
+            window: window,
             clock: { now }
         )
 
@@ -75,6 +83,7 @@ struct MockRepositoriesTests {
         let firstIDs = Set(firstRows.map(\.id))
         #expect(firstRows.contains(where: { $0.kind == .birthday }))
         #expect(firstRows.contains(where: { $0.kind == .anniversary }))
+        #expect(firstRows.contains(where: { $0.kind == .customOccasion }))
         #expect(firstRows.allSatisfy {
             $0.id.contactId == $0.contactId && $0.id.kind == $0.kind
         })
@@ -152,17 +161,13 @@ struct MockRepositoriesTests {
                 osNotificationId: "beyond-horizon"
             ),
         ]
-        let remindersRepository = StubReminderRepository(reminders)
-        let viewModel = UpcomingViewModel(
-            contacts: mocks.contacts,
-            reminders: remindersRepository,
-            scheduler: SchedulingPass(reminders: remindersRepository, contacts: mocks.contacts,
-                                      interactions: mocks.interactions,
-                                      window: mocks.window, occasions: { _ in [] }, clock: { now }),
-            interactions: StubInteractionRepository(),
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository(try await mocks.contacts.fetchTracked()),
+            reminders: reminders,
             window: .defaultV1(timezone: timezone),
             clock: { now }
         )
+        let viewModel = harness.viewModel
 
         await viewModel.load()
 
@@ -206,17 +211,13 @@ struct MockRepositoriesTests {
                 osNotificationId: "same-contact-first-birthday"
             ),
         ]
-        let remindersRepository = StubReminderRepository(reminders)
-        let viewModel = UpcomingViewModel(
-            contacts: mocks.contacts,
-            reminders: remindersRepository,
-            scheduler: SchedulingPass(reminders: remindersRepository, contacts: mocks.contacts,
-                                      interactions: mocks.interactions,
-                                      window: mocks.window, occasions: { _ in [] }, clock: { now }),
-            interactions: StubInteractionRepository(),
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository(try await mocks.contacts.fetchTracked()),
+            reminders: reminders,
             window: .defaultV1(timezone: timezone),
             clock: { now }
         )
+        let viewModel = harness.viewModel
 
         await viewModel.load()
 
@@ -272,17 +273,13 @@ struct MockRepositoriesTests {
             scheduledFor: scheduledFor,
             osNotificationId: "horizon-boundary"
         )
-        let remindersRepository = StubReminderRepository([reminder])
-        let viewModel = UpcomingViewModel(
-            contacts: mocks.contacts,
-            reminders: remindersRepository,
-            scheduler: SchedulingPass(reminders: remindersRepository, contacts: mocks.contacts,
-                                      interactions: mocks.interactions,
-                                      window: mocks.window, occasions: { _ in [] }, clock: { nowDate }),
-            interactions: StubInteractionRepository(),
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository(try await mocks.contacts.fetchTracked()),
+            reminders: [reminder],
             window: .defaultV1(timezone: timezone),
             clock: { nowDate }
         )
+        let viewModel = harness.viewModel
 
         await viewModel.load()
 
@@ -314,17 +311,13 @@ struct MockRepositoriesTests {
             scheduledFor: horizonEnd,
             osNotificationId: "exact-horizon-end"
         )
-        let remindersRepository = StubReminderRepository([visible, excluded])
-        let viewModel = UpcomingViewModel(
-            contacts: mocks.contacts,
-            reminders: remindersRepository,
-            scheduler: SchedulingPass(reminders: remindersRepository, contacts: mocks.contacts,
-                                      interactions: mocks.interactions,
-                                      window: mocks.window, occasions: { _ in [] }, clock: { now }),
-            interactions: StubInteractionRepository(),
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository(try await mocks.contacts.fetchTracked()),
+            reminders: [visible, excluded],
             window: .defaultV1(timezone: timezone),
             clock: { now }
         )
+        let viewModel = harness.viewModel
 
         await viewModel.load()
 

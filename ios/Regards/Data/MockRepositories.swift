@@ -44,9 +44,11 @@ public struct MockRepositories: Sendable {
         timezone: TimeZone(identifier: "Asia/Kolkata") ?? .current
     )
 
-    /// The seed cast's occasions for `SchedulingPass`, in place of seeded rows: Shmi's birthday tomorrow and
-    /// Obi-Wan's "Jedi Order anniversary" in 4 days, both local days in `window`'s timezone. The pass writes their
-    /// rows at the window's occasion time, so the Phase 0 Upcoming states stay reachable.
+    /// The seed cast's occasions for `SchedulingPass`, in place of seeded rows: Chewbacca's "Life Day" today,
+    /// Shmi's birthday tomorrow and Obi-Wan's "Jedi Order anniversary" in 4 days, all local days in `window`'s
+    /// timezone. The pass writes their rows at the window's occasion time, so the Phase 0 Upcoming states stay
+    /// reachable. At `defaultNow` (14:00) Life Day's time has passed, so its row is written fired and stays under
+    /// Today (§9 contract 4).
     public static func occasionProvider(
         now: Date,
         window: ReminderWindow
@@ -59,11 +61,16 @@ public struct MockRepositories: Sendable {
             let components = calendar.dateComponents([.month, .day], from: day)
             return MonthDay.make(month: components.month ?? 0, day: components.day ?? 0)
         }
+        let lifeDay = monthDay(daysAfterToday: 0)
         let birthday = monthDay(daysAfterToday: 1)
         let anniversary = monthDay(daysAfterToday: 4)
         return { contacts in
             contacts.compactMap { contact in
                 switch contact.systemContactRef {
+                case "sys-chewbacca":
+                    lifeDay.map {
+                        ContactOccasion(contactId: contact.id, kind: .customOccasion, monthDay: $0, label: "Life Day")
+                    }
                 case "sys-shmi":
                     birthday.map {
                         ContactOccasion(contactId: contact.id, kind: .birthday, monthDay: $0, label: "Birthday")
@@ -165,7 +172,7 @@ actor MockStore {
     }
 
     /// Phase 0 deliberately renders representative persisted states (virtual merge marker, recent interactions)
-    /// so the corresponding UI isn't unreachable implementation. Local fixtures only. Both occasion tags come from
+    /// so the corresponding UI isn't unreachable implementation. Local fixtures only. Every occasion tag comes from
     /// `MockRepositories.occasionProvider(now:window:)`.
     private nonisolated static func seedRepresentativeStates(
         now: Date,
@@ -220,7 +227,7 @@ actor MockStore {
             interactions[earlier.id] = earlier
         }
 
-        // The birthday and anniversary rows come from `occasionProvider`
+        // The occasion rows come from `occasionProvider`
         // through SchedulingPass, as Contacts will supply them in PR30.
         return (contacts, groups, interactions)
     }

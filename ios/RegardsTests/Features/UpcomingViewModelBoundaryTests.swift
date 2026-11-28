@@ -32,16 +32,16 @@ struct UpcomingViewModelBoundaryTests {
             scheduledFor: try #require(calendar.date(byAdding: .day, value: -1, to: now)),
             osNotificationId: "previous-day"
         )
-        let viewModel = Self.viewModel(
+        let viewModel = await Self.harness(
             contacts: [contact],
             reminders: [sameDay, previousDay],
             now: now,
             timezone: timezone
         )
 
-        await viewModel.load()
+        await viewModel.viewModel.load()
 
-        let reminderIDs = Set(viewModel.groups.flatMap(\.rows).compactMap(\.id.reminderId))
+        let reminderIDs = Set(viewModel.rows.compactMap(\.id.reminderId))
         #expect(reminderIDs == [sameDay.id])
     }
 
@@ -57,27 +57,33 @@ struct UpcomingViewModelBoundaryTests {
         )
     }
 
-    @Test("Persisted cadence reminders do not duplicate computed cadence rows")
-    func persistedCadenceRemindersAreIgnored() async throws {
+    /// Upcoming derives no cadence date: a cadence contact with no
+    /// persisted row has no row, and a persisted row shows at its own
+    /// `scheduledFor`. The old code computed a row from the contact and
+    /// ignored the persisted one.
+    @Test("The persisted cadence row is the only cadence row")
+    func persistedCadenceRowIsTheOnlyCadenceRow() async throws {
         let timezone = try #require(TimeZone(secondsFromGMT: 0))
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let contact = Self.contact(systemRef: "persisted-cadence")
-        let reminder = ScheduledReminder(
+        let contact = Self.cadenceContact(systemRef: "persisted-cadence", slot: now.addingTimeInterval(-86_400))
+        let harness = await Self.harness(contacts: [contact], reminders: [], now: now, timezone: timezone)
+
+        await harness.viewModel.load()
+        #expect(harness.viewModel.groups.isEmpty)
+
+        let persisted = ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: contact.id, kind: .cadence),
             contactId: contact.id,
             kind: .cadence,
             scheduledFor: now.addingTimeInterval(3_600),
             osNotificationId: "persisted-cadence"
         )
-        let viewModel = Self.viewModel(
-            contacts: [contact],
-            reminders: [reminder],
-            now: now,
-            timezone: timezone
-        )
+        try await harness.reminders.upsert(persisted)
+        await harness.viewModel.load()
 
-        await viewModel.load()
-
-        #expect(viewModel.groups.isEmpty)
+        let rows = harness.rows
+        #expect(rows.map(\.kind) == [.cadence])
+        #expect(rows.map(\.scheduledFor) == [persisted.scheduledFor])
     }
 
     @Test("Blank custom-occasion labels use the Occasion fallback")
@@ -92,16 +98,16 @@ struct UpcomingViewModelBoundaryTests {
             scheduledFor: now.addingTimeInterval(3_600),
             osNotificationId: "custom-occasion"
         )
-        let viewModel = Self.viewModel(
+        let viewModel = await Self.harness(
             contacts: [contact],
             reminders: [reminder],
             now: now,
             timezone: timezone
         )
 
-        await viewModel.load()
+        await viewModel.viewModel.load()
 
-        let row = try #require(viewModel.groups.flatMap(\.rows).first)
+        let row = try #require(viewModel.rows.first)
         #expect(row.occasionText == "Occasion")
     }
 
@@ -127,7 +133,7 @@ struct UpcomingViewModelBoundaryTests {
             scheduledFor: horizonEnd,
             osNotificationId: "boundary-\(horizonDays)"
         )
-        let viewModel = Self.viewModel(
+        let viewModel = await Self.harness(
             contacts: [contact],
             reminders: [inside, boundary],
             now: now,
@@ -135,9 +141,9 @@ struct UpcomingViewModelBoundaryTests {
             horizonDays: horizonDays
         )
 
-        await viewModel.load()
+        await viewModel.viewModel.load()
 
-        let reminderIDs = Set(viewModel.groups.flatMap(\.rows).compactMap(\.id.reminderId))
+        let reminderIDs = Set(viewModel.rows.compactMap(\.id.reminderId))
         #expect(reminderIDs == [inside.id])
     }
 
@@ -176,15 +182,15 @@ struct UpcomingViewModelBoundaryTests {
                 osNotificationId: "fold-\(index)"
             )
         }
-        let foldViewModel = Self.viewModel(
+        let foldViewModel = await Self.harness(
             contacts: [contact],
             reminders: foldReminders,
             now: fallDay,
             timezone: timezone
         )
 
-        await foldViewModel.load()
-        #expect(Set(foldViewModel.groups.flatMap(\.rows).compactMap(\.id.reminderId)).count == 2)
+        await foldViewModel.viewModel.load()
+        #expect(Set(foldViewModel.rows.compactMap(\.id.reminderId)).count == 2)
 
         let normalizedGapNow = try #require(calendar.date(from: DateComponents(
             year: 2026,
@@ -201,15 +207,15 @@ struct UpcomingViewModelBoundaryTests {
             ),
             osNotificationId: "spring-gap"
         )
-        let gapViewModel = Self.viewModel(
+        let gapViewModel = await Self.harness(
             contacts: [contact],
             reminders: [gapReminder],
             now: normalizedGapNow,
             timezone: timezone
         )
 
-        await gapViewModel.load()
-        #expect(gapViewModel.groups.flatMap(\.rows).first?.id.reminderId == gapReminder.id)
+        await gapViewModel.viewModel.load()
+        #expect(gapViewModel.rows.first?.id.reminderId == gapReminder.id)
     }
 
     private func assertCadenceBoundary(
@@ -239,26 +245,16 @@ struct UpcomingViewModelBoundaryTests {
             ],
             timezoneIdentifier: timezone.identifier
         )
-        let contacts = StubContactRepository([inside, boundary])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: nil,
-            scheduler: SchedulingPass(
-                reminders: StubReminderRepository(),
-                contacts: contacts,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { nowDate }
-            ),
-            interactions: StubInteractionRepository(),
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([inside, boundary]),
             window: window,
             clock: { nowDate }
         )
+        try await harness.scheduler.runFull()
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let contactIDs = Set(viewModel.groups.flatMap(\.rows).map(\.contactId))
+        let contactIDs = Set(harness.rows.map(\.contactId))
         #expect(contactIDs.contains(inside.id))
         #expect(!contactIDs.contains(boundary.id))
     }
@@ -285,13 +281,24 @@ struct UpcomingViewModelBoundaryTests {
         )
     }
 
-    private static func viewModel(
+    private static func harness(
         contacts: [Contact],
         reminders: [ScheduledReminder],
         now: Date,
         timezone: TimeZone,
         horizonDays: Int = ReminderWindow.defaultDigestHorizonDays
-    ) -> UpcomingViewModel {
+    ) async -> UpcomingHarness {
+        await harness(contacts: contacts, reminders: reminders, clock: { now }, timezone: timezone,
+                      horizonDays: horizonDays)
+    }
+
+    private static func harness(
+        contacts: [Contact],
+        reminders: [ScheduledReminder],
+        clock: @escaping @Sendable () -> Date,
+        timezone: TimeZone,
+        horizonDays: Int = ReminderWindow.defaultDigestHorizonDays
+    ) async -> UpcomingHarness {
         let window = ReminderWindow(
             allowedDays: .weekdays,
             allowedTimeRanges: [
@@ -305,21 +312,83 @@ struct UpcomingViewModelBoundaryTests {
             timezoneIdentifier: timezone.identifier,
             digestHorizonDays: horizonDays
         )
-        let contactsRepository = StubContactRepository(contacts)
-        return UpcomingViewModel(
-            contacts: contactsRepository,
-            reminders: StubReminderRepository(reminders),
-            scheduler: SchedulingPass(
-                reminders: StubReminderRepository(reminders),
-                contacts: contactsRepository,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { now }
-            ),
-            interactions: StubInteractionRepository(),
+        return await UpcomingHarness(
+            contacts: StubContactRepository(contacts),
+            reminders: reminders,
             window: window,
-            clock: { now }
+            clock: clock
         )
+    }
+}
+
+// An extension only to keep the struct body under `type_body_length`.
+extension UpcomingViewModelBoundaryTests {
+
+    /// §9 contract 4: a same-day occasion stays actionable for the rest of
+    /// its local day after it fires, and leaves when that day ends. The old
+    /// code read `fetchAllPending()`, so the fired row was gone at 14:00.
+    @Test("A fired same-day occasion stays until its day ends")
+    func firedSameDayOccasionStaysUntilItsDayEnds() async throws {
+        let timezone = try #require(TimeZone(secondsFromGMT: 0))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timezone
+        let nineAM = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 3, hour: 9)))
+        let clock = MutableClock(nineAM.addingTimeInterval(5 * 3_600))
+        let contact = Self.contact(systemRef: "fired-same-day")
+        let fired = ScheduledReminder(
+            contactId: contact.id,
+            kind: .birthday,
+            scheduledFor: nineAM,
+            osNotificationId: "fired-same-day",
+            state: .fired
+        )
+        let harness = await Self.harness(contacts: [contact], reminders: [fired], clock: clock.now,
+                                         timezone: timezone)
+
+        await harness.viewModel.load()
+        #expect(harness.viewModel.groups.map { $0.header.hasPrefix("Today") } == [true])
+        #expect(harness.rows.compactMap(\.id.reminderId) == [fired.id])
+
+        clock.advance(by: 10 * 3_600)
+        await harness.viewModel.load()
+        #expect(harness.viewModel.groups.isEmpty)
+    }
+
+    /// A cadence reminder that fired on an earlier day is not sent again
+    /// (§9 "Notification fired"), so Upcoming shows no row for it, and the
+    /// contact stays in Overdue. The old code computed a row at the next slot.
+    @Test("A cadence row fired on an earlier day leaves Upcoming")
+    func cadenceRowFiredOnAnEarlierDayLeavesUpcoming() async throws {
+        let timezone = try #require(TimeZone(secondsFromGMT: 0))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timezone
+        // A Wednesday, inside the window's 12:00 range.
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 5, hour: 12)))
+        let yesterdaySlot = try #require(calendar.date(byAdding: .day, value: -1, to: now))
+        let contact = Self.cadenceContact(systemRef: "fired-yesterday", slot: yesterdaySlot)
+        let fired = ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: contact.id, kind: .cadence),
+            contactId: contact.id,
+            kind: .cadence,
+            scheduledFor: yesterdaySlot,
+            osNotificationId: "fired-yesterday",
+            state: .fired,
+            firedCycle: yesterdaySlot
+        )
+        let harness = await Self.harness(contacts: [contact], reminders: [fired], now: now, timezone: timezone)
+        try await harness.scheduler.runFull()
+
+        await harness.viewModel.load()
+        #expect(harness.viewModel.groups.isEmpty)
+
+        let overdue = OverdueViewModel(
+            contacts: harness.contacts,
+            reminders: harness.reminders,
+            scheduler: harness.scheduler,
+            clock: { now },
+            calendar: calendar
+        )
+        await overdue.load()
+        #expect(overdue.rows.map(\.contactId) == [contact.id])
     }
 }

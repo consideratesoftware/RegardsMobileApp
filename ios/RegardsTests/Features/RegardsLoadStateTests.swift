@@ -92,11 +92,13 @@ private actor ControllableContactRepository: ContactRepository {
     func archive(id: UUID, at: Date) async throws {}
 }
 
-/// Serves the schedule snapshot from `contacts.fetchTracked()`, with no
-/// rows, so the scripted and controllable contact repositories above script
-/// Overdue's one snapshot read. The stream finishes at once.
+/// Serves the schedule snapshot from `contacts.fetchTracked()`, so the
+/// scripted and controllable contact repositories above script each screen's
+/// one snapshot read. Overdue needs no rows; Upcoming gets one cadence row
+/// per contact at `cadenceRowsAt`. The stream finishes at once.
 private struct ContactBackedScheduleRepository: ReminderRepository {
     let contacts: any ContactRepository
+    var cadenceRowsAt: Date?
 
     func fetchAllPending() async throws -> [ScheduledReminder] { [] }
     func fetchPending(forContact contactId: UUID) async throws -> [ScheduledReminder] { [] }
@@ -106,8 +108,9 @@ private struct ContactBackedScheduleRepository: ReminderRepository {
     func delete(id: UUID) async throws {}
     func observeSchedule() async -> AsyncStream<ScheduleSnapshot> { AsyncStream { $0.finish() } }
     func fetchSchedule() async throws -> ScheduleSnapshot {
-        ScheduleSnapshot(
-            contacts: try await contacts.fetchTracked(), reminders: [], window: .defaultV1(timezone: .gmt))
+        let tracked = try await contacts.fetchTracked()
+        let rows = cadenceRowsAt.map { date in tracked.map { UpcomingFixtures.cadenceRow(for: $0, at: date) } } ?? []
+        return ScheduleSnapshot(contacts: tracked, reminders: rows, window: .defaultV1(timezone: .gmt))
     }
 }
 
@@ -169,9 +172,8 @@ struct RegardsLoadStateTests {
         ])
         let viewModel = UpcomingViewModel(
             contacts: repository,
-            reminders: nil,
+            reminders: ContactBackedScheduleRepository(contacts: repository, cadenceRowsAt: Self.now),
             scheduler: makeScheduler(reminders: StubReminderRepository(), contacts: repository, clock: { Self.now }),
-            interactions: StubInteractionRepository(),
             window: .defaultV1(),
             clock: { Self.now }
         )
@@ -215,17 +217,13 @@ struct RegardsLoadStateTests {
             preferredChannelValue: "+14155550198",
             lastInteractedAt: now.addingTimeInterval(-3 * 86_400)
         )
-        let repository = ScriptedContactRepository(steps: [.success([contact])])
-        let viewModel = UpcomingViewModel(
-            contacts: repository,
-            reminders: nil,
-            scheduler: SchedulingPass(reminders: StubReminderRepository(), contacts: repository,
-                                      interactions: StubInteractionRepository(),
-                                      window: FixedReminderWindowRepository(), occasions: { _ in [] }, clock: { now }),
-            interactions: StubInteractionRepository(),
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
             window: .defaultV1(timezone: timezone),
             clock: { now }
         )
+        try await harness.scheduler.runFull()
+        let viewModel = harness.viewModel
 
         await viewModel.load()
 
@@ -303,9 +301,8 @@ struct RegardsLoadStateTests {
         let repository = ControllableContactRepository()
         let viewModel = UpcomingViewModel(
             contacts: repository,
-            reminders: nil,
+            reminders: ContactBackedScheduleRepository(contacts: repository, cadenceRowsAt: Self.now),
             scheduler: makeScheduler(reminders: StubReminderRepository(), contacts: repository, clock: { Self.now }),
-            interactions: StubInteractionRepository(),
             window: .defaultV1(),
             clock: { Self.now }
         )
@@ -397,9 +394,8 @@ struct RegardsLoadStateTests {
         let repository = ControllableContactRepository()
         let viewModel = UpcomingViewModel(
             contacts: repository,
-            reminders: nil,
+            reminders: ContactBackedScheduleRepository(contacts: repository, cadenceRowsAt: Self.now),
             scheduler: makeScheduler(reminders: StubReminderRepository(), contacts: repository, clock: { Self.now }),
-            interactions: StubInteractionRepository(),
             window: .defaultV1(),
             clock: { Self.now }
         )

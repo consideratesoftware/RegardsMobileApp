@@ -13,15 +13,13 @@ struct UpcomingViewModelOpenChannelTests {
         var contact = Self.contact()
         let contacts = StubContactRepository([contact])
         let interactions = StubInteractionRepository()
-        let viewModel = UpcomingViewModel(
+        let harness = await UpcomingHarness(
             contacts: contacts,
-            reminders: nil,
-            scheduler: makeScheduler(reminders: StubReminderRepository(), contacts: contacts,
-                                     interactions: interactions, clock: { Self.now }),
             interactions: interactions,
             window: ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 5),
             clock: { Self.now }
         )
+        let viewModel = harness.viewModel
         await viewModel.load()
         contact.preferredChannelValue = "+14155550199"
         try await contacts.upsert(contact)
@@ -63,9 +61,8 @@ struct UpcomingViewModelOpenChannelTests {
         #expect(before.fireDate < Self.now.addingTimeInterval(7 * 86_400))
         let viewModel = UpcomingViewModel(
             contacts: repositories.contacts,
-            reminders: nil,
+            reminders: repositories.reminders,
             scheduler: scheduler,
-            interactions: repositories.interactions,
             window: ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 5),
             clock: { Self.now }
         )
