@@ -76,8 +76,10 @@ targets:
           NSAllowsArbitraryLoads: false
           NSAllowsArbitraryLoadsInWebContent: false
           NSAllowsLocalNetworking: false
-        # Populated in Phase 1 when deep links go live (§8).
-        LSApplicationQueriesSchemes: []
+        # §8: only Discord needs a declared scheme; every other channel is a
+        # universal https link or a system scheme iOS opens itself.
+        LSApplicationQueriesSchemes:
+          - discord
         # §11 user-facing copy for the system Contacts permission prompt.
         # Read-only on import; write-back uses partial-field CNSaveRequest
         # (V1 item #11). System Contacts remain the source of truth.

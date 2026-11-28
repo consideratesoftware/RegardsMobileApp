@@ -212,6 +212,7 @@ struct UserProfileRecord: Codable, FetchableRecord, PersistableRecord {
     var entitlementTier: String
     var entitlementRefreshedAt: Int
     var trialStartedAt: Int?
+    var defaultChannel: String
 
     init(from p: UserProfile) {
         self.id = 1
@@ -219,6 +220,7 @@ struct UserProfileRecord: Codable, FetchableRecord, PersistableRecord {
         self.entitlementTier = p.entitlementTier.rawValue
         self.entitlementRefreshedAt = Int(p.entitlementRefreshedAt.timeIntervalSince1970)
         self.trialStartedAt = p.trialStartedAt.map { Int($0.timeIntervalSince1970) }
+        self.defaultChannel = p.defaultChannel.rawValue
     }
 
     func toDomain() -> UserProfile {
@@ -230,7 +232,9 @@ struct UserProfileRecord: Codable, FetchableRecord, PersistableRecord {
             entitlementRefreshedAt: Date(timeIntervalSince1970: TimeInterval(entitlementRefreshedAt)),
             trialStartedAt: trialStartedAt.map {
                 Date(timeIntervalSince1970: TimeInterval($0))
-            }
+            },
+            defaultChannel: Channel(rawValue: defaultChannel)
+                .flatMap { Channel.defaultChoices.contains($0) ? $0 : nil } ?? .sms
         )
     }
 }

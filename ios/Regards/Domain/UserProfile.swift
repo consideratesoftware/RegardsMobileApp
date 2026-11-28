@@ -13,16 +13,21 @@ public struct UserProfile: Sendable, Codable, Equatable, Hashable {
     public var entitlementTier: EntitlementTier
     public var entitlementRefreshedAt: Date
     public var trialStartedAt: Date?
+    /// The channel the importer and reconciler give a contact whose channel
+    /// comes from their contact card (R58). Always one of `Channel.defaultChoices`.
+    public var defaultChannel: Channel
 
     public init(
         onboardingCompletedAt: Date? = nil,
         entitlementTier: EntitlementTier = .free,
         entitlementRefreshedAt: Date = Date(),
-        trialStartedAt: Date? = nil
+        trialStartedAt: Date? = nil,
+        defaultChannel: Channel = .sms
     ) {
         self.onboardingCompletedAt = onboardingCompletedAt
         self.entitlementTier = entitlementTier
         self.entitlementRefreshedAt = entitlementRefreshedAt
         self.trialStartedAt = trialStartedAt
+        self.defaultChannel = defaultChannel
     }
 }

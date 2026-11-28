@@ -68,4 +68,16 @@ struct ContactDetailInteractionLabelTests {
             #expect(!label.contains("reminderTap"))
         }
     }
+
+    @Test("A reminder tap reads as opened")
+    func reminderTapReadsOpened() {
+        let log = InteractionLog(
+            contactId: UUID(),
+            occurredAt: Date(timeIntervalSince1970: 1_800_000_000),
+            source: .reminderTap,
+            channel: .whatsapp
+        )
+
+        #expect(ContactDetailViewModel.toEntry(log).descriptionLabel == "WhatsApp · opened")
+    }
 }

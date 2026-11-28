@@ -176,6 +176,17 @@ public final class ContactDetailViewModel {
         }
     }
 
+    /// "Open <Channel>": opens the preferred channel through
+    /// `ChannelAction`, then reloads so a logged open shows in the
+    /// interactions list and the status. Returns the alert to show, or nil.
+    func openChannel(contactId: UUID, using deepLinker: DeepLinker) async -> ChannelAlert? {
+        let alert = await ChannelAction.open(
+            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker
+        )
+        await load()
+        return alert
+    }
+
     /// "Snooze 1 week": pushes the contact's cadence reminder to the first
     /// window slot at least 7 days out through `SchedulingPass`. No interaction is
     /// logged and `lastInteractedAt` is untouched (decision #31).
@@ -266,7 +277,7 @@ public final class ContactDetailViewModel {
         let source: String
         switch log.source {
         case .manual:             source = "manual log"
-        case .reminderTap:        source = "reminder tap"
+        case .reminderTap:        source = "opened"
         case .reminderCaughtUp:   source = "reminder caught up"
         }
         return InteractionEntry(

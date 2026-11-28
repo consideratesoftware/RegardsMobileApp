@@ -93,6 +93,15 @@ extension AppLaunchCoordinator {
         await task.value
     }
 
+    /// Waits for the reconciliation in flight, if any. True when one was
+    /// running. The default channel row uses it so new contacts never keep a
+    /// default the user just replaced.
+    func waitForReconciliation() async -> Bool {
+        guard let inFlight = reconciliationTask else { return false }
+        await inFlight.value
+        return true
+    }
+
     private func runReconciliationPasses(runtime: AppRuntime, dependencies: Dependencies) async {
         repeat {
             reconciliationPending = false
@@ -101,10 +110,17 @@ extension AppLaunchCoordinator {
         reconciliationTask = nil
     }
 
+    /// The user's stored default channel (R58). A failed profile read falls
+    /// back to `.sms`, the schema default, so an import never stops on it.
+    static func storedDefaultChannel(_ runtime: AppRuntime) async -> Channel {
+        (try? await runtime.environment.profile.fetch().defaultChannel) ?? .sms
+    }
+
     private func performOneReconciliationPass(runtime: AppRuntime, dependencies: Dependencies) async {
         let reconciler = ContactsReconciler(
             source: dependencies.contactsSource,
             repo: runtime.environment.contacts,
+            defaultChannel: await Self.storedDefaultChannel(runtime),
             clock: dependencies.clock
         )
         do {

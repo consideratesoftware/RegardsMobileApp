@@ -381,6 +381,8 @@ public actor SchedulingPass {
                 try await logging.markCaughtUp(contactId: contactId, at: clock(), requireCadenceEligible: true)
             case .other(let channel):
                 try await logging.logOther(contactId: contactId, channel: channel, at: clock())
+            case .opened(let channel):
+                try await logging.logOther(contactId: contactId, channel: channel, at: clock(), source: .reminderTap)
             }
         } catch {
             if let clearedFrom {

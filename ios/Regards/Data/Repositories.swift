@@ -102,6 +102,12 @@ public protocol ContactRepository: Sendable {
     /// rule as `updateLastInteractedAt`.
     @discardableResult
     func updateTracking(id: UUID, cadenceDays: Int?) async throws -> Bool
+    /// Compare-and-set for the default channel change (R58): sets the channel
+    /// and its value together (the value depends on the channel), only if the
+    /// current channel is still `expected`. `false` for a missing id or a
+    /// mismatch. Archived rows are written too. Touches no other column.
+    @discardableResult
+    func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) async throws -> Bool
     /// Corruption-aware read (R50, `AllContactsViewModel`): every row that
     /// decodes, plus a diagnostic for each row that doesn't. Never mutates,
     /// deletes, or silently skips the corrupt row — it stays exactly as

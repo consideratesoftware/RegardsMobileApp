@@ -14,6 +14,9 @@ public struct SettingsScreen: View {
     /// Nil hides the Contacts access row: a launch with no Contacts source
     /// (the DEBUG mock runtime) has nothing to show.
     private let contactsAccess: ContactsAccessViewModel?
+    /// Nil hides the Channels section (previews and tests that don't compose
+    /// the store).
+    private let defaultChannel: DefaultChannelViewModel?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var notificationRowFocused: Bool
@@ -22,9 +25,14 @@ public struct SettingsScreen: View {
     /// screen covers it, and focus must not move on a screen the user isn't on.
     @State private var isOnScreen = false
 
-    public init(notifications: NotificationPermissionViewModel?, contactsAccess: ContactsAccessViewModel? = nil) {
+    public init(
+        notifications: NotificationPermissionViewModel?,
+        contactsAccess: ContactsAccessViewModel? = nil,
+        defaultChannel: DefaultChannelViewModel? = nil
+    ) {
         self.notifications = notifications
         self.contactsAccess = contactsAccess
+        self.defaultChannel = defaultChannel
     }
 
     // MARK: - Body
@@ -66,6 +74,19 @@ public struct SettingsScreen: View {
                             route: .starterContacts
                         )
                     }
+                }
+
+                if let defaultChannel, defaultChannel.selection != nil {
+                    SectionHeader("Channels")
+                    RegardsCard {
+                        DefaultChannelRow(viewModel: defaultChannel)
+                    }
+                    Text("Regards uses this for contacts whose channel came from their contact card.")
+                        .font(.footnote)
+                        .foregroundStyle(RegardsDS.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
                 }
 
                 if let notifications, let status = notifications.status {
@@ -189,6 +210,7 @@ public struct SettingsScreen: View {
         .onDisappear { isOnScreen = false }
         .task { await notifications?.load() }
         .task { await contactsAccess?.load() }
+        .task { await defaultChannel?.load() }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
             Task { await notifications?.refresh() }

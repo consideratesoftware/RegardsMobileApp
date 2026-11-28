@@ -214,6 +214,19 @@ public final class OverdueViewModel {
         }
     }
 
+    /// Opens the contact's preferred channel from a row tap. The contact is
+    /// fetched fresh, so an edited value wins over the row's snapshot. A
+    /// successful open counts as caught up (`SchedulingPass.Interaction
+    /// .opened`), so the list reloads either way. Returns the alert to show
+    /// when the open did not happen or was not recorded.
+    func openChannel(contactId: UUID, using deepLinker: DeepLinker) async -> ChannelAlert? {
+        let alert = await ChannelAction.open(
+            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker
+        )
+        await performLoad()
+        return alert
+    }
+
     /// "Caught up" from an Overdue row: logs the interaction and moves
     /// `lastInteractedAt`, then removes the row from view immediately rather
     /// than waiting for the next full `load()` — the acceptance contract for

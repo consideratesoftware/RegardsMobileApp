@@ -14,14 +14,17 @@ public struct ContactsImporter: Sendable {
     private let source: any ContactsSource
     private let repo: any ContactRepository
     private let clock: @Sendable () -> Date
+    private let defaultChannel: Channel
 
     public init(
         source: any ContactsSource,
         repo: any ContactRepository,
+        defaultChannel: Channel = .sms,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.source = source
         self.repo = repo
+        self.defaultChannel = defaultChannel
         self.clock = clock
     }
 
@@ -80,7 +83,7 @@ public struct ContactsImporter: Sendable {
                 continue
             }
             do {
-                try await repo.upsert(Self.map(systemContact: sc, now: now))
+                try await repo.upsert(Self.map(systemContact: sc, now: now, defaultChannel: defaultChannel))
                 existingRefs.insert(sc.identifier)
                 imported += 1
             } catch {
@@ -101,15 +104,20 @@ public struct ContactsImporter: Sendable {
     /// Mapping rules:
     /// - `displayName`: "Given Family", trimmed empties out. Falls back to
     ///   the first phone number, then the first email, then "Unknown".
-    /// - `preferredChannel` + `preferredChannelValue`: first valid phone
-    ///   number under `.phoneCall`. If none, first valid email under `.email`.
+    /// - `preferredChannel` + `preferredChannelValue`: the user's default
+    ///   channel (`.sms` unless changed in Settings) with the first valid
+    ///   phone or email it takes, per `ChannelCatalog.derivedPreferred`.
     ///   Values that cannot produce a valid deep link are retained in the
     ///   contact-value arrays but leave the preferred value empty for later
     ///   user correction.
     /// - Every E.164-parseable phone is normalized before persistence. Raw
     ///   values are retained when the country code cannot be resolved from
     ///   the source value. Every email is lowercased.
-    public static func map(systemContact sc: SystemContact, now: Date) -> Contact {
+    public static func map(
+        systemContact sc: SystemContact,
+        now: Date,
+        defaultChannel: Channel = .sms
+    ) -> Contact {
         let resolvedDisplayName: String
         if !sc.displayName.isEmpty {
             resolvedDisplayName = sc.displayName
@@ -127,23 +135,12 @@ public struct ContactsImporter: Sendable {
             return ChannelCatalog.normalizedPhone(trimmed)
         }
         let emailAddresses = sc.emailAddresses.map { $0.lowercased() }
-        let primaryPhone = ChannelCatalog.primaryPhone(in: phoneNumbers)
-        let primaryEmail = ChannelCatalog.primaryEmail(in: emailAddresses)
-        let preferredChannel: Channel
-        let preferredChannelValue: String
-        if !primaryPhone.isEmpty {
-            preferredChannel = .phoneCall
-            preferredChannelValue = primaryPhone
-        } else if !primaryEmail.isEmpty {
-            preferredChannel = .email
-            preferredChannelValue = primaryEmail
-        } else if !emailAddresses.isEmpty && phoneNumbers.isEmpty {
-            preferredChannel = .email
-            preferredChannelValue = ""
-        } else {
-            preferredChannel = .phoneCall
-            preferredChannelValue = ""
-        }
+        let derived = ChannelCatalog.derivedPreferred(
+            phoneNumbers: phoneNumbers,
+            emailAddresses: emailAddresses,
+            defaultChannel: defaultChannel)
+        let preferredChannel = derived.channel
+        let preferredChannelValue = derived.value
 
         return Contact(
             systemContactRef: sc.identifier,

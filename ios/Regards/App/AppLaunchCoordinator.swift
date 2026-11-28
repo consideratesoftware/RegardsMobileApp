@@ -354,6 +354,7 @@ final class AppLaunchCoordinator {
             let importer = ContactsImporter(
                 source: dependencies.contactsSource,
                 repo: runtime.environment.contacts,
+                defaultChannel: await Self.storedDefaultChannel(runtime),
                 clock: dependencies.clock
             )
             result = try await importer.runFirstLaunchImport()
@@ -442,6 +443,7 @@ final class AppLaunchCoordinator {
             let importer = ContactsImporter(
                 source: dependencies.contactsSource,
                 repo: runtime.environment.contacts,
+                defaultChannel: await Self.storedDefaultChannel(runtime),
                 clock: dependencies.clock
             )
             result = try await importer.runFirstLaunchImport()

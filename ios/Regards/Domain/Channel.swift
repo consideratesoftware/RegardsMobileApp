@@ -20,6 +20,10 @@ public enum Channel: String, CaseIterable, Codable, Sendable, Hashable {
     case inPerson     = "in_person"
     case custom       = "custom"
 
+    /// The channels Contacts data can fill, offered as the global default
+    /// (R58). `.sms` is first because it is the default.
+    public static let defaultChoices: [Channel] = [.sms, .phoneCall, .facetime, .whatsapp, .signal, .email]
+
     /// Human-readable name used in rows, detail screens, and deep-link CTAs.
     public var displayName: String {
         switch self {
@@ -43,38 +47,25 @@ public enum Channel: String, CaseIterable, Codable, Sendable, Hashable {
     /// catalog only lists iOS-supported channels; see §8.)
     public var isAvailableOnIOS: Bool { true }
 
-    /// A natural-language preview of what tapping an Overdue/Upcoming row
-    /// will eventually do, once TF-08 wires deep-link routing (owner
-    /// decision, staged review round 12 — tap now previews the channel
-    /// action instead of pushing Contact Detail). e.g. "Would call Padmé
-    /// Amidala." or "Would open WhatsApp with Leia Organa." Deliberately a
-    /// verb phrase, not `displayName` (a noun): `.phoneCall`/`.facetime`/
-    /// `.sms`/`.email` are native system actions with their own ordinary-
-    /// English verb; every third-party messaging app instead reads "open
-    /// <app> with <name>," since there's no single English verb for
-    /// "message someone on Telegram." `.inPerson` is not "pending TF-08"
-    /// the way the others are — `ChannelCatalog.metadata` already documents
-    /// it as having no deep link at all, ever, so its preview says that
-    /// honestly instead of promising an app that will never open.
+    /// What opening this channel for `name` does, as a verb phrase for hints
+    /// and docs: "call Padmé Amidala", "open WhatsApp with Leia Organa".
+    /// `.phoneCall`, `.facetime`, `.sms` and `.email` are native system
+    /// actions with their own verb; every other channel reads "open <app>
+    /// with <name>". `.inPerson` has no deep link (`ChannelCatalog.metadata`),
+    /// so it returns nil.
     ///
     /// The switch is exhaustive on purpose, like every other `Channel`
-    /// switch (`ChannelGlyph.symbol`, `ChannelCatalog.metadata`): a new §8
-    /// channel must choose its preview here rather than silently inherit
-    /// "open <app> with <name>" and imply a deep link that may not exist.
-    /// `ChannelTapPreviewMessageTests` pins one exact string per case.
-    public func tapPreviewMessage(for name: String) -> String {
-        let verbPhrase: String
+    /// switch: a new §8 channel must choose its phrase here.
+    /// `ChannelActionPhraseTests` pins one exact string per case.
+    public func actionPhrase(for name: String) -> String? {
         switch self {
-        case .phoneCall:  verbPhrase = "call \(name)"
-        case .facetime:   verbPhrase = "FaceTime \(name)"
-        case .sms:        verbPhrase = "text \(name)"
-        case .email:      verbPhrase = "email \(name)"
+        case .phoneCall:  return "call \(name)"
+        case .facetime:   return "FaceTime \(name)"
+        case .sms:        return "text \(name)"
+        case .email:      return "email \(name)"
         case .whatsapp, .telegram, .signal, .messenger, .instagramDM, .linkedinMsg, .discord, .custom:
-            verbPhrase = "open \(displayName) with \(name)"
-        case .inPerson:
-            return "\(name)'s preferred channel is in person, so there's no app to open here — "
-                + "this reminder is a nudge to reach out yourself."
+            return "open \(displayName) with \(name)"
+        case .inPerson:   return nil
         }
-        return "Would \(verbPhrase). Channel actions aren't wired up yet — this previews what tapping will do."
     }
 }

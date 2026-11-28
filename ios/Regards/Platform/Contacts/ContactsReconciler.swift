@@ -40,14 +40,17 @@ public struct ContactsReconciler: Sendable {
     private let source: any ContactsSource
     private let repo: any ContactRepository
     private let clock: @Sendable () -> Date
+    private let defaultChannel: Channel
 
     public init(
         source: any ContactsSource,
         repo: any ContactRepository,
+        defaultChannel: Channel = .sms,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.source = source
         self.repo = repo
+        self.defaultChannel = defaultChannel
         self.clock = clock
     }
 
@@ -175,7 +178,9 @@ public struct ContactsReconciler: Sendable {
                         refreshed += 1
                     }
                 } else {
-                    try await repo.upsert(ContactsImporter.map(systemContact: systemContact, now: now))
+                    try await repo.upsert(
+                        ContactsImporter.map(systemContact: systemContact, now: now, defaultChannel: defaultChannel)
+                    )
                     imported += 1
                 }
             } catch {
@@ -312,27 +317,17 @@ public struct ContactsReconciler: Sendable {
         return updated
     }
 
-    /// `preferredChannel` (WhatsApp vs. plain call vs. email, etc.) is a
-    /// user preference and reconciliation never changes it. But for the two
-    /// channels this re-derives — `.phoneCall` and `.email` — a stale
-    /// `preferredChannelValue` is a live correctness bug, not cosmetic
-    /// drift: a deep link would call or email a number the contact no
-    /// longer has. So if the refreshed arrays no longer contain the stored
-    /// value, re-derive it with the same rule `ContactsImporter.map` uses
-    /// (first E.164-valid phone / first catalog-valid email), clearing it
-    /// if nothing still qualifies.
-    ///
-    /// Every other channel's value is left untouched below, but not all of
-    /// them for the same reason. `telegram`/`messenger`/`instagramDM`/
-    /// `linkedinMsg`/`discord`/`custom` genuinely aren't phone/email sourced
-    /// — `SystemContact` carries no handle for those, so there's nothing to
-    /// re-derive from. `sms`, `whatsapp`, and `signal` **are** phone-sourced
-    /// (`ChannelCatalog.metadata(for:).valueKind == .phoneE164`, same rule as
-    /// `.phoneCall`), and `facetime` is phone-*or*-email-sourced — those four
-    /// can go just as stale as `.phoneCall`/`.email` can, by the same
-    /// mechanism. Not re-deriving them here is a known scope gap this pass
-    /// left for a follow-up, not evidence their values are unrecoverable —
-    /// see the test with `.whatsapp` below for exactly this distinction.
+    /// `preferredChannel` is a user preference and reconciliation never
+    /// changes it. But a stale `preferredChannelValue` is a live correctness
+    /// bug: a deep link would reach a number or address the contact no longer
+    /// has. So if the refreshed arrays no longer contain the stored value,
+    /// re-derive it with the same rule `ContactsImporter.map` uses. `.sms`,
+    /// `.phoneCall`, `.whatsapp` and `.signal` take the first E.164-valid
+    /// phone. `.email` takes the first catalog-valid email. `.facetime` keeps
+    /// its value if a phone or an email still holds it, else takes a phone,
+    /// then an email. Nothing qualifying clears the value.
+    /// `telegram`/`messenger`/`instagramDM`/`linkedinMsg`/`discord`/`custom`
+    /// aren't phone/email sourced, so their values stay.
     ///
     /// An already-empty value is left empty too: that means no preference
     /// was ever set (the importer's own mapping leaves it blank when
@@ -358,9 +353,16 @@ public struct ContactsReconciler: Sendable {
     ) -> String {
         guard !existingValue.isEmpty else { return existingValue }
         switch channel {
-        case .phoneCall:
+        case .phoneCall, .sms, .whatsapp, .signal:
             guard !refreshedPhones.contains(existingValue) else { return existingValue }
             return ChannelCatalog.primaryPhone(in: refreshedPhones)
+        case .facetime:
+            guard !refreshedPhones.contains(existingValue), !refreshedEmails.contains(existingValue) else {
+                return existingValue
+            }
+            return ChannelCatalog.derivedPreferred(
+                phoneNumbers: refreshedPhones, emailAddresses: refreshedEmails, defaultChannel: .facetime
+            ).value
         case .email:
             guard !refreshedEmails.contains(existingValue) else { return existingValue }
             return ChannelCatalog.primaryEmail(in: refreshedEmails)

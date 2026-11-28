@@ -39,6 +39,12 @@ struct MockContactRepository: ContactRepository {
         try await store.updateTracking(id: id, cadenceDays: cadenceDays)
     }
 
+    /// Overrides the protocol's default the same way, for the same reason.
+    @discardableResult
+    func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) async throws -> Bool {
+        await store.updatePreferredChannel(id: id, expected: expected, channel: channel, value: value)
+    }
+
     /// Overrides the protocol's default (which reports zero corruption for
     /// any in-memory backend) so the `REGARDS_UI_TEST_SEED_CORRUPT_ROW`
     /// fixture can make the All Contacts corruption banner reachable.

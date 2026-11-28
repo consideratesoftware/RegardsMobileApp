@@ -330,35 +330,6 @@ extension ScreensAccessibilityTests {
     }
 
     @MainActor
-    func assertUnavailableElement(
-        identifier: String,
-        expectedLabel: String?,
-        in app: XCUIApplication
-    ) {
-        let plainElement = app.descendants(matching: .any)[identifier]
-        XCTAssertTrue(
-            plainElement.waitForExistence(timeout: 10),
-            "\(identifier) should exist as unavailable content."
-        )
-        let matches = app.descendants(matching: .any).matching(identifier: identifier)
-        XCTAssertGreaterThan(
-            matches.count,
-            0,
-            "\(identifier) should remain available for trait assertions."
-        )
-        let element = matches.firstMatch
-        XCTAssertTrue(element.label.hasSuffix(", unavailable"))
-        if let expectedLabel {
-            XCTAssertEqual(element.label, expectedLabel)
-        }
-        XCTAssertEqual(
-            app.buttons.matching(identifier: identifier).count,
-            0,
-            "\(identifier) must not expose a button trait before it is wired."
-        )
-    }
-
-    @MainActor
     func activate(_ element: XCUIElement, attempt: Int) {
         // Simulator automation can drop a synthesized tap on a live element.
         // Bounded retries vary the target point; the caller verifies
