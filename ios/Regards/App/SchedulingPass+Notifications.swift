@@ -8,6 +8,7 @@ extension SchedulingPass {
     /// iOS keeps at most 64 pending requests per app. The pass keeps the
     /// nearest 60 and leaves 4 spare (§9 platform nuance).
     static let pendingRequestBudget = 60
+    static let pendingRequestLimit = 64
 
     /// A row this run wrote fired is delivered now, unless the row it replaced was already fired at the
     /// same `scheduledFor`: that cycle's notification already went out (or was refused), so a rewrite of
@@ -25,7 +26,7 @@ extension SchedulingPass {
     /// 1. Re-read the snapshot after the run's writes. Plan across every snapshot contact, in
     ///    `run(for:)` too, because a digest spans contacts.
     /// 2. The future set: pending rows with `scheduledFor > now`, cadence rows and occasions that will
-    ///    notify, nearest 60 by (fire date, identifier).
+    ///    notify, nearest 60 by (fire date, identifier), or fewer so the immediate ones fit under 64.
     /// 3. Cancel every pending request with a fire date after `now` that the future set lacks or holds
     ///    with another value. A request at or before `now` is firing (a forward clock jump) and stays.
     ///    Cancelling a changed one first means a refused add (no permission) leaves nothing stale.
@@ -70,9 +71,12 @@ extension SchedulingPass {
             $0.state == .pending && $0.scheduledFor > now
                 && ($0.kind == .cadence || notifyingOccasionIds.contains($0.id))
         }
-        let future = Array(Self.notificationRequests(for: futureRows, names: names).prefix(Self.pendingRequestBudget))
-        let futureById = Dictionary(future.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
         let immediate = Self.notificationRequests(for: delivering, names: names)
+        // The adds go out back to back, so iOS may still count an immediate one when the next add lands.
+        // The future set leaves room for every immediate one under the 64 limit.
+        let budget = max(0, min(Self.pendingRequestBudget, Self.pendingRequestLimit - immediate.count))
+        let future = Array(Self.notificationRequests(for: futureRows, names: names).prefix(budget))
+        let futureById = Dictionary(future.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
 
         let pending = await notifications.pendingRequests()
         // The run's writes and reads took real time, so iOS may have delivered a request due after

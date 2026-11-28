@@ -126,6 +126,38 @@ struct SchedulingPassNotificationTests {
         #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
     }
 
+    /// 8 late same-day birthdays are delivered now and 60 later birthdays are future. The adds go out
+    /// back to back, so all of them together must stay under iOS's 64 pending requests.
+    @Test("Immediate and future adds together stay under 64", arguments: RepositoryContractBackend.allCases)
+    func immediateAndFutureAddsStayUnderTheLimit(backend: RepositoryContractBackend) async throws {
+        let today = MonthDay(month: 6, day: 10)
+        let later = (7...12).flatMap { month in (1...10).map { MonthDay(month: month, day: $0) } }
+        let days = Array(repeating: today, count: 8) + later
+        let ids = try (1...days.count).map { try contractUUID(7_000 + $0) }
+        let byId = Dictionary(uniqueKeysWithValues: zip(ids, days))
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-06-10 12:00",
+            occasions: { contacts in
+                contacts.compactMap { contact in
+                    byId[contact.id].map {
+                        ContactOccasion(contactId: contact.id, kind: .birthday, monthDay: $0, label: "Birthday")
+                    }
+                }
+            },
+            scheduling: true)
+        for number in 1...days.count {
+            _ = try await fixture.addContact(number, cadenceDays: nil)
+        }
+        let fake = try fixture.scheduler()
+
+        try await fixture.pass.runFull()
+
+        let ours = Set(ids)
+        let delivered = await fake.delivered.filter { $0.contactId.map(ours.contains) ?? false }
+        #expect(delivered.count == 8)
+        #expect(await fake.scheduleCalls.count <= SchedulingPass.pendingRequestLimit)
+    }
+
     enum DueKind: String, CaseIterable, Sendable {
         case cadence
         case birthday
