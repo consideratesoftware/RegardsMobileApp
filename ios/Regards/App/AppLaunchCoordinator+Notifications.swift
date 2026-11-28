@@ -10,6 +10,25 @@ import Foundation
 /// `NotificationAction` before anything crosses an isolation boundary, so
 /// nothing non-`Sendable` reaches this file.
 extension AppLaunchCoordinator {
+    /// The seam Settings and the action consumer use: `notificationSeam`,
+    /// with a scheduling pass after a grant made in the app (§9 triggers).
+    /// iOS refused the adds made before the grant, so without this pass a
+    /// row that comes due before the next foreground would get no
+    /// notification and then be marked fired.
+    var notifications: (any NotificationScheduling)? {
+        notificationSeam.map { seam in
+            NotificationGrantPassSeam(base: seam) { [weak self] in
+                await self?.runSchedulingPassAfterGrant()
+            }
+        }
+    }
+
+    /// Same guard as the foreground trigger: only the tab root has a pass to run.
+    private func runSchedulingPassAfterGrant() async {
+        guard phase == .ready, let runtime else { return }
+        await runSchedulingPass(runtime: runtime)
+    }
+
     /// Starts the single consumer of `notifications.actions`. `start()` calls
     /// this on every exit, once `phase` is decided (`.ready`, `.onboarding`,
     /// or `.failed`), so an action that launched the app (buffered in the
@@ -74,4 +93,36 @@ extension AppLaunchCoordinator {
     }
 
     private static let notificationLog = RegardsLogger.feature("AppLaunchCoordinator")
+}
+
+/// Forwards every member to `base`. `requestAuthorization()` also runs
+/// `onGrant` when the request returns true, before returning. `actions` is
+/// `base`'s own stream, so it still has one consumer.
+struct NotificationGrantPassSeam: NotificationScheduling {
+    let base: any NotificationScheduling
+    let onGrant: @Sendable () async -> Void
+
+    var actions: AsyncStream<NotificationAction> { base.actions }
+
+    func requestAuthorization() async throws -> Bool {
+        let granted = try await base.requestAuthorization()
+        if granted { await onGrant() }
+        return granted
+    }
+
+    func authorizationStatus() async -> NotificationAuthorizationStatus {
+        await base.authorizationStatus()
+    }
+
+    func pendingRequests() async -> [ReminderNotificationRequest] {
+        await base.pendingRequests()
+    }
+
+    func schedule(_ request: ReminderNotificationRequest) async throws {
+        try await base.schedule(request)
+    }
+
+    func cancel(identifiers: [String]) async {
+        await base.cancel(identifiers: identifiers)
+    }
 }

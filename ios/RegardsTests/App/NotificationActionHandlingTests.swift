@@ -414,7 +414,8 @@ extension NotificationActionHandlingTests {
             window: ReminderWindow.defaultV1(timezone: windowZone),
             userCalendar: userCalendar,
             clock: { now },
-            occasions: { _ in [] }
+            occasions: { _ in [] },
+            notifications: nil
         )
         let fake = DebugNotificationScheduling()
         let launch = AppLaunchCoordinator(

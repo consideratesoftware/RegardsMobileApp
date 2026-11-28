@@ -73,7 +73,8 @@ public struct AppRuntime: Sendable {
         window: ReminderWindow,
         userCalendar: Calendar,
         clock: @escaping @Sendable () -> Date,
-        occasions: @escaping @Sendable ([Contact]) async -> [ContactOccasion]
+        occasions: @escaping @Sendable ([Contact]) async -> [ContactOccasion],
+        notifications: (any NotificationScheduling)?
     ) {
         self.environment = environment
         self.window = window
@@ -85,15 +86,18 @@ public struct AppRuntime: Sendable {
             interactions: environment.interactions,
             window: environment.window,
             occasions: occasions,
+            notifications: notifications,
             clock: clock
         )
     }
 
     /// The frozen mock fixture is reserved for previews and explicit DEBUG
     /// launch arguments. Production launch always uses `makeProduction`.
+    /// `notifications` is the pass's OS seam; nil makes no OS calls.
     public static func makeMock(
         includeDuplicateFixture: Bool = false,
-        seedCorruptRow: Bool = false
+        seedCorruptRow: Bool = false,
+        notifications: (any NotificationScheduling)? = nil
     ) -> AppRuntime {
         let now = MockRepositories.defaultNow
         let window = MockRepositories.defaultWindow
@@ -109,7 +113,8 @@ public struct AppRuntime: Sendable {
             clock: { now },
             // The seed cast's occasions come from a provider, as Contacts
             // will supply them in PR30, and the pass writes their rows.
-            occasions: MockRepositories.occasionProvider(now: now, window: window)
+            occasions: MockRepositories.occasionProvider(now: now, window: window),
+            notifications: notifications
         )
     }
 
@@ -118,9 +123,12 @@ public struct AppRuntime: Sendable {
     /// launch coordinator instead of silently restoring defaults. TF-05 owns
     /// rebuilding observable screen state after a saved window edit.
     /// Production callers keep the wall clock; tests pass `clock` to pin it.
+    /// `production()` passes the shared adapter as `notifications`; the nil
+    /// default makes no OS calls, which every test and DEBUG launch wants.
     public static func makeProduction(
         environment: AppEnvironment,
-        clock: @escaping @Sendable () -> Date = { Date() }
+        clock: @escaping @Sendable () -> Date = { Date() },
+        notifications: (any NotificationScheduling)? = nil
     ) async throws -> AppRuntime {
         let window = try await environment.window.fetchGlobal()
         return AppRuntime(
@@ -129,7 +137,8 @@ public struct AppRuntime: Sendable {
             userCalendar: calendar(for: .current),
             clock: clock,
             // No occasion source until PR30 reads Contacts and Calendar.
-            occasions: { _ in [] }
+            occasions: { _ in [] },
+            notifications: notifications
         )
     }
 

@@ -137,7 +137,8 @@ struct AppRuntimeTests {
             window: window,
             userCalendar: deviceCalendar,
             clock: { now },
-            occasions: { _ in [] }
+            occasions: { _ in [] },
+            notifications: nil
         )
         try await runtime.scheduler.snooze(contactId: contact.id)
 
@@ -300,7 +301,8 @@ struct AppRuntimeTests {
             window: try await environment.window.fetchGlobal(),
             userCalendar: calendar,
             clock: { now },
-            occasions: { _ in [] }
+            occasions: { _ in [] },
+            notifications: nil
         )
     }
 
