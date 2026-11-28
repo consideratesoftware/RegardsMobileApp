@@ -354,12 +354,16 @@ public final class ContactDetailViewModel {
 
     /// The badge copy. Production occasions are empty until PR30, so it
     /// names only catch-up reminders and never says "no reminders".
-    public static let windowNeverOpensMessage = "This window never opens, so catch-up reminders can't fire."
+    /// `nonisolated`: a Sendable constant, so any caller reads it off the main
+    /// actor. CI's older compiler needs the isolation spelled out.
+    public nonisolated static let windowNeverOpensMessage = "This window never opens, so catch-up reminders can't fire."
 
     /// "Today, 6:30 pm", "Tomorrow, 9:00 am" or "Tue Dec 3, 9:00 am", in
     /// `calendar`'s zone. Today and Tomorrow compare calendar days, so a
     /// 23- or 25-hour DST day still reads Tomorrow.
-    static func nextReminderText(for date: Date, now: Date, calendar: Calendar) -> String {
+    /// `nonisolated`: it builds a string from its arguments and reads no view
+    /// model state, so a nonisolated test can call it on CI's older compiler.
+    nonisolated static func nextReminderText(for date: Date, now: Date, calendar: Calendar) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
