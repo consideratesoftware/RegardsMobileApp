@@ -52,7 +52,8 @@ public actor SchedulingPass {
 
     /// Cadence-eligible contacts whose effective window has zero capacity, as of the last run that
     /// covered them (§9 contract 2, R4). They get no cadence row; occasion rows ignore capacity
-    /// (contract 4). TF-07g shows the Settings badge from this.
+    /// (contract 4). Contact Detail shows the badge from this (TF-07g). A run sets each contact's entry
+    /// when it checks that contact, so a run that throws leaves each contact it did not reach at its last answer.
     public private(set) var zeroCapacityContactIds: Set<UUID> = []
 
     /// One FIFO lock over every mutation (R59). Each mutation suspends
@@ -208,7 +209,10 @@ public actor SchedulingPass {
                 }
             }
 
-            guard contact.isCadenceEligible, let cadenceDays = contact.cadenceDays else { continue }
+            guard contact.isCadenceEligible, let cadenceDays = contact.cadenceDays else {
+                zeroCapacityContactIds.remove(contact.id)
+                continue
+            }
             let id = Self.reminderID(contactId: contact.id, kind: .cadence)
             let existing = existingById[id]
             let anchor = contact.lastInteractedAt ?? contact.createdAt
@@ -228,8 +232,10 @@ public actor SchedulingPass {
                 // (a due one was marked fired at the top), so a snooze doesn't survive a capacity
                 // loss. Accepted: the editors refuse to save a zero-capacity window (§9 contract 2).
                 zeroCapacity.insert(contact.id)
+                zeroCapacityContactIds.insert(contact.id)
                 continue
             }
+            zeroCapacityContactIds.remove(contact.id)
             desiredIds.insert(id)
             // No re-nag: keep a fired row whose stored cycle covers overdueAt, so a clock set back can't re-arm
             // it. `>=` also holds a shorter cadence, by the invariant in `recordInteraction`. Otherwise, once
