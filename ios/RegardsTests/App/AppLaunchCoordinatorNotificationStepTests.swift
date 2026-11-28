@@ -15,7 +15,8 @@ extension AppLaunchCoordinatorTests {
 
     private func notificationCoordinator(
         environment: AppEnvironment,
-        notifications: DebugNotificationScheduling
+        notifications: DebugNotificationScheduling,
+        offersStep: Bool = true
     ) -> AppLaunchCoordinator {
         let now = self.now
         let source = ScriptedLaunchContactsSource(
@@ -24,7 +25,8 @@ extension AppLaunchCoordinatorTests {
             makeRuntime: { try await AppRuntime.makeProduction(environment: environment, clock: { now }) },
             contactsSource: source,
             clock: { now },
-            notifications: notifications))
+            notifications: notifications,
+            offersNotificationStep: offersStep))
     }
 
     /// Tracks the named contacts, as the starter step's Done does.
@@ -49,6 +51,21 @@ extension AppLaunchCoordinatorTests {
         try await track(names, in: environment)
         await launch.finishStarterStep()
         return (launch, fake, environment)
+    }
+
+    @Test("A launch that does not offer the step skips it and completes onboarding")
+    func disabledNotificationStepIsSkipped() async throws {
+        let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
+        let now = self.now
+        let fake = DebugNotificationScheduling(status: .notDetermined, requestOutcome: .grant, clock: { now })
+        let launch = notificationCoordinator(environment: environment, notifications: fake, offersStep: false)
+        await launch.start()
+        try await track(["Leia Organa"], in: environment)
+        await launch.finishStarterStep()
+
+        #expect(launch.phase != .onboarding)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt != nil)
+        #expect(await fake.requestCount == 0)
     }
 
     @Test("Done with picks shows the notification step with the names and asks nothing yet")

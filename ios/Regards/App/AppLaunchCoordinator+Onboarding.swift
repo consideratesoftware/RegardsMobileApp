@@ -90,6 +90,7 @@ extension AppLaunchCoordinator {
     /// step should show: a notification seam exists, permission is undecided,
     /// and at least 1 contact is tracked. Nil otherwise, and on a read error.
     func notificationStepStarterNames() async -> [String]? {
+        guard dependencies?.offersNotificationStep ?? true else { return nil }
         guard let notifications, let runtime else { return nil }
         guard await notifications.authorizationStatus() == .notDetermined else { return nil }
         guard let tracked = try? await runtime.environment.contacts.fetchTracked(),
