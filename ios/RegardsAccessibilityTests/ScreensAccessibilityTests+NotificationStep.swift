@@ -74,6 +74,10 @@ extension ScreensAccessibilityTests {
         XCTAssertTrue(message.waitForExistence(timeout: 5))
         XCTAssertTrue(message.label.contains("Leia"), "The step should name the starter: \(message.label)")
 
+        let promise = NSPredicate(format: "label CONTAINS[c] 'reminder windows'")
+        XCTAssertFalse(app.staticTexts.containing(promise).firstMatch.exists,
+                       "Occasion reminders skip the windows, so the copy must not promise them.")
+
         let turnOn = app.buttons[Self.turnOnID]
         let notNow = app.buttons[Self.notNowID]
         for (button, label) in [(turnOn, "Turn on notifications"), (notNow, "Not now")] {

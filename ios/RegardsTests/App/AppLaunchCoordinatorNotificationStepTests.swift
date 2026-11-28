@@ -75,6 +75,18 @@ extension AppLaunchCoordinatorTests {
         #expect(again == rows)
     }
 
+    @Test("A second Done at the notification step does not complete onboarding or name untracked people")
+    func secondStarterFinishAtTheNotificationStepChangesNothing() async throws {
+        let (launch, fake, environment) = try await reachNotificationStep()
+
+        await launch.finishStarterStep()
+
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(launch.phase == .onboarding)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt == nil)
+        #expect(await fake.requestCount == 0)
+    }
+
     @Test("A decided permission skips the step", arguments: [NotificationAuthorizationStatus.authorized, .denied])
     func notificationStepIsSkippedWhenPermissionIsDecided(status: NotificationAuthorizationStatus) async throws {
         let (launch, fake, environment) = try await reachNotificationStep(status: status)
