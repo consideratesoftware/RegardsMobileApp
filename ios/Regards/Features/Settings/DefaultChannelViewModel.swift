@@ -1,0 +1,100 @@
+import Foundation
+import Observation
+
+/// State behind the Settings "Default channel" row (R58, TF-08 slice 4).
+///
+/// Choosing a new default rewrites every active contact whose channel is what
+/// the old default derives for that contact's card (a channel the user never
+/// chose, so it is still "from their contact card"). Each rewrite is a
+/// compare-and-set on the channel and writes the channel and its value
+/// together, because a phone channel and Email take different values. The
+/// profile is saved only after every contact write, so a failure leaves the
+/// stored default unchanged and choosing again finishes the job (a contact
+/// already rewritten no longer matches the old derivation and is skipped).
+/// The pass runs last: §9 "channel change → run".
+@Observable @MainActor
+public final class DefaultChannelViewModel {
+    /// Nil until the first read, so the row never shows a default the store
+    /// hasn't confirmed.
+    public private(set) var selection: Channel?
+    /// Set when the last choice didn't finish. Cleared by the next choice.
+    public private(set) var errorMessage: String?
+    public private(set) var isSaving = false
+
+    public static let errorText = "Couldn't change the default channel. Try again."
+
+    private let profile: any UserProfileRepository
+    private let contacts: any ContactRepository
+    private let reschedule: @MainActor () async throws -> Void
+    private static let log = RegardsLogger.feature("DefaultChannel")
+
+    public init(
+        profile: any UserProfileRepository,
+        contacts: any ContactRepository,
+        reschedule: @escaping @MainActor () async throws -> Void
+    ) {
+        self.profile = profile
+        self.contacts = contacts
+        self.reschedule = reschedule
+    }
+
+    public func load() async {
+        guard !isSaving else { return }
+        do {
+            selection = try await profile.fetch().defaultChannel
+        } catch {
+            Self.log.error("default channel read failed: \(String(describing: type(of: error)), privacy: .public)")
+        }
+    }
+
+    /// Applies a choice. Returns true when the new default is stored.
+    @discardableResult
+    public func choose(_ channel: Channel) async -> Bool {
+        guard !isSaving, Channel.defaultChoices.contains(channel) else { return false }
+        isSaving = true
+        defer { isSaving = false }
+        errorMessage = nil
+        do {
+            var stored = try await profile.fetch()
+            let old = stored.defaultChannel
+            guard old != channel else {
+                selection = old
+                return true
+            }
+            for contact in try await contacts.fetchAll() where contact.isActive {
+                let before = ChannelCatalog.derivedPreferred(
+                    phoneNumbers: contact.phoneNumbers, emailAddresses: contact.emailAddresses, defaultChannel: old
+                )
+                guard contact.preferredChannel == before.channel else { continue }
+                let after = ChannelCatalog.derivedPreferred(
+                    phoneNumbers: contact.phoneNumbers, emailAddresses: contact.emailAddresses, defaultChannel: channel
+                )
+                guard after != (contact.preferredChannel, contact.preferredChannelValue) else { continue }
+                try await contacts.updatePreferredChannel(
+                    id: contact.id, expected: contact.preferredChannel, channel: after.channel, value: after.value
+                )
+            }
+            stored.defaultChannel = channel
+            try await profile.save(stored)
+            selection = channel
+        } catch {
+            Self.log.error("default channel change failed: \(String(describing: type(of: error)), privacy: .public)")
+            errorMessage = Self.errorText
+            await resyncSelection()
+            return false
+        }
+        do {
+            try await reschedule()
+        } catch {
+            // The default is stored. The next foreground pass catches up.
+            let errorType = String(describing: type(of: error))
+            Self.log.error("reschedule after default change failed: \(errorType, privacy: .public)")
+        }
+        return true
+    }
+
+    /// Puts the picker back on the stored default after a failure.
+    private func resyncSelection() async {
+        if let stored = try? await profile.fetch().defaultChannel { selection = stored }
+    }
+}
