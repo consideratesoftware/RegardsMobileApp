@@ -341,4 +341,19 @@ struct InteractionLoggingTests {
         let stored = try #require(try await repositories.contacts.fetch(id: contact.id))
         #expect(stored.lastInteractedAt == nil)
     }
+
+    @Test("Log other writes the given source")
+    func logOtherWritesTheGivenSource() async throws {
+        let contact = Self.contact()
+        let contacts = StubContactRepository([contact])
+        let interactions = StubInteractionRepository()
+        let logging = InteractionLogging(contacts: contacts, interactions: interactions)
+
+        try await logging.logOther(contactId: contact.id, channel: .signal, at: Self.now, source: .reminderTap)
+
+        let logs = await interactions.appendedLogs()
+        #expect(logs.count == 1)
+        #expect(logs[0].source == .reminderTap)
+        #expect(logs[0].channel == .signal)
+    }
 }

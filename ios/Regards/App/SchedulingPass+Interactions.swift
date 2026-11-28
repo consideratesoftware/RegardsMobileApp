@@ -8,5 +8,8 @@ extension SchedulingPass {
         case caughtUp
         case caughtUpFromNotification
         case other(Channel)
+        /// The user opened `Channel` from a row or Contact Detail and iOS
+        /// reported it opened. Logged as `.reminderTap`.
+        case opened(Channel)
     }
 }

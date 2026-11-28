@@ -20,13 +20,9 @@ struct OverdueRow: View {
     let onSnooze: () -> Void
 
     var body: some View {
-        // Tap opens a channel-action preview, not Contact Detail (owner
-        // decision, round 12, superseding an earlier same-round decision
-        // that kept tap on Contact Detail): Sid wants tap to eventually
-        // perform the channel action itself, matching the Phone app's
-        // Favorites tab — the interaction model is what matters now, wiring
-        // it is TF-08's problem. `onTapContact` sets `channelPreviewRow`,
-        // driving `.alert` on `OverdueScreen.body`. Contact Detail stays
+        // Tap opens the contact's preferred channel and counts as caught up
+        // (TF-08, matching the Phone app's Favorites tab). `onTapContact`
+        // calls `OverdueScreen.openChannel(for:)`. Contact Detail stays
         // reachable through the Contacts tab; no long-press fallback was
         // added here.
         Button(action: onTapContact) {
@@ -42,10 +38,10 @@ struct OverdueRow: View {
                     }
                     Spacer(minLength: 8)
                     // Decorative only, not a separate control — tapping the
-                    // row previews exactly what this glyph hints at (see
+                    // row opens exactly what this glyph hints at (see
                     // `body`'s opening doc comment). `row.accessibilityLabel`
-                    // below is the row's only spoken content; the preview
-                    // alert speaks the channel by name when it appears.
+                    // below is the row's only spoken content, and the hint
+                    // names the action.
                     ChannelGlyph(channel: row.channel, size: 18, color: RegardsDS.muted)
                 }
             } accessibility: {
@@ -85,9 +81,8 @@ struct OverdueRow: View {
                 Text(row.accessibilityLabel)
             }
         }
-        // Matches what tap now does (round 12) — see `body`'s opening doc
-        // comment for the full reasoning.
-        .accessibilityHint("Double-tap to preview the channel action.")
+        // Matches what tap does — see `body`'s opening doc comment.
+        .accessibilityHint(row.channel.rowTapHint(for: row.name))
         // Stable identifier for UI tests that need to target a
         // contact-row tap specifically (vs. the nav-bar "All"
         // button or the segmented-control buttons that also

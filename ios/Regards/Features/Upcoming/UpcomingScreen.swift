@@ -11,10 +11,11 @@ public struct UpcomingScreen: View {
     var accessibilityEffects: RowActionAccessibilityEffects
     private let overdueCount: Int
     private let onSwitchToOverdue: () -> Void
-    // Row tap no longer pushes Contact Detail — see `OverdueScreen`'s
-    // matching property for the full reasoning (owner decision, staged
-    // review round 12).
-    @State private var channelPreviewRow: UpcomingRowState?
+    // Row tap opens the contact's channel — see `OverdueScreen`'s matching
+    // properties.
+    @State private var channelAlert: ChannelAlert?
+    @State private var isOpeningChannel = false
+    @Environment(\.deepLinker) private var deepLinker
 
     public init(viewModel: UpcomingViewModel,
                 accessibilityEffects: RowActionAccessibilityEffects,
@@ -55,23 +56,15 @@ public struct UpcomingScreen: View {
         .onAppear {
             Task { await viewModel.load() }
         }
-        // See `OverdueScreen.body`'s matching `.alert` for why this is a
-        // native alert, not a custom sheet, and why it uses the
-        // `isPresented:presenting:actions:message:` builder rather than
-        // `item:content:` returning the older `Alert` struct.
-        .alert(
-            channelPreviewRow?.channel.displayName ?? "",
-            isPresented: Binding(
-                get: { channelPreviewRow != nil },
-                set: { isPresented in
-                    if !isPresented { channelPreviewRow = nil }
-                }
-            ),
-            presenting: channelPreviewRow
-        ) { _ in
-            Button("Done") { channelPreviewRow = nil }
-        } message: { row in
-            Text(row.channel.tapPreviewMessage(for: row.name))
+        .channelAlert($channelAlert)
+    }
+
+    private func openChannel(for row: UpcomingRowState) {
+        guard !isOpeningChannel else { return }
+        isOpeningChannel = true
+        Task {
+            channelAlert = await viewModel.openChannel(contactId: row.contactId, using: deepLinker)
+            isOpeningChannel = false
         }
     }
 
@@ -126,7 +119,7 @@ public struct UpcomingScreen: View {
                     ForEach(group.rows) { row in
                         UpcomingRow(
                             row: row,
-                            onTap: { channelPreviewRow = row },
+                            onTap: { openChannel(for: row) },
                             onMarkCaughtUp: {
                                 Task {
                                     let succeeded = await viewModel.markCaughtUp(contactId: row.contactId)
@@ -194,11 +187,8 @@ struct UpcomingRow: View {
     let onMarkCaughtUp: () -> Void
 
     var body: some View {
-        // Tap opens a channel-action preview, not Contact Detail — see
-        // `OverdueRow`'s matching doc comment for the full reasoning (owner
-        // decision, staged review round 12). `onTap` sets the screen's
-        // `channelPreviewRow`, which drives the `.alert` on
-        // `UpcomingScreen.body`.
+        // Tap opens the contact's preferred channel — see `OverdueRow`'s
+        // matching doc comment. `onTap` calls `UpcomingScreen.openChannel(for:)`.
         Button(action: onTap) {
             AccessibilityAdaptiveLayout {
                 HStack(spacing: 12) {
@@ -248,9 +238,8 @@ struct UpcomingRow: View {
                 Text(accessibilityLabel)
             }
         }
-        // Matches what tap now does (round 12) — see the `Button` doc
-        // comment above.
-        .accessibilityHint("Double-tap to preview the channel action.")
+        // Matches what tap does — see the `Button` doc comment above.
+        .accessibilityHint(row.channel.rowTapHint(for: row.name))
         // Stable identifier for UI tests that need to target a row
         // specifically (vs. nav-bar actions or segmented-control
         // buttons that also live on this screen).

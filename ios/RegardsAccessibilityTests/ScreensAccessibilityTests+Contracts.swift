@@ -190,14 +190,7 @@ extension ScreensAccessibilityTests {
         assertStacked(logOther, below: snooze, "Log other must stack below Snooze.")
 
         let channelSummary = app.descendants(matching: .any)["contact-detail.channel-summary"]
-        let channelChange = app.descendants(matching: .any)["contact-detail.channel-change-unavailable"]
         XCTAssertTrue(channelSummary.waitForExistence(timeout: 10))
-        XCTAssertTrue(channelChange.waitForExistence(timeout: 10))
-        assertStacked(
-            channelChange,
-            below: channelSummary,
-            "The accessibility-sized channel action must stack below its summary."
-        )
 
         let windowValue = app.descendants(matching: .any)["contact-detail.detail-value-reminder-window"]
         let windowChange = app.descendants(matching: .any)["contact-detail.window-change"]
@@ -324,20 +317,11 @@ extension ScreensAccessibilityTests {
         )
     }
 
-    /// Was, in part, a check that Overdue's channel pill (`overdue.channel
-    /// -unavailable`) exposed no button trait before it was wired. That
-    /// identifier — and the "unavailable" framing it carried — is gone
-    /// (round 12): `ChannelGlyph` is now purely decorative, folded into the
-    /// row's single accessibility element (`.accessibilityElement(children:
-    /// .ignore)`), so it's structurally incapable of exposing its own trait
-    /// at all any more, the same way any other decorative content inside an
-    /// ignored-children container is. That's a stronger guarantee than the
-    /// old assertion gave, not a weaker one — proven here as a negative:
-    /// the identifier the old shape depended on must not exist anywhere on
-    /// screen. Rerouted to Contact Detail through Contacts, round 12 (see
-    /// `ARCHITECTURE.md` R52): Overdue's row no longer pushes there.
+    /// Overdue's channel glyph is decorative-only (round 12), so the
+    /// identifier the old pill carried must not exist. On Contact Detail,
+    /// Open is a real button (TF-08) and the old unavailable stubs are gone.
     @MainActor
-    func testUnavailableActionsAreDescribedAndNoninteractive() {
+    func testContactDetailOpenChannelIsAButton() {
         let app = launchToOverdue()
         XCTAssertFalse(
             app.descendants(matching: .any)["overdue.channel-unavailable"].exists,
@@ -346,15 +330,14 @@ extension ScreensAccessibilityTests {
         )
         openContactDetail(named: "Leia Organa", fromTabIdentifier: "screen.overdue", in: app)
 
-        let unavailableElements = [
-            ("contact-detail.open-channel-unavailable", "Open WhatsApp, unavailable"),
-            ("contact-detail.channel-change-unavailable", "Change, unavailable")
-        ]
-        for (identifier, expectedLabel) in unavailableElements {
-            assertUnavailableElement(
-                identifier: identifier,
-                expectedLabel: expectedLabel,
-                in: app
+        let open = app.buttons["contact-detail.open-channel"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "Open WhatsApp should be a button.")
+        XCTAssertEqual(open.label, "Open WhatsApp")
+        XCTAssertTrue(open.isEnabled)
+        for gone in ["contact-detail.open-channel-unavailable", "contact-detail.channel-change-unavailable"] {
+            XCTAssertFalse(
+                app.descendants(matching: .any)[gone].exists,
+                "\(gone) was an inert stub and must not come back."
             )
         }
         XCTAssertFalse(

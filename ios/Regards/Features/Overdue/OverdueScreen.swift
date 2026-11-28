@@ -18,10 +18,12 @@ public struct OverdueScreen: View {
     var accessibilityEffects: RowActionAccessibilityEffects
     private let upcomingCount: Int
     private let onSwitchToUpcoming: () -> Void
-    // Row tap no longer pushes Contact Detail (round 12) — it shows a
-    // dismissable preview of the channel action pending TF-08. See
-    // `OverdueRow.body`'s doc comment and `ARCHITECTURE.md` §10/R52.
-    @State private var channelPreviewRow: OverdueRowState?
+    // Row tap opens the contact's channel (TF-08); a failure shows this
+    // alert. See `OverdueRow.body`'s doc comment and `ARCHITECTURE.md` §10/R52.
+    @State private var channelAlert: ChannelAlert?
+    // Ignores a second tap while an open is in flight.
+    @State private var isOpeningChannel = false
+    @Environment(\.deepLinker) private var deepLinker
 
     public init(viewModel: OverdueViewModel,
                 accessibilityEffects: RowActionAccessibilityEffects,
@@ -81,37 +83,18 @@ public struct OverdueScreen: View {
         .onAppear {
             Task { await viewModel.load() }
         }
-        // The channel-action preview (round 12) — a native `.alert`, not a
-        // custom sheet: `LogOtherChannelSheet`'s own history is the reason
-        // (see its doc comment) — a `confirmationDialog`/popover rendered
-        // translucent with a dismissal region VoiceOver couldn't reach.
-        // `.alert` has neither failure mode; its buttons are always in the
-        // accessibility tree, on every OS this ships against, with no
-        // presentation styling decision for a future review to get wrong.
-        //
-        // `isPresented:presenting:actions:message:`, not `item:content:`
-        // returning the older `Alert` struct — a legitimate modernization
-        // on its own, tried in round 12 as a candidate fix for a live
-        // "Potentially inaccessible text" `.elementDetection` finding
-        // while this alert is open (3 issues, every time). It did not fix
-        // it — the finding is unresolved, not this API choice's fault; see
-        // `ios/docs/accessibility.md`'s "Known system-UI audit
-        // interruption" for the full investigation and
-        // `ScreensAccessibilityTests+PresentedSurfaces.swift`'s matching
-        // test doc comment.
-        .alert(
-            channelPreviewRow?.channelLabel ?? "",
-            isPresented: Binding(
-                get: { channelPreviewRow != nil },
-                set: { isPresented in
-                    if !isPresented { channelPreviewRow = nil }
-                }
-            ),
-            presenting: channelPreviewRow
-        ) { _ in
-            Button("Done") { channelPreviewRow = nil }
-        } message: { row in
-            Text(row.channel.tapPreviewMessage(for: row.name))
+        // A native `.alert`, not a custom sheet: see `channelAlert(_:)`.
+        // `ios/docs/accessibility.md`'s "Known system-UI audit interruption"
+        // covers the `.elementDetection` finding while it is open.
+        .channelAlert($channelAlert)
+    }
+
+    private func openChannel(for row: OverdueRowState) {
+        guard !isOpeningChannel else { return }
+        isOpeningChannel = true
+        Task {
+            channelAlert = await viewModel.openChannel(contactId: row.contactId, using: deepLinker)
+            isOpeningChannel = false
         }
     }
 
@@ -225,7 +208,7 @@ public struct OverdueScreen: View {
                 OverdueRow(
                     row: row,
                     isInnerCircle: innerCircle,
-                    onTapContact: { channelPreviewRow = row },
+                    onTapContact: { openChannel(for: row) },
                     // Failure copy names only the action, never the
                     // contact's state (hosted review, post-#49 re-run): a
                     // failed Caught up can leave the contact snoozed (the

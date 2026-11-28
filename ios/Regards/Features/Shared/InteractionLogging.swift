@@ -70,14 +70,20 @@ struct InteractionLogging {
     /// "Log other channel…": the same downstream effect as `markCaughtUp` —
     /// reaching a contact through any channel still counts as staying in
     /// touch — logged as `.manual` against the channel the user actually
-    /// used. Same `contact.isActive` guard as `markCaughtUp`, for the same
+    /// used. `source` is `.reminderTap` when the user opened the channel from
+    /// the app (`SchedulingPass.Interaction.opened`). Same `contact.isActive` guard as `markCaughtUp`, for the same
     /// orphan-log-row reason — see its doc comment.
     @discardableResult
-    func logOther(contactId: UUID, channel: Channel, at occurredAt: Date) async throws -> Contact {
+    func logOther(
+        contactId: UUID,
+        channel: Channel,
+        at occurredAt: Date,
+        source: InteractionSource = .manual
+    ) async throws -> Contact {
         guard let contact = try await contacts.fetch(id: contactId), contact.isActive else {
             throw DataError.notFound
         }
-        return try await record(contact: contact, source: .manual, channel: channel, at: occurredAt)
+        return try await record(contact: contact, source: source, channel: channel, at: occurredAt)
     }
 
     /// Writes in a fixed order — `interactions.append` before the
