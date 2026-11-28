@@ -192,4 +192,67 @@ struct OverdueViewModelTests {
         #expect(viewModel.nextDigestDate == nil)
         #expect(viewModel.nextDigestLabel == nil)
     }
+
+    @Test("Overdue's next digest time moves on when the earliest listed contact is caught up")
+    func nextDigestDropsACaughtUpContactsTime() async {
+        let now = OverdueViewModelActionTests.now
+        let long = now.addingTimeInterval(-30 * 86_400)
+        let early = OverdueViewModelActionTests.overdueContact(lastInteractedAt: long)
+        let later = OverdueViewModelActionTests.overdueContact(lastInteractedAt: long)
+        let contacts = StubContactRepository([early, later])
+        let reminders = StubReminderRepository([
+            Self.cadenceRow(early, at: now.addingTimeInterval(3_600)),
+            Self.cadenceRow(later, at: now.addingTimeInterval(7_200)),
+        ], schedule: contacts)
+        let viewModel = OverdueViewModelActionTests.viewModel(contacts: contacts, reminders: reminders)
+        await viewModel.load()
+        #expect(viewModel.nextDigestDate == now.addingTimeInterval(3_600))
+
+        await viewModel.markCaughtUp(contactId: early.id)
+
+        #expect(viewModel.rows.map(\.contactId) == [later.id])
+        #expect(viewModel.nextDigestDate == now.addingTimeInterval(7_200))
+    }
+
+    @Test("Overdue's next digest time ignores a pending occasion row")
+    func nextDigestIgnoresOccasionRows() async {
+        let now = OverdueViewModelActionTests.now
+        let contact = OverdueViewModelActionTests.overdueContact(lastInteractedAt: now.addingTimeInterval(-30 * 86_400))
+        let contacts = StubContactRepository([contact])
+        let birthday = ScheduledReminder(
+            id: UUID(),
+            contactId: contact.id,
+            kind: .birthday,
+            scheduledFor: now.addingTimeInterval(600),
+            osNotificationId: "birthday-\(contact.id.uuidString)",
+            state: .pending
+        )
+        let reminders = StubReminderRepository([
+            birthday, Self.cadenceRow(contact, at: now.addingTimeInterval(7_200)),
+        ], schedule: contacts)
+        let viewModel = OverdueViewModelActionTests.viewModel(contacts: contacts, reminders: reminders)
+
+        await viewModel.load()
+
+        #expect(viewModel.nextDigestDate == now.addingTimeInterval(7_200))
+    }
+
+    @Test("Overdue's next digest time hides at the slot without a reload")
+    func nextDigestHidesWhenTheClockReachesTheSlot() async {
+        let now = OverdueViewModelActionTests.now
+        let contact = OverdueViewModelActionTests.overdueContact(lastInteractedAt: now.addingTimeInterval(-30 * 86_400))
+        let contacts = StubContactRepository([contact])
+        let slot = now.addingTimeInterval(3_600)
+        let reminders = StubReminderRepository([Self.cadenceRow(contact, at: slot)], schedule: contacts)
+        let clock = MutableClock(now)
+        let viewModel = OverdueViewModelActionTests.viewModel(
+            contacts: contacts, reminders: reminders, clock: { clock.now() })
+        await viewModel.load()
+        #expect(viewModel.nextDigestLabel != nil)
+
+        clock.advance(by: 3_600)
+
+        #expect(viewModel.nextDigestDate == nil)
+        #expect(viewModel.nextDigestLabel == nil)
+    }
 }
