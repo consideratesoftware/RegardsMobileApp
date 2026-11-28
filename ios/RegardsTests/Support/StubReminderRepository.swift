@@ -136,15 +136,18 @@ actor StubReminderRepository: ReminderRepository {
     /// the current snapshot on subscribe, then one per contact emission and
     /// per reminder write that changes it. It awaits
     /// `schedule.observeTracked()` before returning, so a write made after
-    /// this returns is never missed. `failure` finishes it at once.
+    /// this returns is never missed. `failure` finishes it at once, and so
+    /// does a failed contact read, as GRDB's `onError` does. An empty
+    /// snapshot there would let the list show loaded over a failed load.
     func observeSchedule() async -> AsyncStream<ScheduleSnapshot> {
         scheduleSubscribeCount += 1
         guard let schedule, failure == nil else { return AsyncStream { $0.finish() } }
         let contactUpdates = await schedule.observeTracked()
-        // `try?`: a source that fails its reads leaves the cache empty, the
-        // snapshot a failing contact read would show; its next emission
-        // refills it.
-        observedContacts = (try? await schedule.fetchTracked()) ?? []
+        do {
+            observedContacts = try await schedule.fetchTracked()
+        } catch {
+            return AsyncStream { $0.finish() }
+        }
         let (stream, continuation) = AsyncStream.makeStream(
             of: ScheduleSnapshot.self, bufferingPolicy: .bufferingNewest(1))
         let token = UUID()
