@@ -45,13 +45,15 @@ struct DefaultChannelViewModelTests {
     private static func model(
         _ world: World,
         contacts: (any ContactRepository)? = nil,
-        profile: (any UserProfileRepository)? = nil
+        profile: (any UserProfileRepository)? = nil,
+        waitForReconciliation: @escaping @MainActor () async -> Bool = { false }
     ) -> DefaultChannelViewModel {
         let passes = world.passes
         return DefaultChannelViewModel(
             profile: profile ?? world.environment.profile,
             contacts: contacts ?? world.environment.contacts,
-            reschedule: { passes.runs += 1 }
+            reschedule: { passes.runs += 1 },
+            waitForReconciliation: waitForReconciliation
         )
     }
 
@@ -84,6 +86,42 @@ struct DefaultChannelViewModelTests {
         #expect(try await world.environment.profile.fetch().defaultChannel == .signal)
         #expect(viewModel.selection == .signal)
         #expect(world.passes.runs == 1)
+    }
+
+    @Test("An archived contact on the old derived channel is rewritten too")
+    func archivedContactIsRewritten() async throws {
+        var archived = Self.person("Ann", channel: .sms, value: Self.phone, phones: [Self.phone], emails: [])
+        archived.archivedAt = Date(timeIntervalSince1970: 1_790_100_000)
+        let world = try await Self.world([archived])
+        let viewModel = Self.model(world)
+        await viewModel.load()
+
+        #expect(await viewModel.choose(.whatsapp))
+
+        let stored = try #require(try await world.environment.contacts.fetch(id: archived.id))
+        #expect(stored.preferredChannel == .whatsapp)
+    }
+
+    @Test("A contact added by a pass still running at save time is rewritten after the pass ends")
+    func contactAddedDuringPassIsRewritten() async throws {
+        let world = try await Self.world([])
+        let late = Self.person("Late", channel: .sms, value: Self.phone, phones: [Self.phone], emails: [])
+        let contacts = world.environment.contacts
+        var waits = 0
+        let viewModel = Self.model(world, waitForReconciliation: {
+            waits += 1
+            // The second wait is the one after the profile save. The pass
+            // finishes its insert with the old default while we wait.
+            guard waits == 2 else { return false }
+            try? await contacts.upsert(late)
+            return true
+        })
+        await viewModel.load()
+
+        #expect(await viewModel.choose(.whatsapp))
+
+        let stored = try #require(try await contacts.fetch(id: late.id))
+        #expect(stored.preferredChannel == .whatsapp)
     }
 
     @Test("Text to Email writes the email value, and the link builds", arguments: [true, false])

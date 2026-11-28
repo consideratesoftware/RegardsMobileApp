@@ -3,7 +3,8 @@ import Observation
 
 /// State behind the Settings "Default channel" row (R58, TF-08 slice 4).
 ///
-/// Choosing a new default rewrites every active contact whose channel is what
+/// Choosing a new default rewrites every contact, archived ones too (a
+/// restored contact keeps its channel), whose channel is what
 /// the old default derives for that contact's card (a channel the user never
 /// chose, so it is still "from their contact card"). Each rewrite is a
 /// compare-and-set on the channel and writes the channel and its value
@@ -26,16 +27,21 @@ public final class DefaultChannelViewModel {
     private let profile: any UserProfileRepository
     private let contacts: any ContactRepository
     private let reschedule: @MainActor () async throws -> Void
+    /// Waits for a contact import or reconcile pass in flight. True when one
+    /// was running.
+    private let waitForReconciliation: @MainActor () async -> Bool
     private static let log = RegardsLogger.feature("DefaultChannel")
 
     public init(
         profile: any UserProfileRepository,
         contacts: any ContactRepository,
-        reschedule: @escaping @MainActor () async throws -> Void
+        reschedule: @escaping @MainActor () async throws -> Void,
+        waitForReconciliation: @escaping @MainActor () async -> Bool = { false }
     ) {
         self.profile = profile
         self.contacts = contacts
         self.reschedule = reschedule
+        self.waitForReconciliation = waitForReconciliation
     }
 
     public func load() async {
@@ -61,22 +67,21 @@ public final class DefaultChannelViewModel {
                 selection = old
                 return true
             }
-            for contact in try await contacts.fetchAll() where contact.isActive {
-                let before = ChannelCatalog.derivedPreferred(
-                    phoneNumbers: contact.phoneNumbers, emailAddresses: contact.emailAddresses, defaultChannel: old
-                )
-                guard contact.preferredChannel == before.channel else { continue }
-                let after = ChannelCatalog.derivedPreferred(
-                    phoneNumbers: contact.phoneNumbers, emailAddresses: contact.emailAddresses, defaultChannel: channel
-                )
-                guard after != (contact.preferredChannel, contact.preferredChannelValue) else { continue }
-                try await contacts.updatePreferredChannel(
-                    id: contact.id, expected: contact.preferredChannel, channel: after.channel, value: after.value
-                )
-            }
+            _ = await waitForReconciliation()
+            try await rewrite(from: old, to: channel)
             stored.defaultChannel = channel
             try await profile.save(stored)
             selection = channel
+            // A pass that started under the old default may still be adding
+            // contacts with it. Once it ends, rewrite those too.
+            if await waitForReconciliation() {
+                do {
+                    try await rewrite(from: old, to: channel)
+                } catch {
+                    let errorType = String(describing: type(of: error))
+                    Self.log.error("default channel catch-up failed: \(errorType, privacy: .public)")
+                }
+            }
         } catch {
             Self.log.error("default channel change failed: \(String(describing: type(of: error)), privacy: .public)")
             errorMessage = Self.errorText
@@ -91,6 +96,22 @@ public final class DefaultChannelViewModel {
             Self.log.error("reschedule after default change failed: \(errorType, privacy: .public)")
         }
         return true
+    }
+
+    private func rewrite(from old: Channel, to channel: Channel) async throws {
+        for contact in try await contacts.fetchAll() {
+            let before = ChannelCatalog.derivedPreferred(
+                phoneNumbers: contact.phoneNumbers, emailAddresses: contact.emailAddresses, defaultChannel: old
+            )
+            guard contact.preferredChannel == before.channel else { continue }
+            let after = ChannelCatalog.derivedPreferred(
+                phoneNumbers: contact.phoneNumbers, emailAddresses: contact.emailAddresses, defaultChannel: channel
+            )
+            guard after != (contact.preferredChannel, contact.preferredChannelValue) else { continue }
+            try await contacts.updatePreferredChannel(
+                id: contact.id, expected: contact.preferredChannel, channel: after.channel, value: after.value
+            )
+        }
     }
 
     /// Puts the picker back on the stored default after a failure.

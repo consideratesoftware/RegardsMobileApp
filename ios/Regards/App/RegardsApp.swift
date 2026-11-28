@@ -52,7 +52,8 @@ struct RootView: View {
                         runtime: runtime,
                         reconciliationGeneration: launch.reconciliationCount,
                         notifications: launch.notifications,
-                        contactsAccess: launch.makeContactsAccessViewModel()
+                        contactsAccess: launch.makeContactsAccessViewModel(),
+                        waitForReconciliation: { await launch.waitForReconciliation() }
                     )
                     .transition(.opacity)
                 } else {
@@ -198,7 +199,8 @@ struct RegardsTabRoot: View {
         runtime: AppRuntime,
         reconciliationGeneration: Int = 0,
         notifications: (any NotificationScheduling)? = nil,
-        contactsAccess: ContactsAccessViewModel? = nil
+        contactsAccess: ContactsAccessViewModel? = nil,
+        waitForReconciliation: @escaping @MainActor () async -> Bool = { false }
     ) {
         self.runtime = runtime
         self.reconciliationGeneration = reconciliationGeneration
@@ -219,7 +221,8 @@ struct RegardsTabRoot: View {
             initialValue: DefaultChannelViewModel(
                 profile: runtime.environment.profile,
                 contacts: runtime.environment.contacts,
-                reschedule: { try await runtime.scheduler.runFull() }
+                reschedule: { try await runtime.scheduler.runFull() },
+                waitForReconciliation: waitForReconciliation
             )
         )
     }

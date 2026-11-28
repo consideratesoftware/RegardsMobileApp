@@ -93,6 +93,15 @@ extension AppLaunchCoordinator {
         await task.value
     }
 
+    /// Waits for the reconciliation in flight, if any. True when one was
+    /// running. The default channel row uses it so new contacts never keep a
+    /// default the user just replaced.
+    func waitForReconciliation() async -> Bool {
+        guard let inFlight = reconciliationTask else { return false }
+        await inFlight.value
+        return true
+    }
+
     private func runReconciliationPasses(runtime: AppRuntime, dependencies: Dependencies) async {
         repeat {
             reconciliationPending = false
