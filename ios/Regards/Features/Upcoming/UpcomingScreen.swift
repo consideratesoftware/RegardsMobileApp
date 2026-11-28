@@ -65,6 +65,10 @@ public struct UpcomingScreen: View {
         Task {
             channelAlert = await viewModel.openChannel(contactId: row.contactId, using: deepLinker)
             isOpeningChannel = false
+            if channelAlert == nil,
+               let message = ChannelAction.openedAnnouncement(channel: row.channel, name: row.name) {
+                announceRowAction(message)
+            }
         }
     }
 

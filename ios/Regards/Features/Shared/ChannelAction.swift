@@ -73,6 +73,14 @@ enum ChannelAction {
         }
     }
 
+    /// What VoiceOver hears after a row tap opens a channel and the row
+    /// leaves the list. nil for a channel that records nothing on open, so
+    /// the row stays and there is nothing to announce.
+    static func openedAnnouncement(channel: Channel, name: String) -> String? {
+        guard channel.recordsOnOpen else { return nil }
+        return "Opened \(channel.displayName) for \(name). Marked caught up"
+    }
+
     /// The shared view-model path: fetch the contact fresh (the value may
     /// have changed since the list loaded), then `perform`, recording through
     /// the scheduling pass so the cadence row clears in the same lock span.
