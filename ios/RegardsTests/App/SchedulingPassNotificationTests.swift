@@ -389,3 +389,48 @@ struct SchedulingPassNotificationTests {
         #expect(await fake.statusReads == 0)
     }
 }
+
+// MARK: - Plan change while a request fires
+
+extension SchedulingPassNotificationTests {
+    /// Run 1 adds contact 1's 18:00 request. Contact 2 joins the same slot, so run 2 plans 1 digest in
+    /// place of the single request. The pass clock passes 18:00 during the run while iOS still lists the
+    /// single request. The digest is past the cutoff, so the sync must leave the single request to fire:
+    /// cancelling it would lose the cycle. Mutation: cancel after `now` → cancelled, never delivered.
+    @Test(
+        "A firing request whose slot becomes a digest still fires once",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func firingRequestWhosePlanChangesIsNotLost(backend: RepositoryContractBackend) async throws {
+        let slot = PassFixture.at("2026-06-10 18:00")
+        let osClock = MutableClock(slot.addingTimeInterval(-1))
+        let fixture = try await PassFixture(
+            backend: backend, scheduling: true, notificationClock: { osClock.now() })
+        fixture.setNow(slot.addingTimeInterval(-1))
+        let first = try await fixture.addContact(1)
+        let id = PassFixture.requestId(first)
+        let fake = try fixture.scheduler()
+
+        try await fixture.pass.runFull()
+        #expect(try await fixture.pendingRequest(id)?.fireDate == slot)
+
+        let second = try await fixture.addContact(2)
+        fixture.setNow(slot.addingTimeInterval(-0.4))
+        let passClock = fixture.clock
+        await fake.setBeforePendingRead {
+            osClock.advance(by: slot.addingTimeInterval(-0.2).timeIntervalSince(osClock.now()))
+            passClock.advance(by: slot.addingTimeInterval(1).timeIntervalSince(passClock.now()))
+        }
+        try await fixture.pass.runFull()
+        await fake.setBeforePendingRead {}
+
+        #expect(try await fixture.cadenceRow(second)?.scheduledFor == slot)
+        #expect(await fake.cancelCalls.allSatisfy { !$0.contains(id) })
+        let digestId = "digest-\(Int(slot.timeIntervalSince1970))"
+        #expect(await fake.scheduleCalls.allSatisfy { $0.identifier != digestId })
+
+        osClock.advance(by: 2)
+        #expect(try await fixture.pendingRequest(id) == nil)
+        #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
+    }
+}

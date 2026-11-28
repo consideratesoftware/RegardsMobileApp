@@ -125,6 +125,22 @@ struct DefaultChannelViewModelTests {
         #expect(stored.preferredChannel == .whatsapp)
     }
 
+    @Test("A contact added between the rewrite and the save is rewritten after the save")
+    func contactAddedBeforeSaveIsRewritten() async throws {
+        let world = try await Self.world([])
+        let late = Self.person("Late", channel: .sms, value: Self.phone, phones: [Self.phone], emails: [])
+        let racing = UpsertBeforeSaveProfileRepository(
+            world.environment.profile, contacts: world.environment.contacts, contact: late
+        )
+        let viewModel = Self.model(world, profile: racing)
+        await viewModel.load()
+
+        #expect(await viewModel.choose(.whatsapp))
+
+        let stored = try #require(try await world.environment.contacts.fetch(id: late.id))
+        #expect(stored.preferredChannel == .whatsapp)
+    }
+
     @Test("Text to Email writes the email value, and the link builds", arguments: [true, false])
     func switchingBetweenPhoneAndEmailMovesTheValue(textToEmail: Bool) async throws {
         let start: Channel = textToEmail ? .sms : .email
@@ -267,4 +283,22 @@ private struct FailingSaveProfileRepository: UserProfileRepository {
     init(_ wrapped: any UserProfileRepository) { self.wrapped = wrapped }
     func fetch() async throws -> UserProfile { try await wrapped.fetch() }
     func save(_ profile: UserProfile) async throws { throw RepositoryFakeFailure() }
+}
+
+/// Adds a contact (under the old default) just before the profile save, as a
+/// reconcile pass that finishes between the rewrite and the save would.
+private struct UpsertBeforeSaveProfileRepository: UserProfileRepository {
+    let wrapped: any UserProfileRepository
+    let contacts: any ContactRepository
+    let contact: Contact
+    init(_ wrapped: any UserProfileRepository, contacts: any ContactRepository, contact: Contact) {
+        self.wrapped = wrapped
+        self.contacts = contacts
+        self.contact = contact
+    }
+    func fetch() async throws -> UserProfile { try await wrapped.fetch() }
+    func save(_ profile: UserProfile) async throws {
+        try await contacts.upsert(contact)
+        try await wrapped.save(profile)
+    }
 }

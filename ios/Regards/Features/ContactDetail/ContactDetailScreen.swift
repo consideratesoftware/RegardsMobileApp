@@ -184,6 +184,12 @@ extension ContactDetailScreen {
             Task {
                 channelAlert = await viewModel.openChannel(contactId: contact.id, using: deepLinker)
                 isOpeningChannel = false
+                if channelAlert == nil,
+                   let message = ChannelAction.openedAnnouncement(
+                       channel: contact.preferredChannel, name: contact.displayName
+                   ) {
+                    announceRowAction(message)
+                }
             }
         } label: {
             HStack(spacing: 10) {

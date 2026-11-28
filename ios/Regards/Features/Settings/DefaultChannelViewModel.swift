@@ -72,15 +72,16 @@ public final class DefaultChannelViewModel {
             stored.defaultChannel = channel
             try await profile.save(stored)
             selection = channel
-            // A pass that started under the old default may still be adding
-            // contacts with it. Once it ends, rewrite those too.
-            if await waitForReconciliation() {
-                do {
-                    try await rewrite(from: old, to: channel)
-                } catch {
-                    let errorType = String(describing: type(of: error))
-                    Self.log.error("default channel catch-up failed: \(errorType, privacy: .public)")
-                }
+            // A pass that ran, or is still running, while the first rewrite
+            // or the save was in flight added contacts under the old default.
+            // Wait for it, then rewrite again whether or not one was running.
+            // The rewrite skips contacts already on the new default.
+            _ = await waitForReconciliation()
+            do {
+                try await rewrite(from: old, to: channel)
+            } catch {
+                let errorType = String(describing: type(of: error))
+                Self.log.error("default channel catch-up failed: \(errorType, privacy: .public)")
             }
         } catch {
             Self.log.error("default channel change failed: \(String(describing: type(of: error)), privacy: .public)")

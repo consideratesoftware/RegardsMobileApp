@@ -12,7 +12,9 @@ struct OnboardingNotificationsScreen: View {
     @State private var isAnswering = false
 
     /// "Regards can remind you when it's time to get in touch with Han and Leia."
-    static func reminderMessage(starterNames: [String]) -> String {
+    /// `nonisolated`: it builds a string and reads no view state, so a test calls
+    /// it off the main actor. Older Swift compilers infer main-actor isolation here.
+    nonisolated static func reminderMessage(starterNames: [String]) -> String {
         "Regards can remind you when it's time to get in touch with "
             + ListFormatter.localizedString(byJoining: starterNames) + "."
     }

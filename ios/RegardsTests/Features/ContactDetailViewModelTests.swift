@@ -320,4 +320,32 @@ struct ContactDetailViewModelTests {
         #expect(viewModel.interactions.map(\.descriptionLabel) == ["WhatsApp · opened"])
         #expect(!viewModel.overdueSummary.isOverdue)
     }
+
+    @Test("A successful open posts one announcement; a call channel posts none")
+    func successfulOpenAnnounces() async {
+        let recorder = OpenAnnouncementRecorder()
+        let message = ChannelAction.openedAnnouncement(channel: .whatsapp, name: "Leia Organa")
+        #expect(message == "Opened WhatsApp for Leia Organa. Marked caught up")
+        #expect(ChannelAction.openedAnnouncement(channel: .phoneCall, name: "Leia Organa") == nil)
+        #expect(ChannelAction.openedAnnouncement(channel: .facetime, name: "Leia Organa") == nil)
+
+        let announcer = RowActionAnnouncer()
+        announcer.fire(
+            message ?? "",
+            effects: RowActionAccessibilityEffects(
+                announce: { recorder.announcements.append($0) },
+                didFocus: {}
+            ),
+            focus: {}
+        )
+
+        let settled = await waitUntil { recorder.announcements.count == 1 }
+        #expect(settled)
+        #expect(recorder.announcements == ["Opened WhatsApp for Leia Organa. Marked caught up"])
+    }
+}
+
+@MainActor
+private final class OpenAnnouncementRecorder {
+    var announcements: [String] = []
 }
