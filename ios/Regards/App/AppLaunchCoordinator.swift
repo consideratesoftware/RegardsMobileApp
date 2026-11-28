@@ -368,7 +368,7 @@ final class AppLaunchCoordinator {
             return
         }
 
-        advanceToStarterStep()
+        await advanceAfterImport()
     }
 
     func continueWithoutContacts() async {
@@ -456,7 +456,7 @@ final class AppLaunchCoordinator {
             return
         }
 
-        advanceToStarterStep()
+        await advanceAfterImport()
     }
 
     /// R35 made a single row's write failure non-throwing — logged and
@@ -483,7 +483,7 @@ final class AppLaunchCoordinator {
     /// The starter step's Done and Skip (TF-11), through the "Finish setup"
     /// path. A failed save returns to the Contacts step's "Finish setup".
     func finishOnboarding() async {
-        guard phase == .onboarding, onboardingStep == .starter, runtime != nil, !isImporting else { return }
+        guard phase == .onboarding, onboardingStep.completesOnboarding, runtime != nil, !isImporting else { return }
         onboardingCompletionPending = true
         await continueWithoutContacts()
         if phase != .ready { onboardingStep = .contacts }
