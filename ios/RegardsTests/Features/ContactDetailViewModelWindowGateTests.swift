@@ -277,3 +277,33 @@ struct ContactDetailViewModelWindowGateTests {
         #expect(copy.contains("catch-up"))
     }
 }
+
+// An extension only to keep the struct body under `type_body_length`.
+extension ContactDetailViewModelWindowGateTests {
+    /// An open that counts as caught up moves the cadence slot, and the screen posts its announcement
+    /// right after `openChannel` returns. `openChannel` reloads, so the Next reminder row shows the new
+    /// cycle's slot while the screen stays open.
+    @Test("A caught-up open moves the Next reminder row to the new cycle without leaving the screen")
+    func caughtUpOpenMovesTheNextReminderRow() async throws {
+        var contact = Case.trackedWithCadence.contact()
+        contact.preferredChannel = .whatsapp
+        contact.preferredChannelValue = "+14155550140"
+        let setup = Self.scheduled(contact)
+        try await setup.scheduler.runFull()
+        await setup.viewModel.load()
+        let before = try #require(setup.viewModel.nextReminderDate)
+        let linker = RecordingDeepLinker()
+
+        let alert = await setup.viewModel.openChannel(contactId: contact.id, using: linker.linker)
+
+        #expect(alert == nil)
+        #expect(ChannelAction.openedAnnouncement(channel: contact.preferredChannel, name: contact.displayName)
+            != nil, "A caught-up channel announces the open.")
+        let row = try await Self.cadenceRow(setup.reminders, contact)
+        #expect(row.state == .pending)
+        #expect(row.scheduledFor > before)
+        #expect(setup.viewModel.nextReminderDate == row.scheduledFor)
+        #expect(setup.viewModel.nextReminderLabel
+            == ContactDetailViewModel.nextReminderText(for: row.scheduledFor, now: gateNow, calendar: Self.laCalendar))
+    }
+}
