@@ -99,7 +99,16 @@ public final class DefaultChannelViewModel {
     }
 
     private func rewrite(from old: Channel, to channel: Channel) async throws {
-        for contact in try await contacts.fetchAll() {
+        // One corrupt row must not fail the change for every other contact.
+        // The read skips it and leaves it as stored (R50).
+        let report = try await contacts.fetchAllWithDiagnostics()
+        for diagnostic in report.corrupted {
+            Self.log.error("""
+                skipped unreadable contact row \(diagnostic.rawId, privacy: .private): \
+                \(diagnostic.reason, privacy: .private)
+                """)
+        }
+        for contact in report.contacts {
             let before = ChannelCatalog.derivedPreferred(
                 phoneNumbers: contact.phoneNumbers, emailAddresses: contact.emailAddresses, defaultChannel: old
             )

@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 @testable import Regards
 
@@ -182,6 +183,37 @@ struct DefaultChannelViewModelTests {
         #expect(world.passes.runs == 1)
     }
 
+    @Test("A corrupt contact row is skipped, the good rows are rewritten, and the choice saves")
+    func corruptRowDoesNotBlockTheChange() async throws {
+        let queue = try DatabaseFactory.makeInMemoryDatabase()
+        let environment = ProductionRepositoryFactory.makeEnvironment(database: queue)
+        let ann = Self.person("Ann", channel: .sms, value: Self.phone, phones: [Self.phone], emails: [])
+        let bad = Self.person("Bad", channel: .sms, value: Self.phone, phones: [Self.phone], emails: [])
+        try await environment.contacts.upsert(ann)
+        try await environment.contacts.upsert(bad)
+        try await queue.write { db in
+            try db.execute(
+                sql: "UPDATE Contact SET phonesJson = 'not json' WHERE id = ?",
+                arguments: [bad.id.uuidString])
+        }
+        let passes = PassCounter()
+        let viewModel = DefaultChannelViewModel(
+            profile: environment.profile, contacts: environment.contacts,
+            reschedule: { passes.runs += 1 }, waitForReconciliation: { false })
+        await viewModel.load()
+
+        #expect(await viewModel.choose(.signal))
+
+        #expect(try await environment.contacts.fetch(id: ann.id)?.preferredChannel == .signal)
+        #expect(try await environment.profile.fetch().defaultChannel == .signal)
+        #expect(viewModel.errorMessage == nil)
+        #expect(passes.runs == 1)
+        let stillThere = try await queue.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM Contact WHERE id = ?", arguments: [bad.id.uuidString])
+        }
+        #expect(stillThere == 1)
+    }
+
     @Test("A failed profile save shows the error and keeps the picker on the stored default")
     func profileSaveFailureShowsTheError() async throws {
         let world = try await Self.world([])
@@ -211,6 +243,9 @@ private actor ScriptedPreferredChannelRepository: ContactRepository {
     }
 
     func fetchAll() async throws -> [Contact] { try await wrapped.fetchAll() }
+    func fetchAllWithDiagnostics() async throws -> ContactFetchReport {
+        try await wrapped.fetchAllWithDiagnostics()
+    }
     func fetchTracked() async throws -> [Contact] { try await wrapped.fetchTracked() }
     func fetch(id: UUID) async throws -> Contact? { try await wrapped.fetch(id: id) }
     func fetchMembers(ofGroup groupId: UUID) async throws -> [Contact] {
