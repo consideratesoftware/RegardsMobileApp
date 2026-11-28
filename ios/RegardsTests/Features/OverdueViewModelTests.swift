@@ -255,4 +255,31 @@ struct OverdueViewModelTests {
         #expect(viewModel.nextDigestDate == nil)
         #expect(viewModel.nextDigestLabel == nil)
     }
+
+    @Test("Overdue's footer schedule holds every listed slot ahead, so it moves past a second slot")
+    func upcomingDigestDatesListEverySlotAhead() async {
+        let now = OverdueViewModelActionTests.now
+        let long = now.addingTimeInterval(-30 * 86_400)
+        let first = OverdueViewModelActionTests.overdueContact(lastInteractedAt: long)
+        let second = OverdueViewModelActionTests.overdueContact(lastInteractedAt: long)
+        let contacts = StubContactRepository([first, second])
+        let reminders = StubReminderRepository([
+            Self.cadenceRow(first, at: now.addingTimeInterval(5_400)),
+            Self.cadenceRow(second, at: now.addingTimeInterval(3_600)),
+        ], schedule: contacts)
+        let clock = MutableClock(now)
+        let viewModel = OverdueViewModelActionTests.viewModel(
+            contacts: contacts, reminders: reminders, clock: { clock.now() })
+        await viewModel.load()
+
+        #expect(viewModel.upcomingDigestDates == [now.addingTimeInterval(3_600), now.addingTimeInterval(5_400)])
+
+        clock.advance(by: 3_600)
+        #expect(viewModel.upcomingDigestDates == [now.addingTimeInterval(5_400)])
+        #expect(viewModel.nextDigestDate == now.addingTimeInterval(5_400))
+
+        clock.advance(by: 1_800)
+        #expect(viewModel.upcomingDigestDates.isEmpty)
+        #expect(viewModel.nextDigestLabel == nil)
+    }
 }

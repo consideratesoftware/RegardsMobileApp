@@ -362,8 +362,15 @@ public final class OverdueViewModel {
     /// the earliest pending cadence slot still ahead of `clock()`. Nil when
     /// no listed contact has one, for example once the digest has fired.
     public var nextDigestDate: Date? {
+        upcomingDigestDates.first
+    }
+
+    /// Every pending cadence slot still ahead of `clock()` for a listed
+    /// contact, earliest first. Overdue's footer re-renders at each one, so
+    /// it moves past a second slot when the screen stays open.
+    public var upcomingDigestDates: [Date] {
         let now = clock()
-        return rows.compactMap { pendingCadenceSlots[$0.contactId] }.filter { $0 > now }.min()
+        return rows.compactMap { pendingCadenceSlots[$0.contactId] }.filter { $0 > now }.sorted()
     }
 
     /// `nextDigestDate` in Contact Detail's Next reminder format.
