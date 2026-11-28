@@ -129,9 +129,13 @@ struct GRDBReminderRepository: ReminderRepository {
             .fetchAll(db)
             .compactMap { try? $0.toDomain() }
         let contactIds = Set(contacts.map(\.id))
+        // Pending and fired rows of any kind, and cancelled occasion rows: a cancelled occasion row keeps
+        // `firedCycle`, which the pass's occasion hold reads after an untrack (R69).
         let states = [ReminderState.pending.rawValue, ReminderState.fired.rawValue]
+        let cancelledOccasion = Column("state") == ReminderState.cancelled.rawValue
+            && Column("kind") != ReminderKind.cadence.rawValue
         let reminders = try ScheduledReminderRecord
-            .filter(states.contains(Column("state")))
+            .filter(states.contains(Column("state")) || cancelledOccasion)
             .order(Column("scheduledFor"), Column("id"))
             .fetchAll(db)
             .compactMap { try? $0.toDomain() }

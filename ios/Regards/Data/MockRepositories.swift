@@ -315,12 +315,17 @@ extension MockStore {
     }
 
     /// Same rows and order as `GRDBReminderRepository.readSchedule`: contacts by id string, rows by
-    /// `scheduledFor` then id, and only rows whose contact is in the snapshot. `fetchSchedule()` returns it too.
+    /// `scheduledFor` then id, pending and fired rows plus cancelled occasion rows, and only rows whose
+    /// contact is in the snapshot. `fetchSchedule()` returns it too.
     func scheduleSnapshot() -> ScheduleSnapshot {
         let contacts = tracked().sorted { $0.id.uuidString < $1.id.uuidString }
         let contactIds = Set(contacts.map(\.id))
         let rows = reminders.values
-            .filter { ($0.state == .pending || $0.state == .fired) && contactIds.contains($0.contactId) }
+            .filter { row in
+                let carried = row.state == .pending || row.state == .fired
+                    || (row.state == .cancelled && row.kind != .cadence)
+                return carried && contactIds.contains(row.contactId)
+            }
             .sorted(by: mockReminderPrecedes)
         return ScheduleSnapshot(contacts: contacts, reminders: rows, window: window)
     }

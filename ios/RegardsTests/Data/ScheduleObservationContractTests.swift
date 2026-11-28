@@ -194,26 +194,33 @@ struct ScheduleObservationContractTests {
         #expect(!afterArchive.reminders.map(\.contactId).contains(contactID))
     }
 
+    /// The snapshot carries pending and fired rows of every kind, and cancelled occasion rows, so the pass can
+    /// read a cancelled occasion row's carried fire time (§9 "Notification fired", R69). Cancelled cadence rows
+    /// and caught-up rows stay out. Before TF-07f the cancelled birthday row was left out too.
     @Test(
-        "observeSchedule carries pending and fired rows, and leaves out cancelled and caught-up rows",
+        "observeSchedule carries pending, fired and cancelled occasion rows, and leaves out the rest",
         arguments: RepositoryContractBackend.allCases
     )
-    func observeScheduleCarriesPendingAndFiredOnly(backend: RepositoryContractBackend) async throws {
+    func observeScheduleCarriesPendingFiredAndCancelledOccasionRows(backend: RepositoryContractBackend) async throws {
         let repositories = try backend.makeRepositories()
         let contact = contractContact(id: try contractUUID(631), suffix: "schedule-states", tracked: true)
         try await repositories.contacts.upsert(contact)
-        var rows: [ReminderState: ScheduledReminder] = [:]
-        for (offset, state) in ReminderState.allCases.enumerated() {
-            let row = ScheduledReminder(
-                id: try contractUUID(640 + offset),
-                contactId: contact.id,
-                kind: .cadence,
-                scheduledFor: Date(timeIntervalSince1970: 1_800_000_100 + TimeInterval(offset)),
-                osNotificationId: "schedule-states-\(state.rawValue)",
-                state: state
-            )
-            rows[state] = row
-            try await repositories.reminders.upsert(row)
+        var rows: [ReminderKind: [ReminderState: ScheduledReminder]] = [:]
+        for (kindOffset, kind) in [ReminderKind.cadence, .birthday].enumerated() {
+            for (offset, state) in ReminderState.allCases.enumerated() {
+                let number = 640 + kindOffset * 4 + offset
+                let row = ScheduledReminder(
+                    id: try contractUUID(number),
+                    contactId: contact.id,
+                    kind: kind,
+                    occasionDate: kind == .cadence ? nil : "06-12",
+                    scheduledFor: Date(timeIntervalSince1970: 1_800_000_100 + TimeInterval(number)),
+                    osNotificationId: "schedule-states-\(kind.rawValue)-\(state.rawValue)",
+                    state: state
+                )
+                rows[kind, default: [:]][state] = row
+                try await repositories.reminders.upsert(row)
+            }
         }
 
         let stream = await repositories.reminders.observeSchedule()
@@ -221,10 +228,16 @@ struct ScheduleObservationContractTests {
         let snapshot = try #require(await iterator.next())
 
         let ids = Set(snapshot.reminders.map(\.id))
-        #expect(ids.contains(try #require(rows[.pending]).id))
-        #expect(ids.contains(try #require(rows[.fired]).id))
-        #expect(!ids.contains(try #require(rows[.cancelled]).id))
-        #expect(!ids.contains(try #require(rows[.userCaughtUp]).id))
+        let cadence = try #require(rows[.cadence])
+        let birthday = try #require(rows[.birthday])
+        #expect(ids.contains(try #require(cadence[.pending]).id))
+        #expect(ids.contains(try #require(cadence[.fired]).id))
+        #expect(!ids.contains(try #require(cadence[.cancelled]).id))
+        #expect(!ids.contains(try #require(cadence[.userCaughtUp]).id))
+        #expect(ids.contains(try #require(birthday[.pending]).id))
+        #expect(ids.contains(try #require(birthday[.fired]).id))
+        #expect(ids.contains(try #require(birthday[.cancelled]).id))
+        #expect(!ids.contains(try #require(birthday[.userCaughtUp]).id))
     }
 
     // MARK: - Equal snapshots

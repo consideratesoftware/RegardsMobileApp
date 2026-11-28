@@ -7,8 +7,10 @@ import Foundation
 public struct ScheduleSnapshot: Sendable, Equatable {
     /// Tracked, active contacts, ordered by `id`.
     public let contacts: [Contact]
-    /// Pending and fired rows whose contact is in `contacts`, ordered by
-    /// `scheduledFor`, then `id`.
+    /// Pending and fired rows of any kind, and cancelled occasion rows, whose
+    /// contact is in `contacts`, ordered by `scheduledFor`, then `id`. A
+    /// cancelled occasion row keeps the fire time the pass's occasion hold
+    /// reads (R69); it never notifies, and a screen must filter it out.
     public let reminders: [ScheduledReminder]
     /// The global window. Per-contact overrides travel on each `Contact`.
     public let window: ReminderWindow

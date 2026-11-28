@@ -25,9 +25,9 @@ import Foundation
 /// `firedCycle` (§7 v4). A fired cadence row stays while that cycle covers
 /// `overdueAt`. Only an interaction, or a longer cadence whose overdue time
 /// is still ahead at the first run after the edit, starts a new cycle. A
-/// fired occasion holds every occurrence up to its day. A clock set back
-/// re-arms neither, with 2 exceptions (§9): an occasion whose next-year row
-/// was cancelled before the rollback (R69), and a cadence lengthened, then
+/// fired occasion holds every occurrence up to its day, and a cancelled
+/// occasion row keeps that hold (the snapshot carries it, R69). A clock set
+/// back re-arms neither, with 1 exception (§9): a cadence lengthened, then
 /// the clock set back before its new overdue time with no run in between.
 ///
 /// **Corrupt rows.** Runs read one `fetchSchedule()` snapshot, which drops
@@ -298,8 +298,8 @@ public actor SchedulingPass {
         } catch {
             // The fail-closed read failed (an undecodable row, or any other read error), so orphans stay
             // pending. An undecodable pending row fails this read in every `runFull()`, and in `run(for:)`
-            // for its own contact outside the snapshot (SQL filters by contact). Until TF-07f that row hides
-            // every snooze and Upcoming occasion. The type only: an error can carry row or contact values.
+            // for its own contact outside the snapshot (SQL filters by contact). The screens read the snapshot,
+            // which drops only that row (TF-07f). The type only: an error can carry row or contact values.
             let errorType = String(describing: type(of: error))
             Self.log.error("orphan sweep skipped: \(errorType, privacy: .public)")
             return
