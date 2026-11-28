@@ -155,7 +155,7 @@ its cadence for Overdue, and one inside the Upcoming horizon for Upcoming. The
 Result line in `TESTFLIGHT_PLAN.md` is public: it records the outcome only,
 never a real contact's name.
 
-- [ ] Overdue: the row hint reads "Double-tap to <action>. Counts as caught up."
+- [ ] Overdue: the row hint reads "Double-tap to <action>. Counts as caught up." (Phone and FaceTime rows read "Then mark them caught up." instead.)
       For Lando it reads "Double-tap to text Lando Calrissian. Counts as caught
       up."
 - [ ] Activate a row for a contact whose channel works. iOS switches to the

@@ -202,7 +202,9 @@ extension ContactDetailScreen {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Open \(contact.preferredChannel.displayName)")
-        .accessibilityHint("Counts as caught up.")
+        .accessibilityHint(
+            contact.preferredChannel.recordsOnOpen ? "Counts as caught up." : "Then mark them caught up."
+        )
         .accessibilityIdentifier("contact-detail.open-channel")
     }
 

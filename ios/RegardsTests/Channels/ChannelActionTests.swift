@@ -41,6 +41,18 @@ struct ChannelActionTests {
         #expect(recorded.count == 1)
     }
 
+    @Test("A confirmed open of tel: or facetime: is not recorded", arguments: [Channel.phoneCall, .facetime])
+    func callOpensAreNotRecorded(channel: Channel) async {
+        let linker = RecordingDeepLinker()
+        let recorded = Counter()
+
+        let alert = await run(channel, value: "+14155550140", linker: linker, recorded: recorded)
+
+        #expect(alert == nil)
+        #expect(linker.opened.count == 1)
+        #expect(recorded.count < 1)
+    }
+
     @Test("In person opens nothing and records nothing")
     func inPersonOpensNothingAndRecordsNothing() async {
         let linker = RecordingDeepLinker()

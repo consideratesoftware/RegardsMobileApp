@@ -14,7 +14,7 @@ struct ChannelAlert: Equatable {
 }
 
 /// Opens a contact's preferred channel and, only when iOS reports the open
-/// succeeded, records it as an interaction (ARCHITECTURE.md §8, §10, R11).
+/// succeeded (not for tel: and facetime:), records it as an interaction (ARCHITECTURE.md §8, §10, R11).
 /// Overdue, Upcoming and Contact Detail all go through here, so a tap does the
 /// same thing on every screen.
 @MainActor
@@ -56,6 +56,11 @@ enum ChannelAction {
         guard await deepLinker.open(url) else {
             return ChannelAlert(title: title, message: "This iPhone couldn't open it. Nothing was logged.")
         }
+        // iOS shows its own Call/Cancel prompt for tel: and facetime:, and
+        // `open` returns true before the user chooses. A Cancel would log a
+        // contact that never happened, so these two leave the contact for the
+        // user to mark caught up.
+        guard channel.recordsOnOpen else { return nil }
         do {
             try await record()
             return nil
@@ -109,9 +114,14 @@ enum ChannelAction {
 }
 
 extension Channel {
+    /// False for the channels iOS confirms before acting (tel:, facetime:):
+    /// a successful open does not mean the user reached the contact.
+    var recordsOnOpen: Bool { self != .phoneCall && self != .facetime }
+
     /// The VoiceOver hint for an Overdue or Upcoming row.
     func rowTapHint(for name: String) -> String {
-        guard let phrase = actionPhrase(for: name) else { return "Double-tap for details." }
+        guard let phrase = actionPhrase(for: name) else { return "Double-tap to see how to reach \(name) in person." }
+        guard recordsOnOpen else { return "Double-tap to \(phrase). Then mark them caught up." }
         return "Double-tap to \(phrase). Counts as caught up."
     }
 }

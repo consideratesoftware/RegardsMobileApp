@@ -38,6 +38,8 @@ struct ChannelActionPhraseTests {
     @Test("The row hint names the action and says it counts as caught up")
     func rowHints() {
         #expect(Channel.sms.rowTapHint(for: "Han Solo") == "Double-tap to text Han Solo. Counts as caught up.")
-        #expect(Channel.inPerson.rowTapHint(for: "Han Solo") == "Double-tap for details.")
+        #expect(Channel.inPerson.rowTapHint(for: "Han Solo") == "Double-tap to see how to reach Han Solo in person.")
+        let call = Channel.phoneCall.rowTapHint(for: "Han Solo")
+        #expect(call == "Double-tap to call Han Solo. Then mark them caught up.")
     }
 }
