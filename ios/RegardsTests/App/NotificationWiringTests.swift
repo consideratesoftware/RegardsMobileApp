@@ -84,7 +84,7 @@ struct NotificationWiringTests {
         let granted = try await seam.requestAuthorization()
 
         #expect(!granted)
-        #expect(await counter.count == 0)
+        #expect(await counter.runs == 0)
         #expect(await base.authorizationStatus() == .denied)
     }
 
@@ -97,7 +97,7 @@ struct NotificationWiringTests {
         await #expect(throws: DebugNotificationScheduling.RequestFailed.self) {
             _ = try await seam.requestAuthorization()
         }
-        #expect(await counter.count == 0)
+        #expect(await counter.runs == 0)
     }
 
     @Test("A grant runs the pass once, and the seam forwards actions to the one consumer stream")
@@ -107,7 +107,7 @@ struct NotificationWiringTests {
         let seam = NotificationGrantPassSeam(base: base) { await counter.bump() }
 
         #expect(try await seam.requestAuthorization())
-        #expect(await counter.count == 1)
+        #expect(await counter.runs == 1)
 
         let contactId = UUID()
         base.send(.snooze(contactId))
@@ -117,6 +117,6 @@ struct NotificationWiringTests {
 }
 
 private actor PassCounter {
-    private(set) var count = 0
-    func bump() { count += 1 }
+    private(set) var runs = 0
+    func bump() { runs += 1 }
 }
