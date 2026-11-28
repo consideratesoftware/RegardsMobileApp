@@ -52,10 +52,30 @@ struct UserNotificationsAdapterTests {
         #expect(UserNotificationsAdapter.action(identifier: identifier, userInfo: userInfo) == expected)
     }
 
+    @Test("A default tap on a notification with a contact opens that contact")
+    func defaultTapOnASingleContactNotificationOpensThatContact() {
+        let userInfo: [AnyHashable: Any] = ["contactId": contactX.uuidString]
+
+        #expect(
+            UserNotificationsAdapter.action(identifier: UNNotificationDefaultActionIdentifier, userInfo: userInfo)
+                == .opened(contactX)
+        )
+    }
+
+    @Test("A default tap with no readable contact id opens Overdue", arguments: [nil, "not-a-uuid"] as [String?])
+    func defaultTapWithNoContactOpensOverdue(contactId: String?) {
+        var userInfo: [AnyHashable: Any] = [:]
+        if let contactId { userInfo["contactId"] = contactId }
+
+        #expect(
+            UserNotificationsAdapter.action(identifier: UNNotificationDefaultActionIdentifier, userInfo: userInfo)
+                == .opened(nil)
+        )
+    }
+
     @Test(
-        "Default tap, dismiss, unknown identifiers, and a missing or malformed contact id decode to nothing",
+        "Dismiss, unknown identifiers, and a missing or malformed contact id decode to nothing",
         arguments: [
-            (UNNotificationDefaultActionIdentifier, contactX.uuidString as String?),
             (UNNotificationDismissActionIdentifier, contactX.uuidString as String?),
             ("regards.unknown", contactX.uuidString as String?),
             ("regards.caught-up", nil),
@@ -96,10 +116,24 @@ struct UserNotificationsAdapterTests {
         #expect(completions == 1)
     }
 
+    @Test("A default tap yields .opened and runs the completion once")
+    func receiveYieldsOpenedForADefaultTap() async {
+        let adapter = UserNotificationsAdapter()
+        var completions = 0
+
+        adapter.receive(
+            identifier: UNNotificationDefaultActionIdentifier,
+            userInfo: ["contactId": contactX.uuidString]
+        ) { completions += 1 }
+
+        #expect(await Self.firstBufferedAction(of: adapter) == .opened(contactX))
+        #expect(completions == 1)
+    }
+
     @Test(
-        "A default tap or an undecodable response yields nothing but still runs the completion",
+        "An undecodable response yields nothing but still runs the completion",
         arguments: [
-            (UNNotificationDefaultActionIdentifier, contactX.uuidString as String?),
+            (UNNotificationDismissActionIdentifier, contactX.uuidString as String?),
             ("regards.caught-up", nil),
             ("regards.snooze", "not-a-uuid"),
         ]

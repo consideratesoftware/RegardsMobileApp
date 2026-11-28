@@ -235,6 +235,17 @@ public final class UpcomingViewModel {
 
     static let log = RegardsLogger.feature("Upcoming")
 
+    /// Opens the contact's preferred channel from a row tap, with the same
+    /// rules as `OverdueViewModel.openChannel`. The contact is fetched fresh
+    /// and the list reloads either way.
+    func openChannel(contactId: UUID, using deepLinker: DeepLinker) async -> ChannelAlert? {
+        let alert = await ChannelAction.open(
+            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker
+        )
+        await performLoad()
+        return alert
+    }
+
     /// "Mark caught up" from an Upcoming row: logs the interaction and moves
     /// `lastInteractedAt`, then removes only the contact's *cadence* row from
     /// view immediately rather than waiting for the next full `load()`

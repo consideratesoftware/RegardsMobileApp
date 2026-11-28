@@ -54,7 +54,10 @@ extension AppLaunchCoordinator {
     /// Known gap (PR22, closed by R10 in TF-07): Overdue and Upcoming don't
     /// observe `ScheduledReminder`, so a Snooze from a notification shows on
     /// their next `load()` rather than immediately.
-    func handleNotificationAction(_ action: NotificationAction) async {
+    func handleNotificationAction(
+        _ action: NotificationAction,
+        router: RegardsIntentRouter = .shared
+    ) async {
         // Counts every exit, dropped and ineligible included, after the
         // action's writes have finished.
         defer { recordHandledNotificationAction() }
@@ -63,6 +66,23 @@ extension AppLaunchCoordinator {
             return
         }
         switch action {
+        case .opened(let contactId):
+            // Routing only; a tap writes nothing. An archived or missing
+            // contact has no detail to show, so it lands on the Overdue root.
+            var target: UUID?
+            if let contactId {
+                do {
+                    target = try await runtime.environment.contacts.fetch(id: contactId)
+                        .flatMap { $0.isActive ? $0.id : nil }
+                } catch {
+                    Self.notificationLog.error("Open from a notification failed to load: \(error, privacy: .private)")
+                }
+            }
+            if let target {
+                router.submit(.overdue, contactId: target)
+            } else {
+                router.submit(.overdue)
+            }
         case .caughtUp(let contactId):
             do {
                 // The pass checks eligibility itself, on the read its writes

@@ -13,6 +13,10 @@ public struct ContactDetailScreen: View {
     // Not `private`: the Cadence card's Change button lives in `+Cards`.
     @State var windowEditor: ReminderWindowsViewModel?
     @State private var showsLogOtherChannelPicker = false
+    // Failure alert and in-flight guard for the Open button.
+    @State private var channelAlert: ChannelAlert?
+    @State private var isOpeningChannel = false
+    @Environment(\.deepLinker) private var deepLinker
     // Wrapped in `@State` via `init` — see `RowActionAnnouncer`'s doc comment for why.
     @State private var rowActionAnnouncer: RowActionAnnouncer
     // Focus target for all three row actions: the Cadence card's "Status"
@@ -47,9 +51,12 @@ public struct ContactDetailScreen: View {
             VStack(spacing: 0) {
                 if let c = viewModel.contact {
                     hero(contact: c)
-                    primaryCTA(contact: c)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 14)
+                    // In person has no app to open; Caught up and Log other stay.
+                    if c.preferredChannel != .inPerson {
+                        primaryCTA(contact: c)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 14)
+                    }
                     secondaryActions(contact: c)
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
@@ -124,6 +131,7 @@ public struct ContactDetailScreen: View {
                 }
             }
         }
+        .channelAlert($channelAlert)
         .task { await viewModel.load() }
     }
 }
@@ -143,7 +151,7 @@ extension ContactDetailScreen {
 
 // `internal`, not `private`: the card builders moved to
 // `ContactDetailScreen+Cards.swift` at SwiftLint's 500-line file limit and
-// call `detailRow`, `stubAction`, and `valueColor` from there. `private` is
+// call `detailRow` and `valueColor` from there. `private` is
 // file-scoped, so keeping it would mean either duplicating those helpers or
 // threading them through as parameters.
 extension ContactDetailScreen {
@@ -170,22 +178,34 @@ extension ContactDetailScreen {
     }
 
     func primaryCTA(contact: Contact) -> some View {
-        HStack(spacing: 10) {
-            ChannelGlyph(channel: contact.preferredChannel, size: 20, color: RegardsDS.muted)
-            Text("Open \(contact.preferredChannel.displayName)")
-                .font(.headline)
-                .foregroundStyle(RegardsDS.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+        Button {
+            guard !isOpeningChannel else { return }
+            isOpeningChannel = true
+            Task {
+                channelAlert = await viewModel.openChannel(contactId: contact.id, using: deepLinker)
+                isOpeningChannel = false
+            }
+        } label: {
+            HStack(spacing: 10) {
+                ChannelGlyph(channel: contact.preferredChannel, size: 20, color: RegardsDS.background)
+                Text("Open \(contact.preferredChannel.displayName)")
+                    .font(.headline)
+                    .foregroundStyle(RegardsDS.background)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 54)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 10 : 0)
+            .background(RegardsDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 54)
-        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 10 : 0)
-        .background(RegardsDS.hairSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(RegardsDS.hair, lineWidth: 0.5))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Open \(contact.preferredChannel.displayName), unavailable")
-        .accessibilityIdentifier("contact-detail.open-channel-unavailable")
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open \(contact.preferredChannel.displayName)")
+        .accessibilityHint(
+            contact.preferredChannel.recordsOnOpen ? "Counts as caught up." : "Then mark them caught up."
+        )
+        .accessibilityIdentifier("contact-detail.open-channel")
     }
 
     func secondaryActions(contact: Contact) -> some View {
@@ -337,16 +357,6 @@ extension ContactDetailScreen {
                 // `isStatusFocused` doc comment for why that row specifically.
                 .modifier(OptionalAccessibilityFocus(focus: valueFocus))
         }
-    }
-
-    func stubAction(_ action: String, identifier: String) -> some View {
-        // The channel card's Change waits on TF-08. Until then, muted text
-        // accurately communicates that the label is unavailable.
-        Text(action)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(RegardsDS.muted)
-            .accessibilityLabel("\(action), unavailable")
-            .accessibilityIdentifier(identifier)
     }
 
     func valueColor(isAccent: Bool, isDanger: Bool) -> Color {

@@ -146,8 +146,8 @@ struct ContactsReconcilerTests {
         #expect(reloaded.notes == "User notes stay")
     }
 
-    @Test("A preferred channel this pass doesn't re-derive is left alone even if its backing data changes")
-    func reconcileLeavesNonDerivedPreferredChannelValueAlone() async throws {
+    @Test("A phone channel such as WhatsApp re-derives its value when the stored phone leaves")
+    func reconcileRederivesWhatsappValueWhenThePhoneLeaves() async throws {
         let repo = GRDBRepositories(dbQueue: try DatabaseFactory.makeInMemoryDatabase()).contacts
         let existing = Contact(
             systemContactRef: "whatsapp-1",
@@ -170,14 +170,7 @@ struct ContactsReconcilerTests {
         #expect(result == .init(refreshed: 1))
         let reloaded = try #require(try await repo.fetch(id: existing.id))
         #expect(reloaded.preferredChannel == .whatsapp)
-        // Not because WhatsApp has no phone data to re-derive from — it's
-        // phone-sourced exactly like `.phoneCall`
-        // (`ChannelCatalog.metadata(for: .whatsapp).valueKind == .phoneE164`).
-        // `redeterminedPreferredChannelValue` only re-derives `.phoneCall`/
-        // `.email` today; leaving `.whatsapp` (and `sms`/`signal`/`facetime`)
-        // stale here is a known scope gap, not evidence the value is
-        // unrecoverable — see that function's doc comment.
-        #expect(reloaded.preferredChannelValue == "+15555550903")
+        #expect(reloaded.preferredChannelValue == "+15555550904")
     }
 
     @Test("A re-derived preferred phone/email that's still present is left byte-identical")

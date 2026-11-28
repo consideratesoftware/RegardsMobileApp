@@ -21,6 +21,9 @@ public enum RegardsSchema {
         m.registerMigration("v4") { db in
             try migrateToV4(db)
         }
+        m.registerMigration("v5") { db in
+            try migrateToV5(db)
+        }
         return m
     }
 
@@ -83,6 +86,20 @@ public enum RegardsSchema {
         try db.alter(table: "ScheduledReminder") { t in
             t.add(column: "firedCycle", .integer)
         }
+    }
+
+    // MARK: - v5 columns
+
+    /// TF-08: `UserProfile.defaultChannel` is the global default channel
+    /// (R58). It starts as `sms`. No build has let a user choose a contact's
+    /// channel, so every stored `phone_call` contact came from the importer's
+    /// old rule. They move to `sms` so they follow the new default. The
+    /// strings are literal so a later rename can't change what v5 does.
+    private static func migrateToV5(_ db: Database) throws {
+        try db.alter(table: "UserProfile") { t in
+            t.add(column: "defaultChannel", .text).notNull().defaults(to: "sms")
+        }
+        try db.execute(sql: "UPDATE Contact SET preferredChannel = 'sms' WHERE preferredChannel = 'phone_call'")
     }
 
     // MARK: - v1 tables

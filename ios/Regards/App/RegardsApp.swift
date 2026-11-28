@@ -52,7 +52,8 @@ struct RootView: View {
                         runtime: runtime,
                         reconciliationGeneration: launch.reconciliationCount,
                         notifications: launch.notifications,
-                        contactsAccess: launch.makeContactsAccessViewModel()
+                        contactsAccess: launch.makeContactsAccessViewModel(),
+                        waitForReconciliation: { await launch.waitForReconciliation() }
                     )
                     .transition(.opacity)
                 } else {
@@ -188,6 +189,7 @@ struct RegardsTabRoot: View {
     /// Nil when the launch has no Contacts source, which hides the Settings
     /// Contacts access row.
     @State private var contactsAccessVM: ContactsAccessViewModel?
+    @State private var defaultChannelVM: DefaultChannelViewModel
     @State private var intentRouter = RegardsIntentRouter.shared
     @Namespace private var overdueContactTransition
     @Namespace private var upcomingContactTransition
@@ -197,7 +199,8 @@ struct RegardsTabRoot: View {
         runtime: AppRuntime,
         reconciliationGeneration: Int = 0,
         notifications: (any NotificationScheduling)? = nil,
-        contactsAccess: ContactsAccessViewModel? = nil
+        contactsAccess: ContactsAccessViewModel? = nil,
+        waitForReconciliation: @escaping @MainActor () async -> Bool = { false }
     ) {
         self.runtime = runtime
         self.reconciliationGeneration = reconciliationGeneration
@@ -214,6 +217,14 @@ struct RegardsTabRoot: View {
             initialValue: notifications.map { NotificationPermissionViewModel(notifications: $0) }
         )
         self._contactsAccessVM = State(initialValue: contactsAccess)
+        self._defaultChannelVM = State(
+            initialValue: DefaultChannelViewModel(
+                profile: runtime.environment.profile,
+                contacts: runtime.environment.contacts,
+                reschedule: { try await runtime.scheduler.runFull() },
+                waitForReconciliation: waitForReconciliation
+            )
+        )
     }
 
     // MARK: - View model composition
@@ -413,7 +424,11 @@ struct RegardsTabRoot: View {
 
     private var settingsRoot: some View {
         NavigationStack(path: $navigation.settingsPath) {
-            SettingsScreen(notifications: notificationPermissionVM, contactsAccess: contactsAccessVM)
+            SettingsScreen(
+                notifications: notificationPermissionVM,
+                contactsAccess: contactsAccessVM,
+                defaultChannel: defaultChannelVM
+            )
                 .navigationDestination(for: RegardsSettingsRoute.self) { route in
                     settingsDestination(for: route)
                 }
@@ -422,7 +437,7 @@ struct RegardsTabRoot: View {
 
     private func handleIntentRequest(_ request: RegardsIntentRouter.Request?) {
         guard let request else { return }
-        navigation.openRoot(request.tab)
+        navigation.open(request)
         intentRouter.consume(request.id)
     }
 

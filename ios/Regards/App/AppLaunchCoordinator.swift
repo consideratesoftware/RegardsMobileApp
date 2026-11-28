@@ -207,9 +207,7 @@ final class AppLaunchCoordinator {
                         try ProductionRepositoryFactory.makeFileBackedEnvironment()
                     }.value
                     return try await AppRuntime.makeProduction(
-                        environment: environment,
-                        notifications: UserNotificationsAdapter.shared
-                    )
+                        environment: environment, notifications: UserNotificationsAdapter.shared)
                 },
                 contactsSource: CNContactsSource(),
                 clock: { Date() },
@@ -357,6 +355,7 @@ final class AppLaunchCoordinator {
             let importer = ContactsImporter(
                 source: dependencies.contactsSource,
                 repo: runtime.environment.contacts,
+                defaultChannel: await Self.storedDefaultChannel(runtime),
                 clock: dependencies.clock
             )
             result = try await importer.runFirstLaunchImport()
@@ -445,6 +444,7 @@ final class AppLaunchCoordinator {
             let importer = ContactsImporter(
                 source: dependencies.contactsSource,
                 repo: runtime.environment.contacts,
+                defaultChannel: await Self.storedDefaultChannel(runtime),
                 clock: dependencies.clock
             )
             result = try await importer.runFirstLaunchImport()

@@ -78,87 +78,83 @@ extension ScreensAccessibilityTests {
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 10))
     }
 
-    /// The channel-preview alert (round 12) is presented UI with its own
-    /// accessibility tree, same as Log other above — same rule, same
-    /// precedent, and the same two things worth proving: it passes the
-    /// structural audit while open, and it has a real, reachable, labeled
-    /// dismiss control, not a tap-outside region VoiceOver can't discover.
-    /// We already shipped one bug in that shape (`LogOtherChannelSheet`'s
-    /// documented history above) — this is the assertion that would catch
-    /// a repeat here.
-    ///
-    /// Also proves the other half of round 12's change at this exact site:
-    /// the row tap no longer pushes Contact Detail at all. Folding that into
-    /// this test rather than writing it separately mirrors
-    /// `testLogOtherChannelPickerPassesAudit`'s own shape — one test per
-    /// presented surface, covering open/audit/dismiss together — and reuses
-    /// this test's own alert-open state rather than opening it twice.
+    /// A row tap opens the contact's channel (TF-08). With the `opens` stub
+    /// the URL "opens", the interaction is recorded, and the row leaves
+    /// Overdue with no alert. The stub keeps the test from leaving the app.
+    @MainActor
+    func testOverdueRowTapOpensChannelAndClearsRow() throws {
+        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_DEEP_LINKS": "opens"])
+        let plainRow = app.descendants(matching: .any)["overdue.row"]
+        XCTAssertTrue(plainRow.waitForExistence(timeout: 10))
+        let rows = app.descendants(matching: .any).matching(identifier: "overdue.row")
+        let before = rows.count
+        let row = rows.firstMatch
+        XCTAssertTrue(waitUntilLiveAndHittable(row))
+        activate(row, attempt: 0)
+
+        let deadline = Date().addingTimeInterval(10)
+        while rows.count >= before, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTAssertLessThan(rows.count, before, "A successful open should clear the row from Overdue.")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "A successful open shows no alert.")
+        XCTAssertFalse(app.descendants(matching: .any)["screen.contact-detail"].exists)
+    }
+
+    /// The failure alert (`ChannelAction`) is presented UI with its own
+    /// accessibility tree, same as Log other above: it passes the structural
+    /// audit while open, and has a real, reachable OK button. A failed open
+    /// writes nothing, so the row stays.
     ///
     /// `.elementDetection` excluded here only, not from
     /// `Self.structuralAuditCategories` generally: with a native `.alert`
     /// open, it deterministically reports 3 "Potentially inaccessible text"
-    /// issues (confirmed via a throwaway diagnostic run comparing audit
-    /// output with the alert closed — 0 issues — vs. open — 3, every time)
-    /// and none with the alert closed anywhere else in this suite.
-    /// Investigated, not assumed: switching from `.alert(item:content:)`
-    /// returning the older `Alert` struct to the modern
-    /// `isPresented:presenting:actions:message:` builder (see
-    /// `OverdueScreen.body`'s doc comment) changed nothing, which weighs
-    /// against the app's own alert content being the cause. `Apple's own
-    /// `XCUIAccessibilityAuditIssue.element` is documented `nil` for this
-    /// exact message — confirmed directly, not just cited — so unlike this
-    /// file's Log-other precedent (a real, screenshot-provable defect) or
-    /// `ios/docs/accessibility.md`'s Apple Intelligence banner precedent
-    /// (element traced into OS UI), there is no element-level proof
-    /// available in either direction here. Flagged to the reviewer as
-    /// exactly that: unresolved, not dismissed. A real-device VoiceOver
-    /// pass on this alert (part of the pre-release device pass,
-    /// `ios/docs/accessibility-smoke.md`) is the tie-breaker this suite
-    /// cannot provide on its own.
+    /// issues and none with the alert closed anywhere else in this suite.
+    /// `XCUIAccessibilityAuditIssue.element` is `nil` for this message, so
+    /// there is no element-level proof either way. A real-device VoiceOver
+    /// pass on this alert (`ios/docs/accessibility-smoke.md`) is the
+    /// tie-breaker this suite cannot provide.
     @MainActor
-    func testOverdueChannelPreviewPassesAuditAndDismisses() throws {
-        let app = launchToOverdue()
+    func testOverdueChannelFailurePassesAuditAndDismisses() throws {
+        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_DEEP_LINKS": "fails"])
         let plainRow = app.descendants(matching: .any)["overdue.row"]
         XCTAssertTrue(plainRow.waitForExistence(timeout: 10))
         let row = app.descendants(matching: .any)
             .matching(identifier: "overdue.row")
             .firstMatch
 
-        let done = app.buttons["Done"]
+        let okButton = app.buttons["OK"]
         for attempt in 0..<3 {
             guard waitUntilLiveAndHittable(row) else { continue }
             activate(row, attempt: attempt)
-            if done.waitForExistence(timeout: 5) { break }
+            if okButton.waitForExistence(timeout: 5) { break }
         }
-        XCTAssertTrue(done.exists, "Tapping an Overdue row should open the channel-action preview alert.")
-        XCTAssertFalse(
-            app.descendants(matching: .any)["screen.contact-detail"].exists,
-            "Overdue's row tap must not push Contact Detail any more — see OverdueRow's doc comment."
+        XCTAssertTrue(okButton.exists, "A failed open from an Overdue row should show the channel alert.")
+        XCTAssertTrue(
+            app.alerts.firstMatch.label.hasPrefix("Couldn't "),
+            "The alert title should say which action failed."
         )
-        // `waitUntilLiveAndHittable`, not just `.exists`, before auditing —
-        // ruled out as the fix for the `.elementDetection` finding below
-        // (still reproduced with this in place), kept anyway since auditing
-        // mid-presentation-animation is worth avoiding on its own merits.
-        //
-        // `.elementDetection` excluded — see this test's own doc comment
-        // for the investigation. The other three structural categories
-        // still gate.
-        XCTAssertTrue(waitUntilLiveAndHittable(done))
+        XCTAssertFalse(app.descendants(matching: .any)["screen.contact-detail"].exists)
+        XCTAssertTrue(waitUntilLiveAndHittable(okButton))
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .hitRegion])
 
-        activate(done, attempt: 0)
-        XCTAssertTrue(done.waitForNonExistence(timeout: 10))
+        activate(okButton, attempt: 0)
+        XCTAssertTrue(okButton.waitForNonExistence(timeout: 10))
         XCTAssertTrue(
             app.descendants(matching: .any)["screen.overdue"].exists,
-            "Dismissing the preview should return to Overdue."
+            "Dismissing the alert should return to Overdue."
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any)["overdue.row"].exists,
+            "A failed open must not clear the row."
         )
     }
 
-    /// See `testOverdueChannelPreviewPassesAuditAndDismisses` for the full
-    /// reasoning — identical shape, Upcoming's row instead of Overdue's.
+    /// See `testOverdueChannelFailurePassesAuditAndDismisses` for the full
+    /// reasoning: identical shape, Upcoming's row instead of Overdue's.
     @MainActor
-    func testUpcomingChannelPreviewPassesAuditAndDismisses() throws {
-        let app = launchToOverdue()
+    func testUpcomingChannelFailurePassesAuditAndDismisses() throws {
+        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_DEEP_LINKS": "fails"])
         navigateToTab(named: "Upcoming", from: "screen.overdue", to: "screen.upcoming", in: app)
         let plainRow = app.descendants(matching: .any)["upcoming.row"]
         XCTAssertTrue(plainRow.waitForExistence(timeout: 10))
@@ -166,27 +162,22 @@ extension ScreensAccessibilityTests {
             .matching(identifier: "upcoming.row")
             .firstMatch
 
-        let done = app.buttons["Done"]
+        let okButton = app.buttons["OK"]
         for attempt in 0..<3 {
             guard waitUntilLiveAndHittable(row) else { continue }
             activate(row, attempt: attempt)
-            if done.waitForExistence(timeout: 5) { break }
+            if okButton.waitForExistence(timeout: 5) { break }
         }
-        XCTAssertTrue(done.exists, "Tapping an Upcoming row should open the channel-action preview alert.")
-        XCTAssertFalse(
-            app.descendants(matching: .any)["screen.contact-detail"].exists,
-            "Upcoming's row tap must not push Contact Detail any more — see UpcomingRow's doc comment."
-        )
-        // See `testOverdueChannelPreviewPassesAuditAndDismisses` for the
-        // hittable-before-audit note and the `.elementDetection` exclusion.
-        XCTAssertTrue(waitUntilLiveAndHittable(done))
+        XCTAssertTrue(okButton.exists, "A failed open from an Upcoming row should show the channel alert.")
+        XCTAssertFalse(app.descendants(matching: .any)["screen.contact-detail"].exists)
+        XCTAssertTrue(waitUntilLiveAndHittable(okButton))
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .hitRegion])
 
-        activate(done, attempt: 0)
-        XCTAssertTrue(done.waitForNonExistence(timeout: 10))
+        activate(okButton, attempt: 0)
+        XCTAssertTrue(okButton.waitForNonExistence(timeout: 10))
         XCTAssertTrue(
             app.descendants(matching: .any)["screen.upcoming"].exists,
-            "Dismissing the preview should return to Upcoming."
+            "Dismissing the alert should return to Upcoming."
         )
     }
 

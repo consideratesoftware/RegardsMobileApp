@@ -295,4 +295,29 @@ struct ContactDetailViewModelTests {
         #expect(logs[0].channel == .email)
     }
 
+    @Test("A logged open reloads the interactions and clears overdue")
+    func openChannelReloadsAfterLoggedSuccess() async throws {
+        let contact = Self.contact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
+        let contacts = StubContactRepository([contact])
+        let interactions = StubInteractionRepository()
+        let viewModel = ContactDetailViewModel(
+            contactId: contact.id,
+            contacts: contacts,
+            interactionsRepo: interactions,
+            scheduler: makeScheduler(
+                reminders: StubReminderRepository(), contacts: contacts,
+                interactions: interactions, clock: { Self.now }),
+            clock: { Self.now }
+        )
+        await viewModel.load()
+        #expect(viewModel.overdueSummary.isOverdue)
+        let linker = RecordingDeepLinker()
+
+        let alert = await viewModel.openChannel(contactId: contact.id, using: linker.linker)
+
+        #expect(alert == nil)
+        #expect(linker.opened.map(\.absoluteString) == ["https://wa.me/14155550140"])
+        #expect(viewModel.interactions.map(\.descriptionLabel) == ["WhatsApp · opened"])
+        #expect(!viewModel.overdueSummary.isOverdue)
+    }
 }

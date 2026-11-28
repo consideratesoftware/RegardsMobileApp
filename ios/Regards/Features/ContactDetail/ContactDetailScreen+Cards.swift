@@ -5,7 +5,7 @@ import SwiftUI
 /// `--strict`. The split kept the views, labels, and identifiers unchanged,
 /// which `ScreensAccessibilityTests` asserts exactly.
 ///
-/// These call `detailRow`, `stubAction`, and `valueColor`, which is why the
+/// These call `detailRow` and `valueColor`, which is why the
 /// sections extension in that file is no longer `private`; see the comment at
 /// its declaration.
 extension ContactDetailScreen {
@@ -74,29 +74,10 @@ extension ContactDetailScreen {
         VStack(spacing: 0) {
             SectionHeader("Preferred channel")
             RegardsCard {
-                AccessibilityAdaptiveLayout {
-                    HStack(spacing: 12) {
-                        channelSummary(contact: contact)
-                        Spacer()
-                        stubAction(
-                            "Change",
-                            identifier: "contact-detail.channel-change-unavailable"
-                        )
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                } accessibility: {
-                    VStack(alignment: .leading, spacing: 12) {
-                        channelSummary(contact: contact)
-                        stubAction(
-                            "Change",
-                            identifier: "contact-detail.channel-change-unavailable"
-                        )
-                    }
+                channelSummary(contact: contact)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                }
             }
         }
     }
