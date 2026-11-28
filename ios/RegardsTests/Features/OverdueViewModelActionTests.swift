@@ -405,4 +405,61 @@ struct OverdueViewModelActionTests {
         _ = await action.value
         #expect(viewModel.rows.isEmpty, "the trailing reload must clear the row the post-bump load restored")
     }
+
+    /// A fired row keeps its old `snoozedUntil`. Only a pending cadence row is a
+    /// snooze, so the contact stays in Overdue.
+    @Test("A fired cadence row with a leftover snooze floor does not hide the contact")
+    func firedRowWithLeftoverSnoozeDoesNotHideTheContact() async throws {
+        let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
+        let fired = ScheduledReminder(
+            contactId: contact.id,
+            kind: .cadence,
+            scheduledFor: Self.now.addingTimeInterval(-3_600),
+            osNotificationId: "contact-\(contact.id.uuidString)-cadence",
+            state: .fired,
+            snoozedUntil: Self.now.addingTimeInterval(7 * 86_400)
+        )
+        let contacts = StubContactRepository([contact])
+        let viewModel = Self.viewModel(
+            contacts: contacts,
+            reminders: StubReminderRepository([fired], schedule: contacts))
+
+        await viewModel.load()
+
+        #expect(viewModel.rows.map(\.contactId) == [contact.id])
+    }
+
+    /// Pin. A stream that finishes keeps the rows on screen, and the next
+    /// `load()` subscribes again; passed with the first TF-07f commit and
+    /// guards the "TF-07f decides" note in `Repositories.swift`.
+    @Test("A finished schedule stream keeps the rows and the next load re-subscribes")
+    func finishedStreamKeepsRowsAndNextLoadResubscribes() async throws {
+        let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
+        let contacts = StubContactRepository([contact])
+        let counter = CallCounter()
+        let reminders = FinishedStreamReminderRepository(
+            wrapped: StubReminderRepository(schedule: contacts), subscriptions: counter)
+        let viewModel = OverdueViewModel(
+            contacts: contacts,
+            reminders: reminders,
+            scheduler: SchedulingPass(
+                reminders: reminders, contacts: contacts, interactions: StubInteractionRepository(),
+                window: FixedReminderWindowRepository(), occasions: { _ in [] }, clock: { Self.now }),
+            clock: { Self.now }
+        )
+
+        await viewModel.load()
+        // The ended stream clears the token on a spawned task; a later load
+        // can subscribe again once it has.
+        var resubscribed = false
+        for _ in 0..<1_000 where !resubscribed {
+            await viewModel.load()
+            resubscribed = await counter.value() >= 2
+            await Task.yield()
+        }
+
+        #expect(resubscribed)
+        #expect(viewModel.rows.map(\.contactId) == [contact.id])
+        #expect(viewModel.loadState == .loaded)
+    }
 }

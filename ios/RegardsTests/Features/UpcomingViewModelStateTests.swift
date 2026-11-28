@@ -33,6 +33,44 @@ struct UpcomingViewModelStateTests {
         #expect(harness.viewModel.totalCount == 0)
     }
 
+    /// Pin. A stream that finishes keeps the rows on screen, and a later
+    /// `load()` subscribes again (the `Repositories.swift` stream-error note).
+    @Test("A finished schedule stream keeps the rows and the next load re-subscribes")
+    func finishedStreamKeepsRowsAndNextLoadResubscribes() async throws {
+        let contact = UpcomingFixtures.contact(systemRef: "stream-ends", cadenceDays: 7)
+        let window = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc)
+        let contacts = StubContactRepository([contact])
+        let stub = StubReminderRepository(
+            [UpcomingFixtures.cadenceRow(for: contact, at: UpcomingFixtures.now.addingTimeInterval(2 * 86_400))],
+            schedule: contacts, window: window)
+        let counter = CallCounter()
+        let reminders = FinishedStreamReminderRepository(wrapped: stub, subscriptions: counter)
+        let viewModel = UpcomingViewModel(
+            contacts: contacts,
+            reminders: reminders,
+            scheduler: SchedulingPass(
+                reminders: reminders, contacts: contacts, interactions: StubInteractionRepository(),
+                window: FixedReminderWindowRepository(), occasions: { _ in [] },
+                clock: { UpcomingFixtures.now }),
+            window: window,
+            clock: { UpcomingFixtures.now }
+        )
+
+        await viewModel.load()
+        // The ended stream clears the token on a spawned task; a later load
+        // can subscribe again once it has.
+        var resubscribed = false
+        for _ in 0..<1_000 where !resubscribed {
+            await viewModel.load()
+            resubscribed = await counter.value() >= 2
+            await Task.yield()
+        }
+
+        #expect(resubscribed)
+        #expect(viewModel.loadState == .loaded)
+        #expect(viewModel.totalCount == 1)
+    }
+
     @Test("A failure after a successful load discards the stale rows")
     func failureAfterSuccessDiscardsRows() async throws {
         let contact = UpcomingFixtures.contact(systemRef: "loaded-then-failed", cadenceDays: 1)

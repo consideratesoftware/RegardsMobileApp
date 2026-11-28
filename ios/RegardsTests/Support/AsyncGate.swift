@@ -163,6 +163,7 @@ actor CallCounter {
         count += 1
         return count
     }
+    func value() -> Int { count }
 }
 
 /// Gates only the **first** `fetch(id:)`; every later call passes straight

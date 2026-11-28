@@ -216,3 +216,30 @@ actor StubReminderRepository: ReminderRepository {
         }
     }
 }
+
+/// Serves reads and writes from `wrapped`, but every `observeSchedule()` call
+/// returns a stream that has already finished, as GRDB's `onError` does. Counts
+/// the calls so a test can tell a re-subscribe.
+struct FinishedStreamReminderRepository: ReminderRepository {
+    let wrapped: StubReminderRepository
+    let subscriptions: CallCounter
+
+    func fetchAllPending() async throws -> [ScheduledReminder] { try await wrapped.fetchAllPending() }
+    func fetchPending(forContact contactId: UUID) async throws -> [ScheduledReminder] {
+        try await wrapped.fetchPending(forContact: contactId)
+    }
+    func upsert(_ reminder: ScheduledReminder) async throws { try await wrapped.upsert(reminder) }
+    func updateState(id: UUID, state: ReminderState) async throws {
+        try await wrapped.updateState(id: id, state: state)
+    }
+    @discardableResult
+    func transitionState(id: UUID, from: ReminderState, to: ReminderState) async throws -> Bool {
+        try await wrapped.transitionState(id: id, from: from, to: to)
+    }
+    func delete(id: UUID) async throws { try await wrapped.delete(id: id) }
+    func fetchSchedule() async throws -> ScheduleSnapshot { try await wrapped.fetchSchedule() }
+    func observeSchedule() async -> AsyncStream<ScheduleSnapshot> {
+        _ = await subscriptions.next()
+        return AsyncStream { $0.finish() }
+    }
+}
