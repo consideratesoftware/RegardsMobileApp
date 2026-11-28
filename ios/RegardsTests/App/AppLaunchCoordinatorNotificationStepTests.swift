@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Regards
 
@@ -25,6 +26,50 @@ extension AppLaunchCoordinatorTests {
             contactsSource: source,
             clock: { now },
             notifications: notifications))
+    }
+
+    /// The production shape: the runtime's pass and the coordinator share one
+    /// notification center, here a scripted one that records every call.
+    private func schedulingCoordinator(
+        environment: AppEnvironment,
+        notifications: ScriptedNotifications
+    ) -> AppLaunchCoordinator {
+        let now = self.now
+        let source = ScriptedLaunchContactsSource(status: .authorized, contacts: [Self.systemContact])
+        return AppLaunchCoordinator(dependencies: .init(
+            makeRuntime: {
+                try await AppRuntime.makeProduction(
+                    environment: environment, clock: { now }, notifications: notifications)
+            },
+            contactsSource: source,
+            clock: { now },
+            notifications: notifications))
+    }
+
+    /// Leia tracked at the notification step of a launch built by
+    /// `schedulingCoordinator`. `syncs` counts the pending-list reads, 1 per
+    /// scheduling pass, and is still 0 when this returns.
+    private func reachSchedulingNotificationStep(
+        _ fake: ScriptedNotifications
+    ) async throws -> (AppLaunchCoordinator, AppEnvironment, OSAllocatedUnfairLock<Int>) {
+        let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
+        let syncs = OSAllocatedUnfairLock(initialState: 0)
+        await fake.setBeforePendingRead { syncs.withLock { $0 += 1 } }
+        let launch = schedulingCoordinator(environment: environment, notifications: fake)
+        await launch.start()
+        try await track(["Leia Organa"], in: environment)
+        await launch.finishStarterStep()
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(syncs.withLock { $0 } == 0)
+        return (launch, environment, syncs)
+    }
+
+    /// The pending cadence request ids the rows call for. Leia is alone in
+    /// her slot, so her row's own id.
+    private func plannedRequestIds(_ environment: AppEnvironment) async throws -> [String] {
+        try await environment.reminders.fetchAllPending()
+            .filter { $0.kind == .cadence && $0.scheduledFor > now }
+            .map(\.osNotificationId)
     }
 
     /// Tracks the named contacts, as the starter step's Done does.
@@ -67,6 +112,70 @@ extension AppLaunchCoordinatorTests {
         #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
         #expect(launch.phase == .onboarding)
         #expect(await fake.requestCount == 0)
+    }
+
+    /// The ask goes through the grant-pass seam. Its pass needs `.ready`, so
+    /// the grant itself runs none; completion's `runFull()` is the 1 pass.
+    @Test("A grant in onboarding schedules the starter's request once, after completion")
+    func onboardingGrantSchedulesTheStarterOnce() async throws {
+        let now = self.now
+        let fake = ScriptedNotifications(status: .notDetermined, clock: { now })
+        let (launch, environment, syncs) = try await reachSchedulingNotificationStep(fake)
+
+        await launch.answerNotificationStep(turnOn: true)
+
+        #expect(launch.phase == .ready)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt == now)
+        #expect(await fake.requestCount == 1)
+        #expect(syncs.withLock { $0 } == 1)
+        let planned = try await plannedRequestIds(environment)
+        #expect(planned.count == 1)
+        #expect(await fake.scheduleCalls.map(\.identifier) == planned)
+        #expect(await fake.pendingRequests().map(\.identifier) == planned)
+    }
+
+    /// iOS refuses every add after a denial. Onboarding still completes and
+    /// writes the rows, and a later grant in iOS Settings is picked up by the
+    /// next foreground pass.
+    @Test("A denial in onboarding completes it, and a later grant schedules the starter")
+    func onboardingDenialCompletesAndALaterGrantSchedules() async throws {
+        let now = self.now
+        let fake = ScriptedNotifications(
+            status: .notDetermined, requests: [.succeeds(deciding: .denied)], clock: { now })
+        await fake.setScheduleFails(true)
+        let (launch, environment, syncs) = try await reachSchedulingNotificationStep(fake)
+
+        await launch.answerNotificationStep(turnOn: true)
+
+        #expect(launch.phase == .ready)
+        #expect(try await environment.profile.fetch().onboardingCompletedAt == now)
+        #expect(await fake.authorizationStatus() == .denied)
+        #expect(syncs.withLock { $0 } == 1)
+        let planned = try await plannedRequestIds(environment)
+        #expect(planned.count == 1)
+        #expect(await fake.pendingRequests().isEmpty)
+
+        await fake.setStatus(.authorized)
+        await fake.setScheduleFails(false)
+        await launch.handleSceneActivation()
+
+        #expect(await fake.pendingRequests().map(\.identifier) == planned)
+    }
+
+    /// After Not now, the Settings row asks in the app. The tabs are showing,
+    /// so the grant runs a pass with no foreground.
+    @Test("Not now in onboarding, then a grant from Settings runs a pass")
+    func notNowThenASettingsGrantRunsAPass() async throws {
+        let now = self.now
+        let fake = ScriptedNotifications(status: .notDetermined, clock: { now })
+        let (launch, _, syncs) = try await reachSchedulingNotificationStep(fake)
+        await launch.answerNotificationStep(turnOn: false)
+        #expect(syncs.withLock { $0 } == 1)
+
+        let granted = try await #require(launch.notifications).requestAuthorization()
+
+        #expect(granted)
+        #expect(syncs.withLock { $0 } == 2)
     }
 
     @Test("Done with picks shows the notification step with the names and asks nothing yet")

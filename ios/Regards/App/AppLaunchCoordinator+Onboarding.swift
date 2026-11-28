@@ -70,7 +70,10 @@ extension AppLaunchCoordinator {
 
     /// "Turn on notifications" or "Not now". Every outcome completes
     /// onboarding: a grant, a denial, a failed request and Not now. Only
-    /// turning on raises the iOS prompt, once.
+    /// turning on raises the iOS prompt, once. The ask goes through the
+    /// grant-pass seam, whose pass needs `.ready`, so a grant here runs no
+    /// pass: completion's `runFull()` is the one pass that schedules the
+    /// starters, after the user answers.
     func answerNotificationStep(turnOn: Bool) async {
         guard phase == .onboarding, case .notifications = onboardingStep, !isImporting else { return }
         if turnOn, let notifications {
