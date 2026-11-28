@@ -178,10 +178,9 @@ struct RowActionAccessibilityEffectsTests {
             lastInteractedAt: Date(timeIntervalSince1970: 1_800_000_000).addingTimeInterval(-30 * 86_400)
         )
         let contacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let viewModel = OverdueViewModel(
             contacts: contacts,
-            interactions: StubInteractionRepository(),
             reminders: reminders,
             scheduler: SchedulingPass(
                 reminders: reminders,

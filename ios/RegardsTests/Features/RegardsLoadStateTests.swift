@@ -92,6 +92,25 @@ private actor ControllableContactRepository: ContactRepository {
     func archive(id: UUID, at: Date) async throws {}
 }
 
+/// Serves the schedule snapshot from `contacts.fetchTracked()`, with no
+/// rows, so the scripted and controllable contact repositories above script
+/// Overdue's one snapshot read. The stream finishes at once.
+private struct ContactBackedScheduleRepository: ReminderRepository {
+    let contacts: any ContactRepository
+
+    func fetchAllPending() async throws -> [ScheduledReminder] { [] }
+    func fetchPending(forContact contactId: UUID) async throws -> [ScheduledReminder] { [] }
+    func upsert(_ reminder: ScheduledReminder) async throws {}
+    func updateState(id: UUID, state: ReminderState) async throws {}
+    func transitionState(id: UUID, from: ReminderState, to: ReminderState) async throws -> Bool { false }
+    func delete(id: UUID) async throws {}
+    func observeSchedule() async -> AsyncStream<ScheduleSnapshot> { AsyncStream { $0.finish() } }
+    func fetchSchedule() async throws -> ScheduleSnapshot {
+        ScheduleSnapshot(
+            contacts: try await contacts.fetchTracked(), reminders: [], window: .defaultV1(timezone: .gmt))
+    }
+}
+
 @MainActor
 struct RegardsLoadStateTests {
     // MARK: - Fixtures
@@ -122,8 +141,7 @@ struct RegardsLoadStateTests {
         ])
         let viewModel = OverdueViewModel(
             contacts: repository,
-            interactions: StubInteractionRepository(),
-            reminders: StubReminderRepository(),
+            reminders: ContactBackedScheduleRepository(contacts: repository),
             scheduler: makeScheduler(reminders: StubReminderRepository(), contacts: repository, clock: { Self.now }),
             clock: { Self.now }
         )
@@ -261,8 +279,7 @@ struct RegardsLoadStateTests {
         let repository = ControllableContactRepository()
         let viewModel = OverdueViewModel(
             contacts: repository,
-            interactions: StubInteractionRepository(),
-            reminders: StubReminderRepository(),
+            reminders: ContactBackedScheduleRepository(contacts: repository),
             scheduler: makeScheduler(reminders: StubReminderRepository(), contacts: repository, clock: { Self.now }),
             clock: { Self.now }
         )
@@ -354,8 +371,7 @@ struct RegardsLoadStateTests {
         let repository = ControllableContactRepository()
         let viewModel = OverdueViewModel(
             contacts: repository,
-            interactions: StubInteractionRepository(),
-            reminders: StubReminderRepository(),
+            reminders: ContactBackedScheduleRepository(contacts: repository),
             scheduler: makeScheduler(reminders: StubReminderRepository(), contacts: repository, clock: { Self.now }),
             clock: { Self.now }
         )

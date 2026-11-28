@@ -72,14 +72,11 @@ public struct OverdueScreen: View {
         // No `.task { await viewModel.load() }` here — `RegardsTabRoot`
         // loads both tab VMs concurrently on root appear so the cross-tab
         // counters are populated before the user sees either screen.
-        // `.onAppear` is `load()`'s only route to noticing a later Contact
-        // Detail Snooze (`ReminderRepository` writes have no
-        // `observeTracked()`-style push yet, TF-07/R10). Round 12 removed
-        // this screen's own push to Contact Detail, so a `NavigationStack`
-        // pop is no longer the trigger — confirmed by manual check that
-        // `.onAppear` still fires on a plain tab switch back from Contacts,
-        // the only route left, or a session that snoozes there and switches
-        // back would keep showing the contact regardless.
+        // A Contact Detail Snooze arrives live through the
+        // `observeSchedule()` subscription (TF-07f). `.onAppear` still
+        // reloads on a tab switch back, which also re-subscribes if the
+        // stream ended on a read error, and recomputes overdue days against
+        // the current clock.
         .onAppear {
             Task { await viewModel.load() }
         }

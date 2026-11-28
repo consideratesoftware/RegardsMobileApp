@@ -389,6 +389,47 @@ struct AppRuntimeTests {
     }
 }
 
+// An extension only to keep the struct body under `type_body_length`.
+extension AppRuntimeTests {
+    enum ScheduleWriteTrigger: String, CaseIterable, Sendable {
+        case snooze, caughtUpFromNotification, opened, otherSMS
+    }
+
+    /// Overdue reads the schedule snapshot stream, so a write from another
+    /// surface (Contact Detail, a notification action, a channel open)
+    /// reaches the list with no second `load()`. Each write goes through the
+    /// runtime's scheduler, not the view model. The old code observed only
+    /// `observeTracked()`, so a Snooze (a reminder-only write) never reached it.
+    @Test(
+        "Overdue follows a schedule write from another surface with no second load",
+        arguments: ScheduleWriteTrigger.allCases
+    )
+    @MainActor
+    func overdueFollowsScheduleWritesWithoutALoad(trigger: ScheduleWriteTrigger) async throws {
+        let runtime = AppRuntime.makeMock()
+        let padme = try #require(
+            try await runtime.environment.contacts.fetchAll().first { $0.systemContactRef == "sys-padme" }
+        )
+        let overdue = RegardsTabRoot.makeOverdueViewModel(runtime: runtime)
+        await overdue.load()
+        #expect(overdue.rows.contains { $0.contactId == padme.id }, "Setup: Padmé is overdue.")
+
+        switch trigger {
+        case .snooze:
+            #expect(try await runtime.scheduler.snooze(contactId: padme.id))
+        case .caughtUpFromNotification:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: padme.id, .caughtUpFromNotification))
+        case .opened:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: padme.id, .opened(.phoneCall)))
+        case .otherSMS:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: padme.id, .other(.sms)))
+        }
+
+        let left = await waitUntil { !overdue.rows.contains { $0.contactId == padme.id } }
+        #expect(left, "Padmé leaves Overdue from the snapshot emission alone.")
+    }
+}
+
 private actor SuccessfulRuntimeFactory {
     private let environment: AppEnvironment
     private var attempts = 0
