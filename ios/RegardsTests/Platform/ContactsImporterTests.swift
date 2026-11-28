@@ -64,9 +64,25 @@ struct ContactsImporterMappingTests {
             phoneNumbers: ["(415) 555-0100", "+15555550200"],
             emailAddresses: ["mom@example.com"])
         let c = ContactsImporter.map(systemContact: sc, now: Self.now)
-        #expect(c.preferredChannel == .phoneCall)
+        #expect(c.preferredChannel == .sms)
         #expect(c.preferredChannelValue == "+15555550200")
         #expect(ChannelCatalog.validate(value: c.preferredChannelValue, for: c.preferredChannel))
+    }
+
+    @Test("A phone contact defaults to Text when no default is given")
+    func mapDefaultsToSms() {
+        let sc = SystemContact(identifier: "id-d", givenName: "D", familyName: "",
+                               phoneNumbers: ["+15555550200"], emailAddresses: [])
+        #expect(ContactsImporter.map(systemContact: sc, now: Self.now).preferredChannel == .sms)
+    }
+
+    @Test("A phone contact takes the default channel it is given")
+    func mapUsesTheGivenDefaultForAPhone() {
+        let sc = SystemContact(identifier: "id-w", givenName: "W", familyName: "",
+                               phoneNumbers: ["+15555550200"], emailAddresses: [])
+        let c = ContactsImporter.map(systemContact: sc, now: Self.now, defaultChannel: .whatsapp)
+        #expect(c.preferredChannel == .whatsapp)
+        #expect(c.preferredChannelValue == "+15555550200")
     }
 
     @Test("Preferred channel falls back to email when no valid phone is present")

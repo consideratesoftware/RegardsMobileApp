@@ -101,10 +101,17 @@ extension AppLaunchCoordinator {
         reconciliationTask = nil
     }
 
+    /// The user's stored default channel (R58). A failed profile read falls
+    /// back to `.sms`, the schema default, so an import never stops on it.
+    static func storedDefaultChannel(_ runtime: AppRuntime) async -> Channel {
+        (try? await runtime.environment.profile.fetch().defaultChannel) ?? .sms
+    }
+
     private func performOneReconciliationPass(runtime: AppRuntime, dependencies: Dependencies) async {
         let reconciler = ContactsReconciler(
             source: dependencies.contactsSource,
             repo: runtime.environment.contacts,
+            defaultChannel: await Self.storedDefaultChannel(runtime),
             clock: dependencies.clock
         )
         do {

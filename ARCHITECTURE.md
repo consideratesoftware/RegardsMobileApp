@@ -302,6 +302,7 @@ UserProfile (single row)
   entitlementRefreshedAt: INTEGER
   -- v2 adds:
   trialStartedAt: INTEGER?          -- epoch seconds; set on first launch; trial = trialStartedAt + 7d > now
+  defaultChannel: TEXT NOT NULL DEFAULT 'sms'  -- v5 (R58): channel for contacts whose channel comes from their card; one of Channel.defaultChoices
 ```
 
 **Key indexes (as built in v1):** `Contact(tracked, archivedAt)`, `Contact(contactGroupId)`, `ScheduledReminder(state, scheduledFor)`. `Contact(systemContactRef)` is covered by the implicit unique-constraint index from `.unique()` — deliberate, don't add a duplicate explicit index.

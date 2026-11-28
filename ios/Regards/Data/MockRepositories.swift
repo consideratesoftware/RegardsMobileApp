@@ -384,6 +384,19 @@ extension MockStore {
         return true
     }
 
+    /// Mirrors `GRDBContactRepository.updatePreferredChannel`: compares and writes the channel pair on the current
+    /// entry in one actor step, and broadcasts for the same R23 parity as the writes above.
+    @discardableResult
+    func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) -> Bool {
+        guard var c = contacts[id], c.preferredChannel == expected else { return false }
+        c.preferredChannel = channel
+        c.preferredChannelValue = value
+        contacts[id] = c
+        broadcastTrackedChange()
+        broadcastScheduleChange()
+        return true
+    }
+
     func allGroups() -> [ContactGroup] { Array(groups.values) }
     func group(id: UUID) -> ContactGroup? { groups[id] }
     func upsertGroup(_ g: ContactGroup) throws { groups[g.id] = try mockStoredGroup(g) }

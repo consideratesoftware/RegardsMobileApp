@@ -83,4 +83,21 @@ extension GRDBContactRepository {
             return db.changesCount > 0
         }
     }
+
+    /// Compare-and-set `UPDATE`: the `preferredChannel = ?` condition makes the
+    /// check and the write one statement. Sets the channel and its value
+    /// together and no other column.
+    @discardableResult
+    func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) async throws -> Bool {
+        try await dbQueue.write { db in
+            try db.execute(
+                sql: """
+                    UPDATE Contact SET preferredChannel = ?, preferredChannelValue = ?
+                    WHERE id = ? AND preferredChannel = ?
+                    """,
+                arguments: [channel.rawValue, value, id.uuidString, expected.rawValue]
+            )
+            return db.changesCount > 0
+        }
+    }
 }

@@ -162,6 +162,50 @@ public enum ChannelCatalog {
         emailAddresses.first { validate(value: $0, for: .email) } ?? ""
     }
 
+    /// The channel and value a contact card gives a contact under the user's
+    /// default channel (R58). One rule for the importer, the reconciler's
+    /// insert path and Settings. A phone channel takes the first valid phone;
+    /// `.email` takes the first valid email; `.facetime` takes a phone, then
+    /// an email. When the default has no value on this card, the card falls
+    /// back to a phone under `.sms`, then an email under `.email`. A card
+    /// with a phone or email that is not usable keeps the legacy empty-value
+    /// shape: `.email` when it only has emails, otherwise the default phone
+    /// channel (`.sms`, or the default if it is a phone channel).
+    /// Every non-empty value returned passes `validate` for its channel.
+    public static func derivedPreferred(
+        phoneNumbers: [String],
+        emailAddresses: [String],
+        defaultChannel: Channel
+    ) -> (channel: Channel, value: String) {
+        let phone = primaryPhone(in: phoneNumbers)
+        let email = primaryEmail(in: emailAddresses)
+        let phoneChannel: Channel = [.sms, .phoneCall, .whatsapp, .signal, .facetime].contains(defaultChannel)
+            ? defaultChannel : .sms
+        switch defaultChannel {
+        case .email:
+            if !email.isEmpty { return (.email, email) }
+            if !phone.isEmpty { return (.sms, phone) }
+        default:
+            if !phone.isEmpty { return (phoneChannel, phone) }
+            if !email.isEmpty {
+                return (defaultChannel == .facetime ? .facetime : .email, email)
+            }
+        }
+        if !emailAddresses.isEmpty && phoneNumbers.isEmpty { return (.email, "") }
+        return (phoneChannel, "")
+    }
+
+    /// The channel half of `derivedPreferred`.
+    public static func derivedPreferredChannel(
+        phoneNumbers: [String],
+        emailAddresses: [String],
+        defaultChannel: Channel
+    ) -> Channel {
+        derivedPreferred(
+            phoneNumbers: phoneNumbers, emailAddresses: emailAddresses, defaultChannel: defaultChannel
+        ).channel
+    }
+
     public static func isHandle(_ value: String) -> Bool {
         guard !value.isEmpty, value.count <= 64 else { return false }
         let allowed = CharacterSet(charactersIn:

@@ -20,6 +20,10 @@ public enum Channel: String, CaseIterable, Codable, Sendable, Hashable {
     case inPerson     = "in_person"
     case custom       = "custom"
 
+    /// The channels Contacts data can fill, offered as the global default
+    /// (R58). `.sms` is first because it is the default.
+    public static let defaultChoices: [Channel] = [.sms, .phoneCall, .facetime, .whatsapp, .signal, .email]
+
     /// Human-readable name used in rows, detail screens, and deep-link CTAs.
     public var displayName: String {
         switch self {
