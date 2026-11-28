@@ -89,7 +89,7 @@ extension SchedulingPassFiredRowTests {
     /// the clocks around it write nothing. The cycle is elapsed time (`cadenceDays * 86_400`, §9): a calendar
     /// day count would stamp an earlier wall-clock cycle on the spring-forward day.
     ///
-    /// Pin. The `anchor <= existing.scheduledFor` clause of the stamp: no mutation of it fails this test.
+    /// Pin. The stamp's anchor clause: no mutation of it fails this test.
     @Test(
         "A fired cadence row holds and stamps its cycle in elapsed time on a spring-forward day",
         arguments: RepositoryContractBackend.allCases, SpringForwardDay.allCases
@@ -154,5 +154,57 @@ extension SchedulingPassFiredRowTests {
         #expect(try await fixture.row(id) == stamped)
         #expect(try await fixture.cadenceRow(contact) == nil)
         #expect(await fixture.reminders.writeCount == absorbed + 1)
+    }
+
+    /// America/Los_Angeles, Sunday 2026-11-01, is 25 hours long. A 1-day cadence last reached at 00:30 PDT is
+    /// overdue at 23:30 PST, and its row fires at the 00:00 PDT slot, before the anchor. The cadence then
+    /// becomes 2 days, overdue 11-02 23:30 PST, and the clock reads 11-03 00:45 PST. The stored cycle is after
+    /// the anchor, so the row is this anchor's: it keeps its id, state and slot and gets the new cycle, with
+    /// 1 write. A pass that tests the slot against the anchor derives a new fired row, 1 extra notification.
+    @Test(
+        "A lengthened 1-day cadence after a 25-hour day is stamped, not derived again",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func lengthenedOneDayCadenceAfterAFallBackDayIsStampedNotReDerived(
+        backend: RepositoryContractBackend
+    ) async throws {
+        let fixture = try await PassFixture(backend: backend, window: ReminderWindow(
+            allowedDays: .allDays,
+            allowedTimeRanges: [TimeRange(start: TimeOfDay(hour: 0), end: TimeOfDay(hour: 23, minute: 59))],
+            quietHours: nil, timezoneIdentifier: "America/Los_Angeles"))
+        let anchor = EngineFixtures.date("2026-11-01T00:30:00-07:00")
+        var contact = Contact(
+            id: try contractUUID(7_001),
+            systemContactRef: "pass-1",
+            displayName: "Pass 1",
+            tracked: true,
+            cadenceDays: 1,
+            lastInteractedAt: anchor,
+            createdAt: EngineFixtures.date("2026-01-01T10:00:00-08:00"))
+        try await fixture.repositories.contacts.upsert(contact)
+        let id = fixture.cadenceID(contact)
+
+        fixture.setNow(EngineFixtures.date("2026-11-01T23:45:00-08:00"))
+        try await fixture.pass.runFull()
+        let fired = try #require(try await fixture.row(id))
+        #expect(fired.state == .fired)
+        #expect(fired.scheduledFor == EngineFixtures.date("2026-11-01T00:00:00-07:00"))
+        #expect(fired.firedCycle == EngineFixtures.date("2026-11-01T23:30:00-08:00"))
+
+        // The first run at the new clock absorbs the mock seed cast's writes.
+        fixture.setNow(EngineFixtures.date("2026-11-03T00:45:00-08:00"))
+        try await fixture.pass.runFull()
+        #expect(try await fixture.row(id) == fired)
+        let writes = await fixture.reminders.writeCount
+        contact.cadenceDays = 2
+        try await fixture.repositories.contacts.upsert(contact)
+
+        try await fixture.pass.runFull()
+
+        var stamped = fired
+        stamped.firedCycle = anchor.addingTimeInterval(2 * 86_400)
+        #expect(try await fixture.row(id) == stamped)
+        #expect(try await fixture.cadenceRow(contact) == nil)
+        #expect(await fixture.reminders.writeCount == writes + 1)
     }
 }
