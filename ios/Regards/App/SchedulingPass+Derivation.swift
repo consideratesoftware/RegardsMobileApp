@@ -104,8 +104,9 @@ extension SchedulingPass {
     /// alone has its own. The face is reminded of one date per kind from its family's active cards, untracked
     /// ones included. Per kind, a Contacts date anywhere in the family drops every Calendar date of that kind,
     /// so a member's Calendar birthday never beats the face's Contacts one. Then, for a birthday or an
-    /// anniversary, the first card in family order (the face, then display name, then id) with a date of that
-    /// kind gives it, so a member's other birthday is never reminded and the choice never depends on `now`.
+    /// anniversary, the first card in owner order (the face, then the earliest created, then id) with a date of
+    /// that kind gives it, so a member's other birthday is never reminded. The order uses no display name, so
+    /// a rename never hands the kind to another card's date, and the choice never depends on `now`.
     /// Custom occasions are separate events, so every card's custom dates stay. `nearestOccurrences` then
     /// keeps 1 per kind.
     static func occasions(
@@ -114,7 +115,13 @@ extension SchedulingPass {
         grouping: ContactGrouping?
     ) -> [ContactOccasion] {
         if grouping?.isAbsorbed(target.id) == true { return [] }
-        let family = grouping?.family(of: target.id) ?? [target.id]
+        // `cards(of:)` sorts by display name for display; ownership needs a key a reconcile never changes.
+        let cards = grouping?.cards(of: target.id) ?? []
+        let family = cards.isEmpty ? [target.id] : cards.sorted { lhs, rhs in
+            if (lhs.id == target.id) != (rhs.id == target.id) { return lhs.id == target.id }
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }.map(\.id)
         let members = Set(family)
         let found = all.filter { members.contains($0.contactId) }
         let contactsKinds = Set(found.filter { $0.source == .contacts }.map(\.kind))

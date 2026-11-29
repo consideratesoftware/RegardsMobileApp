@@ -159,7 +159,7 @@ struct SchedulingPassGroupOccasionTests {
         #expect(try await Self.birthdayDeliveries(fixture, face, member) == delivered)
     }
 
-    /// The face has no birthday, so the first member by display name gives it, even when another member's date
+    /// The face has no birthday, so the earliest-created member (ties by id) gives it, even when another member's date
     /// is nearer. Fails on old code: the row landed on 06-20, the nearer date, then moved to 08-01 on 06-21.
     @Test(
         "A group with no face birthday takes the first member's date, whichever is nearer",
@@ -368,6 +368,43 @@ struct SchedulingPassGroupOccasionTests {
         let writes = await fixture.reminders.writeCount
         try await fixture.pass.runFull()
         #expect(await fixture.reminders.writeCount == writes, "the next run keeps the deferred slot")
+    }
+}
+
+// In an extension to keep the struct body under `type_body_length`.
+extension SchedulingPassGroupOccasionTests {
+    /// A rename that reorders the members by name keeps the same card's birthday. Fails on old code: the owner
+    /// followed display-name order, so renaming "Pass 3" to "Al" on 08-01 handed the group 08-02, a second
+    /// birthday notification the next day.
+    @Test("Renaming a member keeps the group's birthday", arguments: RepositoryContractBackend.allCases)
+    func renamingAMemberKeepsTheGroupsBirthday(backend: RepositoryContractBackend) async throws {
+        let entries = [
+            Entry(number: 2, monthDay: MonthDay(month: 8, day: 1)),
+            Entry(number: 3, monthDay: MonthDay(month: 8, day: 2)),
+        ]
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-07-20 10:00", occasions: try Self.source(entries), scheduling: true)
+        let face = try await fixture.addContact(1)
+        let second = try await fixture.addContact(2, cadenceDays: nil, lastInteracted: nil, tracked: false)
+        let third = try await fixture.addContact(3, cadenceDays: nil, lastInteracted: nil, tracked: false)
+        _ = try await fixture.mergeGroup(face, with: [second, third])
+        fixture.setNow("2026-08-01 09:30")
+        try await fixture.pass.runFull()
+        let delivered = [PassFixture.requestId(face, .birthday)]
+        #expect(try await Self.birthdayDeliveries(fixture, face, second, third) == delivered)
+
+        var renamed = try #require(try await fixture.repositories.contacts.fetch(id: third.id))
+        renamed.displayName = "Al"
+        try await fixture.repositories.contacts.upsert(renamed)
+        fixture.setNow("2026-08-01 10:00")
+        try await fixture.pass.runFull()
+
+        let row = try #require(try await fixture.row(SchedulingPass.reminderID(contactId: face.id, kind: .birthday)))
+        #expect(row.scheduledFor == PassFixture.at("2026-08-01 09:00"))
+        #expect(try await fixture.pendingRequest(PassFixture.requestId(face, .birthday)) == nil)
+        fixture.setNow("2026-08-02 09:30")
+        try await fixture.pass.runFull()
+        #expect(try await Self.birthdayDeliveries(fixture, face, second, third) == delivered)
     }
 }
 
