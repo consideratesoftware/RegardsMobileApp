@@ -3,9 +3,11 @@ import Foundation
 
 /// Polls `condition` every 20 ms until it holds or `timeout` passes. StoreKit
 /// delivers transaction updates on its own schedule, so a fixed sleep would
-/// be either flaky or slow.
+/// be either flaky or slow. Named apart from `waitUntil(maxYields:_:)`: with
+/// the same name, a trailing-closure call resolves to the yield-count helper
+/// and never waits on the clock.
 @MainActor
-func waitUntil(timeout: Duration = .seconds(5), _ condition: @MainActor () -> Bool) async -> Bool {
+func pollUntil(timeout: Duration = .seconds(5), _ condition: @MainActor () -> Bool) async -> Bool {
     let deadline = ContinuousClock.now + timeout
     while ContinuousClock.now < deadline {
         if condition() { return true }

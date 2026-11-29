@@ -134,7 +134,7 @@ struct StoreKitBillingTests {
         #expect(store.tier == .lifetime)
 
         try session.refundTransaction(identifier: transaction(BillingProductID.lifetime).identifier)
-        #expect(await waitUntil { store.tier == .free })
+        #expect(await pollUntil { store.tier == .free })
         #expect(try await snapshot(mocks) == before)
     }
 
@@ -148,7 +148,7 @@ struct StoreKitBillingTests {
 
         session.interruptedPurchasesEnabled = false
         try session.resolveIssueForTransaction(identifier: transaction(BillingProductID.lifetime).identifier)
-        #expect(await waitUntil { store.tier == .lifetime })
+        #expect(await pollUntil { store.tier == .lifetime })
     }
 
     @Test("Ask to Buy is pending, then approval unlocks through the update stream")
@@ -159,7 +159,7 @@ struct StoreKitBillingTests {
         #expect(store.tier == .free)
 
         try session.approveAskToBuyTransaction(identifier: transaction(BillingProductID.lifetime).identifier)
-        #expect(await waitUntil { store.tier == .lifetime })
+        #expect(await pollUntil { store.tier == .lifetime })
     }
 
     @Test("A failed purchase reports failed and leaves the tier alone")

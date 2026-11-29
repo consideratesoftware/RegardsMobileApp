@@ -103,7 +103,20 @@ struct EntitlementStoreTests {
 
         billing.owned.insert(BillingProductID.lifetime)
         billing.send()
-        #expect(await waitUntil { store.tier == .lifetime })
+        #expect(await pollUntil { store.tier == .lifetime })
+    }
+
+    // StoreKit delivers updates over XPC, off the main actor's queue. Mutation:
+    // calling `waitUntil` here runs the 10,000-yield helper, which ends long
+    // before the 500 ms delay, so this fails.
+    @Test("pollUntil waits on the clock for a condition that turns true later")
+    func pollUntilWaitsOnTheClock() async {
+        let flag = DelayedFlag()
+        Task {
+            try? await Task.sleep(for: .milliseconds(500)) // A cancelled sleep only sets the flag early.
+            flag.isSet = true
+        }
+        #expect(await pollUntil { flag.isSet })
     }
 
     @Test("A tip is owned but unlocks nothing")
@@ -145,7 +158,7 @@ struct EntitlementStoreTests {
 
             billing.owned = [BillingProductID.tipCoffee]
             billing.send()
-            #expect(await waitUntil { store.tier == expected })
+            #expect(await pollUntil { store.tier == expected })
             #expect(store.ownedProductIDs == [BillingProductID.tipCoffee])
         }
     }
@@ -234,4 +247,9 @@ private actor WaitLog {
     private(set) var durations: [Duration] = []
 
     func append(_ duration: Duration) { durations.append(duration) }
+}
+
+@MainActor
+private final class DelayedFlag {
+    var isSet = false
 }
