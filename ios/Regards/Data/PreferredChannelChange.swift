@@ -1,11 +1,12 @@
 import Foundation
 
 /// A compare-and-set on the 3 channel columns (R58), carried by
-/// `ReconciledContactFields.channelChange` for the Edit Contact save. The
-/// save computes its channel from a row it read before the write, and a pick
-/// on Contact Detail's channel sheet can land in between. So the change is
-/// applied only while the stored channel, value and chosen mark still equal
-/// the `expected` ones, inside the same write as the other fields.
+/// `ReconciledContactFields.channelChange` for the Edit Contact save and the
+/// reconciler's refresh. Both compute the channel from a row they read before
+/// the write, and a pick on Contact Detail's channel sheet can land in
+/// between. So the change is applied only while the stored channel, value
+/// and chosen mark still equal the `expected` ones, inside the same write as
+/// the other fields.
 public struct PreferredChannelChange: Sendable, Equatable {
     public let expectedChannel: Channel
     public let expectedValue: String
@@ -28,8 +29,8 @@ public struct PreferredChannelChange: Sendable, Equatable {
 extension ReconciledContactFields {
     /// The channel part of the write for the 2 in-memory backends (the
     /// protocol fallback and `MockStore`): `channelChange` when set and still
-    /// matching, else `preferredChannelValue` as given, as the reconciler
-    /// writes it. `GRDBContactRepository` does the same in SQL.
+    /// matching, else `preferredChannelValue` as given. `GRDBContactRepository`
+    /// does the same in SQL.
     func applyChannel(to contact: inout Contact) {
         guard let change = channelChange else {
             contact.preferredChannelValue = preferredChannelValue

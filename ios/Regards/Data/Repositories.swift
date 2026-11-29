@@ -169,7 +169,7 @@ public struct ContactFetchReport: Sendable, Equatable {
 /// The exact column set `ContactRepository.updateReconciledFields` may touch
 /// — see that method's doc comment. A struct keeps the call site under the
 /// lint parameter-count limit. With `channelChange` set (Edit Contact's
-/// save), `preferredChannelValue` is ignored and the channel columns move
+/// save, the reconciler's refresh), `preferredChannelValue` is ignored and the channel columns move
 /// only through that compare-and-set (`PreferredChannelChange`).
 public struct ReconciledContactFields: Sendable, Equatable {
     public let displayName: String
