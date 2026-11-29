@@ -12,16 +12,19 @@ extension RegardsTabRoot {
     /// re-resolved. It returns whether the pass ran, so the editor can say
     /// when reminders didn't update. The pass reads the stored window on
     /// every run (R55), so `runtime.window` can stay the launch snapshot.
+    /// A locked Save opens the paywall and writes nothing (TF-14).
     @MainActor
     static func makeReminderWindowsViewModel(
         runtime: AppRuntime,
-        upcoming: UpcomingViewModel
+        upcoming: UpcomingViewModel,
+        entitlement: EntitlementStore? = nil
     ) -> ReminderWindowsViewModel {
         ReminderWindowsViewModel(
             target: .global,
             window: runtime.environment.window,
             contacts: runtime.environment.contacts,
             clock: runtime.clock,
+            entitlement: entitlement,
             onSaved: { window in
                 var rescheduled = true
                 do {
