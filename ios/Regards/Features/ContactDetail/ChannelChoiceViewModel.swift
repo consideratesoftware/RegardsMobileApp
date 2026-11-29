@@ -32,15 +32,20 @@ public final class ChannelChoiceViewModel {
     private let contacts: any ContactRepository
     private let profile: any UserProfileRepository
     private let runPass: @MainActor (UUID) async throws -> Void
+    /// Nil gives today's behavior: no lock (TF-14).
+    private let entitlement: EntitlementStore?
     private static let log = RegardsLogger.feature("ChannelChoice")
 
-    public init(
+    /// Not `public`: `EntitlementStore` is internal.
+    init(
         contact: Contact,
         contacts: any ContactRepository,
         profile: any UserProfileRepository,
-        runPass: @escaping @MainActor (UUID) async throws -> Void
+        runPass: @escaping @MainActor (UUID) async throws -> Void,
+        entitlement: EntitlementStore? = nil
     ) {
         self.contactId = contact.id
+        self.entitlement = entitlement
         self.contacts = contacts
         self.profile = profile
         self.runPass = runPass
@@ -83,9 +88,10 @@ public final class ChannelChoiceViewModel {
     /// Writes the pick, then runs the pass for this contact. Returns the
     /// channel now stored, or nil when nothing was written. A pass failure
     /// after the write still returns the channel: the pick is stored, and the
-    /// next foreground pass catches up.
+    /// next foreground pass catches up. While locked it writes nothing and
+    /// opens the paywall: the trial can end while the sheet is open.
     public func choose(_ option: Option) async -> Channel? {
-        guard !isSaving else { return nil }
+        guard !isSaving, entitlement?.allowsChange() ?? true else { return nil }
         isSaving = true
         defer { isSaving = false }
         let stored: Channel

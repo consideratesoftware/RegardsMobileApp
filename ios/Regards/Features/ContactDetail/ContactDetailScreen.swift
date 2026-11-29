@@ -16,6 +16,10 @@ public struct ContactDetailScreen: View {
     // Not `private`: the Cadence card's Change button lives in `+Cards`.
     @State var windowEditor: ReminderWindowsViewModel?
     @State private var showsLogOtherChannelPicker = false
+    // A pick in the Log other or channel sheet after the trial ended while
+    // the sheet was open. The paywall opens once the sheet is gone, because
+    // the tab root can't present it over this screen's sheet.
+    @State private var paywallOwed = false
     // Built at tap time, like `windowEditor`. Not `private`: the channel
     // card's Change button lives in `+Cards`.
     @State var channelChoice: ChannelChoiceViewModel?
@@ -122,20 +126,23 @@ public struct ContactDetailScreen: View {
         // See `LogOtherChannelSheet`'s doc comment: a `.sheet` we build
         // ourselves, replacing an earlier `confirmationDialog` that rendered
         // as a popover with no reachable Cancel control.
-        .sheet(isPresented: $showsLogOtherChannelPicker) {
+        .sheet(isPresented: $showsLogOtherChannelPicker, onDismiss: presentOwedPaywall) {
             LogOtherChannelSheet(
                 onSelect: { channel in
                     showsLogOtherChannelPicker = false
+                    guard !viewModel.isLocked else {
+                        paywallOwed = true
+                        return
+                    }
                     Task {
                         let succeeded = await viewModel.logOther(channel: channel)
                         // `viewModel.contact?.displayName`: this sheet is outside `if let c =
                         // viewModel.contact` below. `?? "this contact"` covers a failed reload too.
                         let name = viewModel.contact?.displayName ?? "this contact"
-                        if succeeded {
-                            announceRowAction("Logged \(channel.displayName) with \(name)")
-                        } else {
-                            announceRowAction("Couldn't log \(channel.displayName) with \(name).")
-                        }
+                        let message = Self.logOtherAnnouncement(
+                            succeeded: succeeded, isLocked: viewModel.isLocked, channel: channel, name: name
+                        )
+                        if let message { announceRowAction(message) }
                     }
                 },
                 onCancel: { showsLogOtherChannelPicker = false }
@@ -144,15 +151,22 @@ public struct ContactDetailScreen: View {
         .sheet(isPresented: Binding(
             get: { channelChoice != nil },
             set: { if !$0 { channelChoice = nil } }
-        )) {
+        ), onDismiss: presentOwedPaywall) {
             if let choice = channelChoice {
                 ChannelChoiceSheet(
                     viewModel: choice,
                     onSelect: { option in
                         channelChoice = nil
+                        guard !viewModel.isLocked else {
+                            paywallOwed = true
+                            return
+                        }
                         Task {
                             let stored = await choice.choose(option)
                             await viewModel.load()
+                            // A pick refused by the lock opened the paywall,
+                            // so "Couldn't change" would be false.
+                            guard stored != nil || !viewModel.isLocked else { return }
                             // Status doesn't change, so focus stays put.
                             announceRowAction(ChannelChoiceViewModel.announcement(for: stored), movesFocus: false)
                         }
@@ -199,6 +213,13 @@ extension ContactDetailScreen {
     static func openAnnouncement(alert: ChannelAlert?, contact: Contact, isLocked: Bool = false) -> String? {
         guard alert == nil, !isLocked else { return nil }
         return ChannelAction.openedAnnouncement(channel: contact.preferredChannel, name: contact.displayName)
+    }
+
+    /// Opens the paywall that a locked sheet pick owes, once the sheet is gone.
+    private func presentOwedPaywall() {
+        guard paywallOwed else { return }
+        paywallOwed = false
+        _ = viewModel.allowsChange() // Opens the paywall while still locked.
     }
 }
 

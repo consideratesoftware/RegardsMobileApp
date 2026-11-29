@@ -265,4 +265,15 @@ extension ContactDetailScreen {
             .font(.footnote)
             .foregroundStyle(RegardsDS.ink)
     }
+
+    /// What VoiceOver hears after a Log other pick. nil when the pick failed
+    /// because the app is locked: the paywall opened, and "Couldn't log"
+    /// would report a fault that didn't happen. Not `private` so a test can
+    /// check it.
+    nonisolated static func logOtherAnnouncement(
+        succeeded: Bool, isLocked: Bool, channel: Channel, name: String
+    ) -> String? {
+        if succeeded { return "Logged \(channel.displayName) with \(name)" }
+        return isLocked ? nil : "Couldn't log \(channel.displayName) with \(name)."
+    }
 }
