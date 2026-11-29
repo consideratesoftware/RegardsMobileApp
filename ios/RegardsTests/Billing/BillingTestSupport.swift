@@ -62,3 +62,19 @@ final class GatedFirstReadBilling: Billing {
     func restore() async -> RestoreOutcome { await wrapped.restore() }
     func transactionUpdates() -> AsyncStream<Void> { wrapped.transactionUpdates() }
 }
+
+/// A store over `DebugBilling` at `now`, read once, so `ended` is locked and
+/// `trial` and `lifetime` are not. The trial start comes from the download
+/// date. Returns the billing too, for a test that buys the unlock.
+@MainActor
+func lockedStore(
+    _ scenario: DebugBilling.Scenario,
+    now: Date
+) async -> (store: EntitlementStore, billing: DebugBilling) {
+    let billing = DebugBilling(entitlement: scenario, clock: { now })
+    let store = EntitlementStore(
+        billing: billing, profile: ScriptedProfileRepository(trialStartedAt: nil), clock: { now }
+    )
+    await store.refresh()
+    return (store, billing)
+}

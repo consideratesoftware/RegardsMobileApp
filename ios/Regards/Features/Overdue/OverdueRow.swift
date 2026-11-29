@@ -15,6 +15,9 @@ struct OverdueRow: View {
 
     let row: OverdueRowState
     let isInnerCircle: Bool
+    /// True while the trial has ended (TF-14): the swipe actions open the
+    /// paywall, and a tap opens the channel but logs nothing.
+    let isLocked: Bool
     let onTapContact: () -> Void
     let onMarkCaughtUp: () -> Void
     let onSnooze: () -> Void
@@ -82,7 +85,7 @@ struct OverdueRow: View {
             }
         }
         // Matches what tap does — see `body`'s opening doc comment.
-        .accessibilityHint(row.channel.rowTapHint(for: row.name))
+        .accessibilityHint(row.channel.rowTapHint(for: row.name, countsAsCaughtUp: !isLocked))
         // Stable identifier for UI tests that need to target a
         // contact-row tap specifically (vs. the nav-bar "All"
         // button or the segmented-control buttons that also
@@ -96,23 +99,29 @@ struct OverdueRow: View {
             Button {
                 onMarkCaughtUp()
             } label: {
-                Label("Caught up", systemImage: "checkmark")
+                Label("Caught up", systemImage: isLocked ? "lock" : "checkmark")
             }
             .tint(RegardsDS.accentInk)
-            .accessibilityLabel("Mark \(row.name) caught up")
-            .accessibilityHint("Removes this contact from Overdue.")
+            .accessibilityLabel(lockable("Mark \(row.name) caught up"))
+            .accessibilityHint(isLocked ? EntitlementStore.lockedHint : "Removes this contact from Overdue.")
         }
         // Swipe left → Snooze (trailing edge, owner decision round 12).
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button {
                 onSnooze()
             } label: {
-                Label("Snooze", systemImage: "clock")
+                Label("Snooze", systemImage: isLocked ? "lock" : "clock")
             }
             .tint(RegardsDS.muted)
-            .accessibilityLabel("Snooze \(row.name) 1 week")
-            .accessibilityHint("Removes this contact from Overdue for one week.")
+            .accessibilityLabel(lockable("Snooze \(row.name) 1 week"))
+            .accessibilityHint(
+                isLocked ? EntitlementStore.lockedHint : "Removes this contact from Overdue for one week."
+            )
         }
+    }
+
+    private func lockable(_ label: String) -> String {
+        isLocked ? EntitlementStore.lockedLabel(label) : label
     }
 
     private var metadataLine: some View {

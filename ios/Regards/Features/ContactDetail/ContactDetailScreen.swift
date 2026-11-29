@@ -192,11 +192,12 @@ extension ContactDetailScreen {
     }
 
     /// What VoiceOver hears after the Open button. nil when the open showed
-    /// an alert, since the alert says what happened, and nil for a channel
-    /// that records nothing on open. Not `private` so a test can check the
-    /// guard the button runs.
-    static func openAnnouncement(alert: ChannelAlert?, contact: Contact) -> String? {
-        guard alert == nil else { return nil }
+    /// an alert, since the alert says what happened, nil for a channel
+    /// that records nothing on open, and nil while locked (TF-14), when the
+    /// open logs nothing. Not `private` so a test can check the guard the
+    /// button runs.
+    static func openAnnouncement(alert: ChannelAlert?, contact: Contact, isLocked: Bool = false) -> String? {
+        guard alert == nil, !isLocked else { return nil }
         return ChannelAction.openedAnnouncement(channel: contact.preferredChannel, name: contact.displayName)
     }
 }
@@ -234,9 +235,10 @@ extension ContactDetailScreen {
             guard !isOpeningChannel else { return }
             isOpeningChannel = true
             Task {
+                let wasLocked = viewModel.isLocked
                 channelAlert = await viewModel.openChannel(contactId: contact.id, using: deepLinker)
                 isOpeningChannel = false
-                if let message = Self.openAnnouncement(alert: channelAlert, contact: contact) {
+                if let message = Self.openAnnouncement(alert: channelAlert, contact: contact, isLocked: wasLocked) {
                     announceRowAction(message)
                 }
             }
@@ -257,9 +259,7 @@ extension ContactDetailScreen {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Open \(contact.preferredChannel.displayName)")
-        .accessibilityHint(
-            contact.preferredChannel.recordsOnOpen ? "Counts as caught up." : "Then mark them caught up."
-        )
+        .accessibilityHint(openHint(contact: contact))
         .accessibilityIdentifier("contact-detail.open-channel")
     }
 
@@ -275,9 +275,19 @@ extension ContactDetailScreen {
         }
     }
 
+    func openHint(contact: Contact) -> String {
+        guard contact.preferredChannel.recordsOnOpen else { return "Then mark them caught up." }
+        return viewModel.isLocked ? "Unlock to count it as caught up." : "Counts as caught up."
+    }
+
+    // Each action asks `allowsChange()` first. While locked it opens the
+    // paywall, so nothing is written or announced and no sheet opens.
     @ViewBuilder
     func secondaryItems(contact: Contact) -> some View {
-        secondaryAction("Caught up", identifier: "contact-detail.caught-up") {
+        secondaryAction(
+            "Caught up", identifier: "contact-detail.caught-up", hint: "Logs an interaction now and updates status."
+        ) {
+            guard viewModel.allowsChange() else { return }
             Task {
                 let succeeded = await viewModel.markCaughtUp()
                 if succeeded {
@@ -287,11 +297,16 @@ extension ContactDetailScreen {
                 }
             }
         }
-        .accessibilityHint("Logs an interaction now and updates status.")
         // `SchedulingPass.snooze` refuses anyone else, so the button would
         // only ever fail for them.
         if contact.isCadenceEligible {
-            secondaryAction("Snooze 1 week", identifier: "contact-detail.snooze") {
+            // No name in the label, unlike Overdue's "Snooze <name> 1 week":
+            // the name distinguishes rows there, while this screen is about
+            // one contact and its siblings are plain "Caught up"/"Log other".
+            secondaryAction(
+                "Snooze 1 week", identifier: "contact-detail.snooze", hint: "Pushes the next reminder out one week."
+            ) {
+                guard viewModel.allowsChange() else { return }
                 Task {
                     let succeeded = await viewModel.snooze()
                     // Success moves focus like every other action here,
@@ -304,15 +319,13 @@ extension ContactDetailScreen {
                     }
                 }
             }
-            // No name in the label, unlike Overdue's "Snooze <name> 1 week":
-            // the name distinguishes rows there, while this screen is about
-            // one contact and its siblings are plain "Caught up"/"Log other".
-            .accessibilityHint("Pushes the next reminder out one week.")
         }
-        secondaryAction("Log other", identifier: "contact-detail.log-other") {
+        secondaryAction(
+            "Log other", identifier: "contact-detail.log-other", hint: "Choose the channel you used to reach them."
+        ) {
+            guard viewModel.allowsChange() else { return }
             showsLogOtherChannelPicker = true
         }
-        .accessibilityHint("Choose the channel you used to reach them.")
     }
 
     /// Announces a row action's outcome — success or failure, every call
@@ -362,20 +375,28 @@ extension ContactDetailScreen {
 
     // MARK: - Helpers
 
-    func secondaryAction(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
+    /// While locked, the button shows a lock and says "Unlock to change."
+    func secondaryAction(
+        _ title: String, identifier: String, hint: String, action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(RegardsDS.accentInk)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 44)
-                .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 8 : 0)
-                .background(RegardsDS.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(RegardsDS.hair, lineWidth: 0.5))
+            HStack(spacing: 4) {
+                lockGlyph
+                Text(title)
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(RegardsDS.accentInk)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 44)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 8 : 0)
+            .background(RegardsDS.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(RegardsDS.hair, lineWidth: 0.5))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(lockable(title))
+        .accessibilityHint(viewModel.isLocked ? EntitlementStore.lockedHint : hint)
         .accessibilityIdentifier(identifier)
     }
 

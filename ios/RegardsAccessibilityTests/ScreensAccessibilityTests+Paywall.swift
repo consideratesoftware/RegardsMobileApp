@@ -216,7 +216,7 @@ extension ScreensAccessibilityTests {
 /// trial 8 days in the past on the mock clock, so the tier reads free.
 extension ScreensAccessibilityTests {
     @MainActor
-    private func waitForBanner(in app: XCUIApplication) -> XCUIElement {
+    func waitForBanner(in app: XCUIApplication) -> XCUIElement {
         let banner = app.buttons["trial-ended.banner"]
         XCTAssertTrue(waitUntilLiveAndHittable(banner, timeout: 10),
                       "The trial-ended banner should be hittable.")
@@ -224,7 +224,7 @@ extension ScreensAccessibilityTests {
     }
 
     @MainActor
-    private func assertPaywallOpens(from control: XCUIElement, in app: XCUIApplication, _ message: String) {
+    func assertPaywallOpens(from control: XCUIElement, in app: XCUIApplication, _ message: String) {
         let paywall = app.descendants(matching: .any)["screen.paywall"]
         for attempt in 0..<3 {
             if paywall.exists { break }
@@ -236,7 +236,7 @@ extension ScreensAccessibilityTests {
     }
 
     @MainActor
-    private func closePaywall(in app: XCUIApplication) {
+    func closePaywall(in app: XCUIApplication) {
         let notNow = app.buttons["paywall.not-now"]
         XCTAssertTrue(notNow.waitForExistence(timeout: 10))
         notNow.tap()
@@ -302,30 +302,6 @@ extension ScreensAccessibilityTests {
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
     }
 
-    /// The lock holds back setup only: Caught up keeps working and persists.
-    @MainActor
-    func testTrialEndedCaughtUpStillPersists() {
-        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
-        _ = waitForBanner(in: app)
-        let row = app.descendants(matching: .any).matching(identifier: "overdue.row").firstMatch
-        XCTAssertTrue(waitUntilLiveAndHittable(row, timeout: 10))
-        let name = String(row.label.split(separator: ",").first ?? Substring(row.label))
-
-        revealLeadingSwipeAction(on: row)
-        let caughtUp = app.buttons.element(matching: NSPredicate(format: "label == %@", "Mark \(name) caught up"))
-        XCTAssertTrue(waitUntilLiveAndHittable(caughtUp, timeout: 5),
-                      "Swiping right should reveal Caught up while locked.")
-        activate(caughtUp, attempt: 0)
-        let gone = NSPredicate { _, _ in
-            !app.descendants(matching: .any).matching(identifier: "overdue.row").allElementsBoundByIndex
-                .contains(where: { $0.label.hasPrefix(name) })
-        }
-        expectation(for: gone, evaluatedWith: nil)
-        waitForExpectations(timeout: 10)
-        XCTAssertFalse(app.descendants(matching: .any)["screen.paywall"].exists,
-                       "Caught up must not open the paywall.")
-    }
-
     @MainActor
     func testEndedSettingsShowsTrialEndedAndUnlockOpensPaywall() throws {
         let app = launchToBillingSettings("ended")
@@ -380,63 +356,6 @@ extension ScreensAccessibilityTests {
         XCTAssertTrue(app.staticTexts["paywall.message"].waitForExistence(timeout: 10))
         closePaywall(in: app)
         XCTAssertTrue(banner.exists, "A pending purchase doesn't unlock.")
-    }
-
-    /// Snooze, like Caught up, keeps working and persists while locked.
-    @MainActor
-    func testTrialEndedSnoozeStillPersists() {
-        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
-        _ = waitForBanner(in: app)
-        let row = app.descendants(matching: .any).matching(identifier: "overdue.row").firstMatch
-        XCTAssertTrue(waitUntilLiveAndHittable(row, timeout: 10))
-        let name = String(row.label.split(separator: ",").first ?? Substring(row.label))
-
-        revealTrailingSwipeAction(on: row)
-        let snooze = app.buttons.element(matching: NSPredicate(format: "label == %@", "Snooze \(name) 1 week"))
-        XCTAssertTrue(waitUntilLiveAndHittable(snooze, timeout: 5),
-                      "Swiping left should reveal Snooze while locked.")
-        activate(snooze, attempt: 0)
-        let gone = NSPredicate { _, _ in
-            !app.descendants(matching: .any).matching(identifier: "overdue.row").allElementsBoundByIndex
-                .contains(where: { $0.label.hasPrefix(name) })
-        }
-        expectation(for: gone, evaluatedWith: nil)
-        waitForExpectations(timeout: 10)
-        XCTAssertFalse(app.descendants(matching: .any)["screen.paywall"].exists,
-                       "Snooze must not open the paywall.")
-    }
-
-    /// TF-09's Edit Contact Save and the channel Change sheet keep working
-    /// while locked. Saves go to the DEBUG in-memory writer.
-    @MainActor
-    func testTrialEndedEditContactSaveAndChannelChangeStillWork() throws {
-        let app = openEditContact(environment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
-        let paywall = app.descendants(matching: .any)["screen.paywall"]
-        let banner = waitForBanner(in: app)
-        XCTAssertGreaterThanOrEqual(app.navigationBars.firstMatch.frame.minY, banner.frame.maxY,
-                                    "The banner must not cover a pushed screen's navigation bar.")
-        assertEditForm(in: app, firstName: "Leia")
-        replaceText(in: app.textFields["edit-contact.field-last"], with: "Solo")
-
-        let save = app.navigationBars.buttons["edit-contact.save"]
-        XCTAssertTrue(waitUntilLiveAndHittable(save, timeout: 10), "Save should stay hittable while locked.")
-        navigate(from: "screen.edit-contact", to: "screen.contact-detail", triggerDescription: "Save", in: app) {
-            save
-        }
-        XCTAssertTrue(app.staticTexts["Leia Solo"].waitForExistence(timeout: 10),
-                      "Contact Detail should show the saved name while locked.")
-        XCTAssertFalse(paywall.exists, "Save must not open the paywall.")
-
-        openChannelChoice(in: app)
-        XCTAssertFalse(paywall.exists, "Change must open the channel sheet, not the paywall.")
-        let inPerson = app.buttons["contact-detail.channel-choice.in_person"]
-        XCTAssertTrue(waitUntilLiveAndHittable(inPerson))
-        activate(inPerson, attempt: 0)
-        let summary = app.descendants(matching: .any)["contact-detail.channel-summary"]
-        XCTAssertTrue(summary.waitForExistence(timeout: 10))
-        let readsInPerson = NSPredicate(format: "label BEGINSWITH 'In person'")
-        wait(for: [expectation(for: readsInPerson, evaluatedWith: summary)], timeout: 10)
-        XCTAssertFalse(paywall.exists, "A channel pick must not open the paywall.")
     }
 
     @MainActor
