@@ -8,8 +8,14 @@ import Foundation
 /// 2. Any fixture launch argument without it: nil, so every existing UI test
 ///    runs on today's UI.
 /// 3. A unit-test host (`XCTestConfigurationFilePath`): nil, so the host app
-///    never finishes transactions behind a test's `SKTestSession`.
-/// 4. Otherwise `StoreKitBilling`.
+///    never finishes transactions behind a test's `SKTestSession`. It ranks
+///    above rule 4 because the test action inherits the run action's
+///    environment.
+/// 4. `REGARDS_BILLING` equal to `storekit` (set by the Regards scheme's run
+///    action): `StoreKitBilling`.
+/// 5. Anything else: nil. A Debug build launched without the scheme (on a
+///    device, say) has no products and no local `.storekit`, and a developer
+///    phone's trial start is months old, so it would open locked for good.
 enum BillingConfiguration {
     static let fixtureArguments = [
         "--regards-mock-runtime",
@@ -40,8 +46,10 @@ enum BillingConfiguration {
         }
         if arguments.contains(where: fixtureArguments.contains) { return nil }
         if environment["XCTestConfigurationFilePath"] != nil { return nil }
-#endif
+        return environment["REGARDS_BILLING"] == "storekit" ? StoreKitBilling() : nil
+#else
         return StoreKitBilling()
+#endif
     }
 }
 

@@ -13,7 +13,7 @@ struct SoftLockEditorTests {
     /// A store read as trial. `endTrial()` moves its clock past the trial
     /// end, so it locks with no refresh, as when the trial ends while a
     /// sheet or editor is open.
-    private static func trialStore() async throws -> (store: EntitlementStore, endTrial: () -> Void) {
+    static func trialStore() async throws -> (store: EntitlementStore, endTrial: () -> Void) {
         let now = Fixtures.now
         let clock = MutableClock(now)
         let store = EntitlementStore(

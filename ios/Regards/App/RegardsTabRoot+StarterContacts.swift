@@ -9,11 +9,16 @@ extension RegardsTabRoot {
     /// `onSaved` reschedules each contact whose tracking write landed through
     /// the runtime's one `SchedulingPass` (§9: starter tracking is a cadence
     /// edit). A failed run is logged, not shown: the picker has no banner,
-    /// and the next foreground `runFull()` repairs it.
+    /// and the next foreground `runFull()` repairs it. A locked Save opens
+    /// the paywall and writes nothing (TF-14).
     @MainActor
-    static func makeStarterContactsViewModel(runtime: AppRuntime) -> StarterContactsViewModel {
+    static func makeStarterContactsViewModel(
+        runtime: AppRuntime,
+        entitlement: EntitlementStore? = nil
+    ) -> StarterContactsViewModel {
         StarterContactsViewModel(
             contacts: runtime.environment.contacts,
+            entitlement: entitlement,
             onSaved: { contactIds in
                 for contactId in contactIds {
                     do {

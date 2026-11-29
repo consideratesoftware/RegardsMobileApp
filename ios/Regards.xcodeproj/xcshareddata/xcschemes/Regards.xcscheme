@@ -88,6 +88,13 @@
       </BuildableProductRunnable>
       <CommandLineArguments>
       </CommandLineArguments>
+      <EnvironmentVariables>
+         <EnvironmentVariable
+            key = "REGARDS_BILLING"
+            value = "storekit"
+            isEnabled = "YES">
+         </EnvironmentVariable>
+      </EnvironmentVariables>
       <StoreKitConfigurationFileReference
          identifier = "../../RegardsTests/StoreKit/Products.storekit">
       </StoreKitConfigurationFileReference>

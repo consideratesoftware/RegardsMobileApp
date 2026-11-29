@@ -58,6 +58,15 @@ The `test` action runs:
   green five-run sweep. See
   [`docs/accessibility.md`](docs/accessibility.md) for the standing rules.
 
+## Purchases in Debug builds
+
+A Debug build has no billing unless `REGARDS_BILLING=storekit` is set, so a
+Debug build installed on a device never locks and shows no purchase cards.
+Running from Xcode with the Regards scheme sets it and uses the local
+`RegardsTests/StoreKit/Products.storekit`. To test real purchases on a device
+without Xcode, create the products in App Store Connect and use a TestFlight
+(Release) build.
+
 ## Execution plan
 
 See [`../TESTFLIGHT_PLAN.md`](../TESTFLIGHT_PLAN.md) for the live queue and

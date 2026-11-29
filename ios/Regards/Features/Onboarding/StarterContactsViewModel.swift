@@ -20,7 +20,8 @@ import SwiftUI
 /// `cadenceDays` and nothing else, so a foreground reconcile landing during
 /// the save can't be reverted. `lastInteractedAt` stays unchanged, so a
 /// contact never interacted with keeps `createdAt` as the anchor (decision
-/// #29). Skip writes nothing.
+/// #29). Skip writes nothing. A locked Save (TF-14) opens the paywall and
+/// writes nothing; onboarding passes no store, so setup is never gated.
 ///
 /// **The cap.** 3 picks. A 4th is refused with an inline message and an
 /// announcement. Contacts that were already tracked before this screen opened
@@ -71,6 +72,7 @@ final class StarterContactsViewModel {
     private(set) var statusIsProblem = false
 
     private let repository: any ContactRepository
+    private let entitlement: EntitlementStore?
     private let onSaved: @MainActor ([UUID]) async -> Void
     private let announce: @MainActor (String) -> Void
     /// What was tracked when the list last loaded or saved. Save writes the
@@ -88,14 +90,16 @@ final class StarterContactsViewModel {
     /// whose `updateTracking` returned true in that call, including when a
     /// later write throws. Skip and a save with nothing to write never call
     /// it. `isSaving` stays true while it runs, so Done reads "Saving…" and the
-    /// screen can't finish before it returns.
+    /// screen can't finish before it returns. `entitlement` nil gives no lock.
     init(
         contacts: any ContactRepository,
         announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() },
+        entitlement: EntitlementStore? = nil,
         onSaved: @escaping @MainActor ([UUID]) async -> Void
     ) {
         self.repository = contacts
         self.announce = announce
+        self.entitlement = entitlement
         self.onSaved = onSaved
     }
 
@@ -214,7 +218,9 @@ final class StarterContactsViewModel {
     /// in the result and never counted as saved.
     @discardableResult
     func save() async -> Bool {
-        guard canSave else { return false }
+        // While locked it writes nothing, keeps the picks and opens the
+        // paywall, which is the message. The trial can end while it is open.
+        guard canSave, entitlement?.allowsChange() ?? true else { return false }
         savesStarted += 1
         isSaving = true
         defer { isSaving = false }

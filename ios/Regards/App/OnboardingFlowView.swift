@@ -39,6 +39,8 @@ struct OnboardingFlowView: View {
                     StarterContactsScreen(
                         viewModel: StarterContactsViewModel(
                             contacts: runtime.environment.contacts,
+                            // Never gated (TF-14): a new or returning user can always finish setup.
+                            entitlement: nil,
                             // No pass here: completion's `runFull()` schedules the starters.
                             onSaved: { _ in }
                         ),

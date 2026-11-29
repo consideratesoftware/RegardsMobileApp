@@ -209,7 +209,8 @@ struct RegardsTabRoot: View {
                 profile: runtime.environment.profile,
                 contacts: runtime.environment.contacts,
                 reschedule: { try await runtime.scheduler.runFull() },
-                waitForReconciliation: waitForReconciliation
+                waitForReconciliation: waitForReconciliation,
+                entitlement: entitlement
             )
         )
         self._entitlement = State(initialValue: entitlement)
@@ -439,9 +440,9 @@ struct RegardsTabRoot: View {
     private func settingsDestination(for route: RegardsSettingsRoute) -> some View {
         switch route {
         case .reminderWindows:
-            ReminderWindowsScreen(
-                viewModel: Self.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcomingVM)
-            )
+            ReminderWindowsScreen(viewModel: Self.makeReminderWindowsViewModel(
+                runtime: runtime, upcoming: upcomingVM, entitlement: entitlement
+            ))
         case .mergeDuplicates:
             MergeDuplicatesScreen(viewModel: mergeDuplicatesVM)
         case .transparency:
@@ -449,7 +450,7 @@ struct RegardsTabRoot: View {
         case .starterContacts:
             let access = contactsAccessVM?.status
             StarterContactsScreen(
-                viewModel: Self.makeStarterContactsViewModel(runtime: runtime),
+                viewModel: Self.makeStarterContactsViewModel(runtime: runtime, entitlement: entitlement),
                 showsLimitedAccessNote: access == .limited,
                 contactsAccessIsOff: access == .denied || access == .restricted || access == .notDetermined,
                 onFinish: {
