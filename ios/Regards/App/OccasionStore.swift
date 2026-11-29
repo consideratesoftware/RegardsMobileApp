@@ -15,8 +15,8 @@ import Foundation
 ///    a notification action) waits for it outside the lock, and never takes
 ///    "not read yet" for "no occasions" and cancels rows. A read that throws
 ///    doesn't count, so a failed first read is tried again by the next entry.
-///    Accepted residual: a source that throws on every read of a launch
-///    reads as empty for that launch.
+///    Accepted residual: the entry whose own read of a source throws reads
+///    that source as empty for its pass, which can cancel its pending rows.
 /// 2. A source without permission gives nothing. Contacts needs `.authorized`
 ///    or `.limited`; Calendar needs `.fullAccess`. A read that throws keeps
 ///    that source's last good result.
