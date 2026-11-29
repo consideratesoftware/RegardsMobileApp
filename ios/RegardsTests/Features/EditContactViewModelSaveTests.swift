@@ -92,4 +92,43 @@ struct EditContactViewModelSaveTests {
         viewModel.setRowValue("+15550002222", isPhone: true, at: 0)
         #expect(viewModel.rowValue(isPhone: true, at: 0) == "+15550002222")
     }
+
+    @MainActor
+    final class Spoken {
+        var lines: [String] = []
+    }
+
+    @Test("A failed save and a blank-name refusal are announced")
+    func refusalsAreAnnounced() async throws {
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(Self.contact)
+        let writer = FakeContactsWriter(cards: [Self.ref: Self.card])
+        let spoken = Spoken()
+        let viewModel = EditContactViewModel(
+            contact: Self.contact, writer: writer, contacts: repositories.contacts,
+            runPass: { _ in }, announce: { spoken.lines.append($0) }
+        )
+        await viewModel.load()
+
+        viewModel.givenName = ""
+        viewModel.familyName = ""
+        #expect(await viewModel.save() == false)
+        #expect(spoken.lines == ["Add a first or last name."])
+
+        viewModel.givenName = "Ben"
+        writer.failSaves(with: .saveFailed)
+        #expect(await viewModel.save() == false)
+        #expect(spoken.lines.last == "Couldn't save to Contacts. Your changes are still here. Try again.")
+
+        writer.setStatus(.denied)
+        #expect(await viewModel.save() == false)
+        #expect(spoken.lines.last == EditContactScreen.saveFailedMessage(.accessOff(.denied)))
+        #expect(spoken.lines.count == 3)
+
+        // A save that works is announced by Contact Detail, not here.
+        writer.setStatus(.authorized)
+        writer.failSaves(with: nil)
+        #expect(await viewModel.save())
+        #expect(spoken.lines.count == 3)
+    }
 }

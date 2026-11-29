@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 /// State behind the Edit Contact form (ARCHITECTURE.md §7 write-back, §10
 /// item 5). It loads the system card, holds the rows the user types into, and
@@ -53,6 +54,9 @@ public final class EditContactViewModel {
     private let writer: any ContactsWriting
     private let contacts: any ContactRepository
     private let runPass: @MainActor (UUID) async throws -> Void
+    /// Speaks a refused or failed save, whose message appears away from the
+    /// Save button VoiceOver is on.
+    private let announce: @MainActor (String) -> Void
     private static let log = RegardsLogger.feature("EditContact")
 
     static let blankNameMessage = "Add a first or last name."
@@ -61,7 +65,8 @@ public final class EditContactViewModel {
         contact: Contact,
         writer: any ContactsWriting,
         contacts: any ContactRepository,
-        runPass: @escaping @MainActor (UUID) async throws -> Void
+        runPass: @escaping @MainActor (UUID) async throws -> Void,
+        announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
     ) {
         self.contactId = contact.id
         self.identifier = contact.systemContactRef
@@ -69,6 +74,7 @@ public final class EditContactViewModel {
         self.writer = writer
         self.contacts = contacts
         self.runPass = runPass
+        self.announce = announce
     }
 
     /// The rows as a card, for the diff.
@@ -163,6 +169,7 @@ public final class EditContactViewModel {
         guard !edit.isEmpty else { return false }
         if let base, Self.clearsTheName(base: base, givenName: givenName, familyName: familyName) {
             nameMessage = Self.blankNameMessage
+            announce(Self.blankNameMessage)
             return false
         }
         nameMessage = nil
@@ -171,7 +178,9 @@ public final class EditContactViewModel {
         do {
             saved = try await writer.save(identifier: identifier, edit: edit)
         } catch {
-            state = .saveFailed(ContactsWriteError(mapping: error))
+            let failure = ContactsWriteError(mapping: error)
+            state = .saveFailed(failure)
+            announce(EditContactScreen.saveFailedMessage(failure))
             return false
         }
         show(saved)
