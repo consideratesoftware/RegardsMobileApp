@@ -6,8 +6,8 @@ import Foundation
 /// Snooze, `recordInteraction` and `regroup` write through the same lock.
 ///
 /// **Virtual merges (§7, TF-10).** A group with a face is one target: the face (its primary)
-/// gets the cadence row, anchored on the latest `lastInteractedAt` across the group
-/// (`ContactGrouping.anchor`), and an absorbed card gets none. `run(for:)` covers the card's
+/// gets the cadence row, anchored on the group's latest `lastInteractedAt` (`ContactGrouping.anchor`),
+/// and every occasion row of its family; an absorbed card gets none. `run(for:)` covers the card's
 /// whole group. A group change moves a target's anchor, earlier or later, with no
 /// interaction; `regroup`'s cycle carry keeps a fired cycle from notifying again.
 ///
@@ -171,7 +171,7 @@ public actor SchedulingPass {
             guard try await reminders.transitionState(id: row.id, from: .pending, to: .fired) else { continue }
             rows[index].state = .fired
         }
-        let allOccasions = await occasions(targets)
+        let allOccasions = await occasions(Self.occasionCards(for: targets, grouping: grouping))
         let existingById = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var desiredIds = Set<UUID>()
@@ -179,7 +179,7 @@ public actor SchedulingPass {
         for contact in targets {
             let effective = contact.reminderWindowOverride ?? global
             let occurrences = Self.nearestOccurrences(
-                of: allOccasions.filter { $0.contactId == contact.id },
+                of: Self.occasions(of: contact, from: allOccasions, grouping: grouping),
                 context: context
             )
             for (occasion, occurrence) in occurrences {
@@ -369,9 +369,9 @@ public actor SchedulingPass {
         // Whole seconds, as the row stores it, so the next run resolves the
         // stored floor to the same slot this write does.
         let floor = Date(timeIntervalSince1970: week.timeIntervalSince1970.rounded(.down))
+        let cards = Self.occasionCards(for: [contact], grouping: grouping)
         let occurrences = Self.nearestOccurrences(
-            of: await occasions([contact]).filter { $0.contactId == target },
-            context: context
+            of: Self.occasions(of: contact, from: await occasions(cards), grouping: grouping), context: context
         )
         let anchor = grouping?.anchor(of: contact) ?? contact.lastInteractedAt ?? contact.createdAt
         let overdueAt = anchor.addingTimeInterval(TimeInterval(cadenceDays) * 86_400)

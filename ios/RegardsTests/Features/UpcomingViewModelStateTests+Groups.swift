@@ -2,12 +2,14 @@ import Foundation
 import Testing
 @testable import Regards
 
-// Upcoming under virtual merges (TF-10). An absorbed card keeps its fired
-// cadence row as history, and Upcoming hides it: the group's row is the
-// face's. Occasions stay per card until TF-12, so its birthday still shows.
+// Upcoming under virtual merges (TF-10, TF-12). An absorbed card keeps its
+// fired rows as history, and Upcoming hides them: the group's cadence and
+// occasion rows are the face's.
 extension UpcomingViewModelStateTests {
-    @Test("An absorbed card's fired cadence row is hidden and its occasion row shows")
-    func absorbedCardsFiredCadenceRowIsHidden() async throws {
+    /// Fails on old code: the absorbed card's own birthday row showed under its name.
+    @MainActor
+    @Test("An absorbed card's occasion row shows under the face, and its fired cadence row is hidden")
+    func absorbedCardsOccasionRowShowsUnderTheFace() async throws {
         let otherId = try contractUUID(7_002)
         let fixture = try await PassFixture(backend: .grdb, now: "2026-06-10 18:30", occasions: { contacts in
             contacts.filter { $0.id == otherId }
@@ -24,6 +26,8 @@ extension UpcomingViewModelStateTests {
 
         let rows = viewModel.groups.flatMap(\.rows)
         #expect(rows.filter { $0.kind == .cadence }.map(\.contactId) == [primary.id])
-        #expect(rows.contains { $0.contactId == other.id && $0.kind == .birthday })
+        let birthdays = rows.filter { $0.kind == .birthday }
+        #expect(birthdays.map(\.contactId) == [primary.id])
+        #expect(birthdays.map(\.name) == [primary.displayName])
     }
 }

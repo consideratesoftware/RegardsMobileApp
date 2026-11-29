@@ -53,12 +53,13 @@ extension SchedulingPass {
         // An occasion row whose fire time falls in quiet hours past its day keeps its row and never
         // notifies (§9 contract 4). Re-derived as the run derived it.
         let context = Context(now: now, global: fresh.window)
-        let allOccasions = await occasions(fresh.contacts)
+        let grouping = fresh.grouping
+        let allOccasions = await occasions(Self.occasionCards(for: fresh.contacts, grouping: grouping))
         var notifyingOccasionIds = Set<UUID>()
         for contact in fresh.contacts {
             let effective = contact.reminderWindowOverride ?? context.global
             let occurrences = Self.nearestOccurrences(
-                of: allOccasions.filter { $0.contactId == contact.id },
+                of: Self.occasions(of: contact, from: allOccasions, grouping: grouping),
                 context: context
             )
             for (occasion, occurrence) in occurrences
