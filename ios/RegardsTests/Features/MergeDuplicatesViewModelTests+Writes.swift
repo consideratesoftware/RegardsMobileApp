@@ -150,6 +150,24 @@ struct MergeDuplicatesWriteTests {
         #expect(!viewModel.isSaving)
     }
 
+    /// A reconcile archived a card after the screen loaded, so the group write refuses the pair.
+    /// Before the fix the stale pair stayed, and every retry showed the same alert.
+    @Test("A refused merge reloads, so a pair with an archived card leaves the list")
+    func refusedMergeDropsAPairWithAnArchivedCard() async throws {
+        let (world, _, second) = try await Self.pairWorld()
+        let viewModel = world.viewModel()
+        await viewModel.load()
+        let candidate = try #require(viewModel.candidates.first)
+        try await world.fixture.repositories.contacts.archive(id: second.id, at: PassFixture.at("2026-06-10 09:00"))
+
+        #expect(await viewModel.merge(candidateId: candidate.id) == false)
+
+        #expect(viewModel.alertMessage == "Couldn't merge Mom and Mom. Try again.")
+        #expect(try await world.groups.fetchAll().isEmpty)
+        #expect(viewModel.candidates.isEmpty)
+        #expect(viewModel.loadState == .loaded)
+    }
+
     @Test("A failed pass after the merge landed keeps the merge and shows no alert")
     func passFailureAfterAMergeKeepsTheMerge() async throws {
         let primaryId = try MergeWorld.id(1)

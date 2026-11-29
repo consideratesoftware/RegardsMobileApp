@@ -293,7 +293,9 @@ public final class MergeDuplicatesViewModel {
     }
 
     /// Runs `change` through `scheduler.regroup`. A failed group write shows
-    /// `failure`. A failure after the write landed (the carry or the
+    /// `failure` and reloads, so a pair whose card went away since the load
+    /// (a reconcile archived it) leaves the list instead of failing again on
+    /// every retry. A failure after the write landed (the carry or the
     /// reschedule) is logged only: the merge stands, and the next foreground
     /// `runFull()` repairs the rows (the starter-save precedent).
     private func regroup(failure: String, _ change: @escaping @Sendable () async throws -> Void) async -> Bool {
@@ -311,6 +313,7 @@ public final class MergeDuplicatesViewModel {
             guard await mark.landed else {
                 Self.log.error("group write failed: \(errorType, privacy: .public)")
                 alertMessage = failure
+                await reload()
                 return false
             }
             Self.log.error("reschedule after a group write failed: \(errorType, privacy: .public)")
