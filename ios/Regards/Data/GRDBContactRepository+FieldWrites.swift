@@ -8,11 +8,37 @@ import GRDB
 extension GRDBContactRepository {
     /// Real field-scoped `UPDATE` — see the protocol doc comment. Never
     /// reads the row first, so it can't clobber a concurrent write outside
-    /// the five columns listed here.
+    /// the five columns listed here. With `fields.channelChange` set, the
+    /// channel columns move in a second `UPDATE` whose `WHERE` holds the
+    /// compare, in the same transaction, so a channel pick that landed after
+    /// the caller's read is kept (R58).
     func updateReconciledFields(id: UUID, fields: ReconciledContactFields) async throws {
         let phonesJson = try encodeJSON(fields.phoneNumbers)
         let emailsJson = try encodeJSON(fields.emailAddresses)
         try await dbQueue.write { db in
+            if let change = fields.channelChange {
+                try db.execute(
+                    sql: """
+                        UPDATE Contact SET displayName = ?, phonesJson = ?, emailsJson = ?, archivedAt = ?
+                        WHERE id = ?
+                        """,
+                    arguments: [
+                        fields.displayName, phonesJson, emailsJson,
+                        fields.archivedAt.map { Int($0.timeIntervalSince1970) }, id.uuidString,
+                    ])
+                try db.execute(
+                    sql: """
+                        UPDATE Contact
+                        SET preferredChannel = ?, preferredChannelValue = ?, preferredChannelChosen = ?
+                        WHERE id = ? AND preferredChannel = ? AND preferredChannelValue = ? \
+                            AND preferredChannelChosen = ?
+                        """,
+                    arguments: [
+                        change.channel.rawValue, change.value, change.chosen, id.uuidString,
+                        change.expectedChannel.rawValue, change.expectedValue, change.expectedChosen,
+                    ])
+                return
+            }
             try db.execute(
                 sql: """
                     UPDATE Contact

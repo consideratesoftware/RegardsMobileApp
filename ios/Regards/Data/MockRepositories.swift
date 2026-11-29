@@ -337,7 +337,7 @@ extension MockStore {
     }
 
     /// Mirrors `GRDBContactRepository.updateReconciledFields`: reads the *current* entry (actor-isolated, so no
-    /// stale snapshot) and overwrites only these five fields — parity for `ContactsReconciler` across backends.
+    /// stale snapshot) and overwrites only these fields — parity for `ContactsReconciler` across backends.
     /// `broadcastTrackedChange()` at the end is the same R23 parity `deleteGroup` below needs it for — see its
     /// comment for why a GRDB-matching mock has to broadcast here too.
     func updateReconciledFields(id: UUID, fields: ReconciledContactFields) {
@@ -345,7 +345,7 @@ extension MockStore {
         c.displayName = fields.displayName
         c.phoneNumbers = fields.phoneNumbers
         c.emailAddresses = fields.emailAddresses
-        c.preferredChannelValue = fields.preferredChannelValue
+        fields.applyChannel(to: &c)
         c.archivedAt = fields.archivedAt.map(mockStoredDate)
         contacts[id] = c
         broadcastTrackedChange()

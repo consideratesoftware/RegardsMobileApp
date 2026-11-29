@@ -161,7 +161,10 @@ public struct ContactsReconciler: Sendable {
                     // so a whole-row upsert here could revert a concurrent
                     // user write (e.g. a "mark caught up" `lastInteractedAt`
                     // update) landing on this same row mid-pass. See
-                    // `updateReconciledFields`'s protocol doc comment.
+                    // `updateReconciledFields`'s protocol doc comment. The
+                    // value comes from the same snapshot, so it moves only by
+                    // compare-and-set: a channel pick that lands mid-pass
+                    // keeps its own value (R58).
                     try await repo.updateReconciledFields(
                         id: existing.id,
                         fields: ReconciledContactFields(
@@ -169,7 +172,11 @@ public struct ContactsReconciler: Sendable {
                             phoneNumbers: updated.phoneNumbers,
                             emailAddresses: updated.emailAddresses,
                             preferredChannelValue: updated.preferredChannelValue,
-                            archivedAt: updated.archivedAt
+                            archivedAt: updated.archivedAt,
+                            channelChange: PreferredChannelChange(
+                                from: existing, channel: existing.preferredChannel,
+                                value: updated.preferredChannelValue, chosen: existing.preferredChannelIsChosen
+                            )
                         )
                     )
                     if wasArchived {

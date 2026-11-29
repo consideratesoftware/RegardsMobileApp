@@ -39,6 +39,9 @@ public final class EditContactViewModel {
     public private(set) var accessStatus: ContactsAuthorizationStatus = .notDetermined
     /// Set when Save refuses a blank name.
     public private(set) var nameMessage: String?
+    /// Set when the user leaves the screen while a save is in flight (R13).
+    /// The save still finishes, and the screen must not dismiss again.
+    public private(set) var leftDuringSave = false
 
     public var givenName = ""
     public var familyName = ""
@@ -65,6 +68,9 @@ public final class EditContactViewModel {
     private static let log = RegardsLogger.feature("EditContact")
 
     static let blankNameMessage = "Add a first or last name."
+    /// Spoken for a save that fails after the user left the screen, where
+    /// the banner's "Your changes are still here" would be wrong.
+    static let failedAfterLeavingMessage = "Couldn't save your changes to Contacts."
 
     /// Internal, not public: `EntitlementStore` is internal.
     init(
@@ -107,6 +113,13 @@ public final class EditContactViewModel {
     public var isDirty: Bool { !edit.isEmpty }
 
     public var isSaving: Bool { state == .saving }
+
+    /// True while the screen replaces Back with Cancel or Close. A save
+    /// clears `isDirty` once Contacts returns the card, and the mirror
+    /// refresh and the pass still run after that, so Close must stay up
+    /// until the save ends. Back in that window would skip `leaveDuringSave`
+    /// and the screen would dismiss twice.
+    public var replacesBack: Bool { isDirty || isSaving }
 
     /// Reads the card once. Later calls keep the rows, so a screen that
     /// reappears (a tab switch) never loses what the user typed.
@@ -210,7 +223,7 @@ public final class EditContactViewModel {
         } catch {
             let failure = ContactsWriteError(mapping: error)
             state = .saveFailed(failure)
-            announce(EditContactScreen.saveFailedMessage(failure))
+            announce(leftDuringSave ? Self.failedAfterLeavingMessage : EditContactScreen.saveFailedMessage(failure))
             return false
         }
         show(saved)
@@ -225,6 +238,14 @@ public final class EditContactViewModel {
         // lost when the screen dismisses.
         state = .form
         return true
+    }
+
+    /// The screen's Close while saving: the user leaves, and the save they
+    /// asked for runs to the end (the mirror refresh and the pass included).
+    /// Does nothing when no save is in flight.
+    public func leaveDuringSave() {
+        guard isSaving else { return }
+        leftDuringSave = true
     }
 
     /// True when the loaded card had a name and both name fields are now
@@ -254,7 +275,10 @@ public final class EditContactViewModel {
 
     /// Writes the card the store kept into the local mirror with the
     /// reconciler's refresh rule, field-scoped so a concurrent write to the
-    /// row (Caught up, a pass) isn't reverted (R51).
+    /// row (Caught up, a pass) isn't reverted (R51). The channel is computed
+    /// from `existing`, so it moves only by compare-and-set against that read:
+    /// a pick on Contact Detail's channel sheet that lands in between is kept
+    /// with its chosen mark (R58).
     private func refreshMirror(from card: ContactCard) async {
         do {
             guard let existing = try await contacts.fetch(id: contactId) else { return }
@@ -286,14 +310,15 @@ public final class EditContactViewModel {
                     phoneNumbers: updated.phoneNumbers,
                     emailAddresses: updated.emailAddresses,
                     preferredChannelValue: updated.preferredChannelValue,
-                    archivedAt: updated.archivedAt
+                    archivedAt: updated.archivedAt,
+                    channelChange: PreferredChannelChange(
+                        from: existing,
+                        channel: newChannel?.channel ?? existing.preferredChannel,
+                        value: newChannel?.value ?? updated.preferredChannelValue,
+                        chosen: newChannel == nil && existing.preferredChannelIsChosen
+                    )
                 )
             )
-            if let newChannel {
-                try await contacts.choosePreferredChannel(
-                    id: contactId, channel: newChannel.channel, value: newChannel.value, chosen: false
-                )
-            }
         } catch {
             Self.log.error("mirror write after save failed: \(String(describing: type(of: error)), privacy: .public)")
         }

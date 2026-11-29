@@ -2,8 +2,8 @@ import XCTest
 
 /// TF-09 (R13, R17): the Edit Contact form on the mock runtime. Saves go to
 /// the in-memory DEBUG writer, never the simulator's address book.
-/// `REGARDS_UI_TEST_CONTACTS_WRITE=denied` turns access off and `=fails`
-/// makes every save fail.
+/// `REGARDS_UI_TEST_CONTACTS_WRITE=denied` turns access off, `=fails`
+/// makes every save fail, and `=slow` holds every save for 4 seconds.
 extension ScreensAccessibilityTests {
 
     private static let contactName = "Leia Organa"
@@ -125,6 +125,34 @@ extension ScreensAccessibilityTests {
         XCTAssertEqual(firstName.value as? String, "Bail", "A failed save keeps the typed text.")
         XCTAssertTrue(save.exists, "Save stays so the user can try again.")
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
+    }
+
+    /// While a save runs, Close takes Cancel's place and leaves at once. The
+    /// save still lands, and Contact Detail stays on screen (R13).
+    @MainActor
+    func testEditContactCloseWhileSavingLeaves() throws {
+        let app = openEditContact(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "slow"])
+        assertEditForm(in: app, firstName: "Leia")
+        replaceText(in: app.textFields["edit-contact.field-first"], with: "Bail")
+
+        let save = app.navigationBars.buttons["edit-contact.save"]
+        XCTAssertTrue(waitUntilLiveAndHittable(save, timeout: 10))
+        save.tap()
+        let close = app.navigationBars.buttons["edit-contact.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 3), "A save in flight should offer Close.")
+        XCTAssertEqual(close.label, "Close")
+        XCTAssertTrue(close.isEnabled, "Close must work while the save runs.")
+        XCTAssertFalse(app.navigationBars.buttons["edit-contact.cancel"].exists, "Close replaces Cancel.")
+        close.tap()
+
+        let detail = app.descendants(matching: .any)["screen.contact-detail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 3), "Close should return to Contact Detail at once.")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "Close never asks to discard text that is saving.")
+        XCTAssertTrue(
+            app.staticTexts["Bail Organa"].waitForExistence(timeout: 15),
+            "The save should still land after Close."
+        )
+        XCTAssertTrue(detail.exists, "The finished save must not pop Contact Detail too.")
     }
 
     /// Add phone and Add email each add a row, and a typed number turns the

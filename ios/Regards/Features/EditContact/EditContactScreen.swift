@@ -5,7 +5,9 @@ import UIKit
 /// edits the first name, last name, phones and emails on the system card and
 /// shows the Regards-local notes read-only. Save appears only while the form
 /// holds a change. While it does, Cancel replaces Back and asks before
-/// dropping the change, so an escape route is always on screen (R13).
+/// dropping the change. While a save runs, Close replaces Cancel: it leaves
+/// without asking and the save finishes, so an escape route is always on
+/// screen (R13).
 public struct EditContactScreen: View {
     @Bindable var viewModel: EditContactViewModel
     /// Contact Detail's reload and announcement, run after a save.
@@ -28,13 +30,23 @@ public struct EditContactScreen: View {
             .accessibilityIdentifier("screen.edit-contact")
             .navigationTitle("Edit Contact")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(viewModel.isDirty)
+            .navigationBarBackButtonHidden(viewModel.replacesBack)
             .toolbar {
-                if viewModel.isDirty {
+                if viewModel.replacesBack {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Cancel") { showsDiscardAlert = true }
-                            .disabled(viewModel.isSaving)
-                            .accessibilityIdentifier("edit-contact.cancel")
+                        // Cancel's Discard could race the write, so a save in
+                        // flight offers Close, which leaves and lets it finish.
+                        if viewModel.isSaving {
+                            Button("Close") {
+                                viewModel.leaveDuringSave()
+                                dismiss()
+                            }
+                            .accessibilityHint("Your changes keep saving.")
+                            .accessibilityIdentifier("edit-contact.close")
+                        } else {
+                            Button("Cancel") { showsDiscardAlert = true }
+                                .accessibilityIdentifier("edit-contact.cancel")
+                        }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         // While locked, Save keeps its text and opens the
@@ -259,7 +271,8 @@ public struct EditContactScreen: View {
         guard viewModel.allowsChange() else { return }
         Task {
             guard await viewModel.save() else { return }
-            dismiss()
+            // Close already left; a second dismiss could pop Contact Detail.
+            if !viewModel.leftDuringSave { dismiss() }
             await onSaved()
         }
     }
