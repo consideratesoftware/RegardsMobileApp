@@ -121,4 +121,71 @@ struct ContactsSourceTests {
         // rather than leaking it past this test's return.
         _ = await ticksTask.value
     }
+
+    // MARK: - Birthday and dates (TF-12)
+
+    private static func components(
+        month: Int?, day: Int?, calendar: Calendar.Identifier? = .gregorian
+    ) -> NSDateComponents {
+        let parts = NSDateComponents()
+        if let month { parts.month = month }
+        if let day { parts.day = day }
+        if let calendar { parts.calendar = Calendar(identifier: calendar) }
+        return parts
+    }
+
+    /// Fails on old code: the contact had no birthday and no dates.
+    @Test("A contact maps its birthday and every dated entry with its kind and label")
+    func systemContactMapsBirthdayAndDates() {
+        let contact = CNMutableContact()
+        contact.givenName = "Leia"
+        contact.familyName = "Organa"
+        contact.birthday = DateComponents(month: 6, day: 12)
+        contact.dates = [
+            CNLabeledValue(label: CNLabelDateAnniversary, value: Self.components(month: 3, day: 4)),
+            CNLabeledValue(label: "Graduation", value: Self.components(month: 5, day: 20)),
+            CNLabeledValue(label: CNLabelOther, value: Self.components(month: 9, day: 1)),
+            CNLabeledValue(label: nil, value: Self.components(month: 2, day: 29)),
+        ]
+
+        let mapped = CNContactsSource.systemContact(from: contact)
+
+        #expect(mapped.birthday?.month == 6)
+        #expect(mapped.birthday?.day == 12)
+        #expect(mapped.dates == [
+            ContactDate(kind: .anniversary, monthDay: MonthDay(month: 3, day: 4)),
+            ContactDate(kind: .customOccasion, monthDay: MonthDay(month: 5, day: 20), label: "Graduation"),
+            ContactDate(kind: .customOccasion, monthDay: MonthDay(month: 9, day: 1)),
+            ContactDate(kind: .customOccasion, monthDay: MonthDay(month: 2, day: 29)),
+        ])
+    }
+
+    @Test("A birthday or date without a month and day, or in another calendar, is skipped")
+    func systemContactSkipsIncompleteAndNonGregorianDates() {
+        let contact = CNMutableContact()
+        contact.birthday = DateComponents(calendar: Calendar(identifier: .hebrew), month: 6, day: 12)
+        contact.dates = [
+            CNLabeledValue(label: CNLabelDateAnniversary, value: Self.components(month: 3, day: nil)),
+            CNLabeledValue(label: CNLabelOther, value: Self.components(month: nil, day: 4)),
+            CNLabeledValue(label: CNLabelOther, value: Self.components(month: 5, day: 5, calendar: .islamic)),
+            CNLabeledValue(label: CNLabelOther, value: Self.components(month: 7, day: 7, calendar: nil)),
+        ]
+
+        let mapped = CNContactsSource.systemContact(from: contact)
+
+        #expect(mapped.birthday == nil)
+        #expect(mapped.dates == [ContactDate(kind: .customOccasion, monthDay: MonthDay(month: 7, day: 7))])
+
+        let noDay = CNMutableContact()
+        noDay.birthday = DateComponents(month: 6)
+        #expect(CNContactsSource.systemContact(from: noDay).birthday == nil)
+    }
+
+    /// Fails on old code: the fetch asked for neither key, so reading either would throw.
+    @Test("The Contacts fetch asks for the birthday and dates keys")
+    func fetchKeysIncludeBirthdayAndDates() {
+        #expect(CNContactsSource.fetchKeys.contains(CNContactBirthdayKey))
+        #expect(CNContactsSource.fetchKeys.contains(CNContactDatesKey))
+        #expect(CNContactsSource.fetchKeys.contains(CNContactGivenNameKey))
+    }
 }

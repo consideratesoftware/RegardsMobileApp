@@ -23,7 +23,11 @@ public struct SystemContact: Sendable, Equatable {
     public let familyName: String
     public let phoneNumbers: [String]
     public let emailAddresses: [String]
+    /// Month and day are set, and the calendar is Gregorian or nil
+    /// (`CNContactsSource.systemContact(from:)` drops any other birthday).
     public let birthday: DateComponents?
+    /// The contact's other dates (anniversary and labelled dates), same rule.
+    public let dates: [ContactDate]
 
     public init(
         identifier: String,
@@ -31,7 +35,8 @@ public struct SystemContact: Sendable, Equatable {
         familyName: String,
         phoneNumbers: [String],
         emailAddresses: [String],
-        birthday: DateComponents? = nil
+        birthday: DateComponents? = nil,
+        dates: [ContactDate] = []
     ) {
         self.identifier = identifier
         self.givenName = givenName
@@ -39,11 +44,27 @@ public struct SystemContact: Sendable, Equatable {
         self.phoneNumbers = phoneNumbers
         self.emailAddresses = emailAddresses
         self.birthday = birthday
+        self.dates = dates
     }
 
     public var displayName: String {
         let parts = [givenName, familyName].filter { !$0.isEmpty }
         return parts.joined(separator: " ")
+    }
+}
+
+/// One dated entry of a contact (`CNContactDatesKey`), read for occasion
+/// reminders and never stored (§7). `kind` is `.anniversary` or
+/// `.customOccasion`; `label` is nil for an anniversary and an unlabelled date.
+public struct ContactDate: Sendable, Equatable {
+    public let kind: ReminderKind
+    public let monthDay: MonthDay
+    public let label: String?
+
+    public init(kind: ReminderKind, monthDay: MonthDay, label: String? = nil) {
+        self.kind = kind
+        self.monthDay = monthDay
+        self.label = label
     }
 }
 
@@ -184,14 +205,7 @@ public struct CNContactsSource: ContactsSource, @unchecked Sendable {
         // worker via `runOffCooperativePool` — instead of the calling
         // cooperative-pool thread — is safe and is the R25 fix: a large
         // address book no longer stalls other async work sharing the pool.
-        let keys: [any CNKeyDescriptor] = [
-            CNContactIdentifierKey,
-            CNContactGivenNameKey,
-            CNContactFamilyNameKey,
-            CNContactPhoneNumbersKey,
-            CNContactEmailAddressesKey,
-        ].map { $0 as any CNKeyDescriptor }
-        let request = CNContactFetchRequest(keysToFetch: keys)
+        let request = CNContactFetchRequest(keysToFetch: Self.fetchKeys.map { $0 as any CNKeyDescriptor })
         let box = UncheckedSendableBox((store: store, request: request))
         let enumerateOverride = self.enumerateOverride
         // The override check lives *inside* the closure `runOffCooperativePool`
@@ -203,15 +217,59 @@ public struct CNContactsSource: ContactsSource, @unchecked Sendable {
             if let enumerateOverride { return try enumerateOverride() }
             var results: [SystemContact] = []
             try box.value.store.enumerateContacts(with: box.value.request) { cn, _ in
-                results.append(SystemContact(
-                    identifier: cn.identifier,
-                    givenName: cn.givenName,
-                    familyName: cn.familyName,
-                    phoneNumbers: cn.phoneNumbers.map { $0.value.stringValue },
-                    emailAddresses: cn.emailAddresses.map { $0.value as String }))
+                results.append(Self.systemContact(from: cn))
             }
             return results
         }
+    }
+
+    /// Every key `fetchAllContacts()` reads. Birthday and dates feed the
+    /// occasion reminders (§9 "Annual recurrence"); none of them is stored.
+    static let fetchKeys: [String] = [
+        CNContactIdentifierKey,
+        CNContactGivenNameKey,
+        CNContactFamilyNameKey,
+        CNContactPhoneNumbersKey,
+        CNContactEmailAddressesKey,
+        CNContactBirthdayKey,
+        CNContactDatesKey,
+    ]
+
+    /// Maps a contact fetched with `fetchKeys`. A birthday or date without a
+    /// month and day, or in a non-Gregorian calendar, is dropped: the engine
+    /// schedules Gregorian month-days only.
+    static func systemContact(from cn: CNContact) -> SystemContact {
+        let birthday = cn.birthday.flatMap { monthDay(of: $0) == nil ? nil : $0 }
+        let dates = cn.dates.compactMap { labeled -> ContactDate? in
+            guard let monthDay = monthDay(of: labeled.value as DateComponents) else { return nil }
+            switch labeled.label {
+            case CNLabelDateAnniversary?:
+                return ContactDate(kind: .anniversary, monthDay: monthDay)
+            case nil, CNLabelOther?:
+                return ContactDate(kind: .customOccasion, monthDay: monthDay)
+            case let label?:
+                return ContactDate(
+                    kind: .customOccasion,
+                    monthDay: monthDay,
+                    label: CNLabeledValue<NSDateComponents>.localizedString(forLabel: label))
+            }
+        }
+        return SystemContact(
+            identifier: cn.identifier,
+            givenName: cn.givenName,
+            familyName: cn.familyName,
+            phoneNumbers: cn.phoneNumbers.map { $0.value.stringValue },
+            emailAddresses: cn.emailAddresses.map { $0.value as String },
+            birthday: birthday,
+            dates: dates)
+    }
+
+    /// The month-day of a Contacts date, or nil when it has no month or day
+    /// or names a calendar other than Gregorian.
+    static func monthDay(of components: DateComponents) -> MonthDay? {
+        if let calendar = components.calendar, calendar.identifier != .gregorian { return nil }
+        guard let month = components.month, let day = components.day else { return nil }
+        return MonthDay.make(month: month, day: day)
     }
 
     /// `@unchecked Sendable` because the `NSObjectProtocol` observer token
