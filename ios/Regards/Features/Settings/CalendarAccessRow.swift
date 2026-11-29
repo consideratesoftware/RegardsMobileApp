@@ -17,12 +17,18 @@ struct CalendarAccessRow: View {
                     Button {
                         Task { await viewModel.requestAccess() }
                     } label: {
-                        text(CalendarAccessViewModel.askTitle, CalendarAccessViewModel.askSubtitle)
+                        text(
+                            CalendarAccessViewModel.askTitle,
+                            CalendarAccessViewModel.askSubtitle,
+                            isBusy: viewModel.isRequesting
+                        )
                     }
                     .buttonStyle(.plain)
+                    .disabled(viewModel.isRequesting)
                     .accessibilityFocused(isFocused)
                     .accessibilityIdentifier("settings.calendar-access")
                     .accessibilityLabel(CalendarAccessViewModel.askTitle)
+                    .accessibilityValue(viewModel.isRequesting ? "Waiting" : "")
                     .accessibilityHint(CalendarAccessViewModel.askHint)
                 case .denied, .writeOnly:
                     Button {
@@ -73,7 +79,9 @@ struct CalendarAccessRow: View {
         }
     }
 
-    private func text(_ title: String, _ subtitle: String, showsArrow: Bool = false) -> some View {
+    private func text(
+        _ title: String, _ subtitle: String, showsArrow: Bool = false, isBusy: Bool = false
+    ) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -84,6 +92,11 @@ struct CalendarAccessRow: View {
                     .foregroundStyle(RegardsDS.muted)
             }
             Spacer()
+            if isBusy {
+                // The row's value says "Waiting", so the spinner is hidden.
+                ProgressView()
+                    .accessibilityHidden(true)
+            }
             if showsArrow {
                 Image(systemName: "arrow.up.forward.app")
                     .font(.footnote.weight(.semibold))

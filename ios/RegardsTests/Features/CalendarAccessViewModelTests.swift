@@ -139,6 +139,33 @@ struct CalendarAccessViewModelTests {
         #expect(probe.passCount == 0)
     }
 
+    /// A request waits behind a long Calendar read on the source's queue. Fails on old code, where the row had
+    /// no busy state to read (`isRequesting` was private).
+    @Test("A request shows busy until the source answers, and a second tap asks nothing")
+    func requestShowsBusyUntilTheSourceAnswers() async throws {
+        let source = FakeCalendarSource(status: .notDetermined, requestOutcome: .grant)
+        let gate = AsyncGate()
+        await source.holdNextRequest(on: gate)
+        let probe = Probe()
+        let viewModel = Self.viewModel(source, probe)
+        await viewModel.load()
+        #expect(!viewModel.isRequesting)
+
+        let first = Task { await viewModel.requestAccess() }
+        await gate.waitUntilArrived()
+
+        #expect(viewModel.isRequesting)
+        await viewModel.requestAccess()
+        #expect(await source.requestCount == 1)
+        #expect(viewModel.isRequesting)
+
+        await gate.open()
+        await first.value
+        #expect(!viewModel.isRequesting)
+        #expect(viewModel.status == .fullAccess)
+        #expect(probe.passCount == 1)
+    }
+
     private final class OpenedURLs {
         var urls: [URL] = []
     }
