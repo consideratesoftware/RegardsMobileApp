@@ -26,6 +26,13 @@ struct EditContactViewModelLockTests {
     private func loadedViewModel(
         _ scenario: DebugBilling.Scenario
     ) async throws -> (EditContactViewModel, FakeContactsWriter, EntitlementStore) {
+        let (viewModel, writer, store, _) = try await loadedViewModelAndRepositories(scenario)
+        return (viewModel, writer, store)
+    }
+
+    private func loadedViewModelAndRepositories(
+        _ scenario: DebugBilling.Scenario
+    ) async throws -> (EditContactViewModel, FakeContactsWriter, EntitlementStore, any ContactRepository) {
         let store = await lockedStore(scenario, now: Self.now).store
         let repositories = try RepositoryContractBackend.grdb.makeRepositories()
         try await repositories.contacts.upsert(Self.contact)
@@ -36,7 +43,7 @@ struct EditContactViewModelLockTests {
             entitlement: store
         )
         await viewModel.load()
-        return (viewModel, writer, store)
+        return (viewModel, writer, store, repositories.contacts)
     }
 
     @Test("A locked Save writes nothing, keeps the typing and asks for the paywall")
@@ -51,6 +58,21 @@ struct EditContactViewModelLockTests {
         #expect(viewModel.isDirty)
         #expect(viewModel.state == .form)
         #expect(store.isPaywallPresented)
+    }
+
+    @Test("A locked Save leaves the stored contact as it was")
+    func lockedSaveLeavesStoredContactUnchanged() async throws {
+        let (viewModel, _, _, contacts) = try await loadedViewModelAndRepositories(.ended)
+        viewModel.givenName = "Ben"
+        viewModel.familyName = "Solo"
+
+        #expect(await viewModel.save() == false)
+
+        let stored = try #require(try await contacts.fetch(id: Self.contact.id))
+        #expect(stored.displayName == "Leia Organa")
+        #expect(stored.cadenceDays == 14)
+        #expect(stored.preferredChannel == .sms)
+        #expect(stored.preferredChannelValue == Self.phone)
     }
 
     @Test("Trial and lifetime Save writes as before", arguments: [DebugBilling.Scenario.trial, .lifetime])

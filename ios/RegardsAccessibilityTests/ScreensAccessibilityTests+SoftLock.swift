@@ -51,7 +51,7 @@ extension ScreensAccessibilityTests {
         assertRowStillListed(name, in: app)
     }
 
-    /// Caught up, Log other and the 2 Change buttons each open the paywall,
+    /// Caught up, Snooze, Log other and the 2 Change buttons each open the paywall,
     /// and none opens its sheet or editor.
     @MainActor
     func testLockedContactDetailWritesOpenPaywall() {
@@ -60,6 +60,7 @@ extension ScreensAccessibilityTests {
         let detail = app.descendants(matching: .any)["screen.contact-detail"]
         let controls = [
             ("contact-detail.caught-up", "Caught up. Unlock to change."),
+            ("contact-detail.snooze", "Snooze 1 week. Unlock to change."),
             ("contact-detail.log-other", "Log other. Unlock to change."),
             ("contact-detail.window-change", "Change reminder window. Unlock to change."),
             ("contact-detail.channel-change", "Change preferred channel. Unlock to change."),
@@ -149,5 +150,46 @@ extension ScreensAccessibilityTests {
         }
         expectation(for: gone, evaluatedWith: nil)
         waitForExpectations(timeout: 10)
+    }
+
+    /// A cadence row's Caught up swipe shows the lock label, opens the paywall
+    /// and leaves the row in Upcoming.
+    @MainActor
+    func testLockedUpcomingCaughtUpOpensPaywall() {
+        let app = launchToOverdue(extraLaunchEnvironment: Self.endedEnvironment)
+        _ = waitForBanner(in: app)
+        navigateToTab(named: "Upcoming", from: "screen.overdue", to: "screen.upcoming", in: app)
+        let first = app.descendants(matching: .any)["upcoming.row"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        let rows = app.descendants(matching: .any).matching(identifier: "upcoming.row").allElementsBoundByIndex
+        guard let cadenceRow = rows.first(where: { !$0.label.contains(",") }) else {
+            XCTFail("Expected at least one cadence row in the Upcoming fixture.")
+            return
+        }
+        let name = cadenceRow.label.components(separatedBy: " at ").first ?? cadenceRow.label
+
+        revealLeadingSwipeAction(on: cadenceRow)
+        let label = "Mark \(name) caught up. Unlock to change."
+        let caughtUp = app.buttons.element(matching: NSPredicate(format: "label == %@", label))
+        XCTAssertTrue(waitUntilLiveAndHittable(caughtUp, timeout: 5), "Swiping right should reveal \(label)")
+        assertPaywallOpens(from: caughtUp, in: app, "A locked Upcoming Caught up should open the paywall.")
+        closePaywall(in: app)
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(identifier: "upcoming.row").allElementsBoundByIndex
+                .contains { $0.label.hasPrefix(name) },
+            "A locked Caught up must keep \(name) in Upcoming."
+        )
+    }
+
+    /// The paywall tells a locked user the app is read-only and why.
+    @MainActor
+    func testLockedPaywallSaysChangesNeedTheUnlock() {
+        let app = launchToOverdue(extraLaunchEnvironment: Self.endedEnvironment)
+        let banner = waitForBanner(in: app)
+        assertPaywallOpens(from: banner, in: app, "The banner should open the paywall.")
+        XCTAssertTrue(
+            app.staticTexts["After the trial, you can still see everything. Changes need the unlock."].exists,
+            "The paywall should say changes need the unlock."
+        )
     }
 }
