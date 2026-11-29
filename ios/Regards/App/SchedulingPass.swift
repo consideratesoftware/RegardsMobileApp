@@ -5,11 +5,11 @@ import Foundation
 /// the global window, per-contact overrides and the injected occasions;
 /// Snooze, `recordInteraction` and `regroup` write through the same lock.
 ///
-/// **Virtual merges (§7, TF-10).** A group with a face is one target: the face (its primary)
-/// gets the cadence row, anchored on the group's latest `lastInteractedAt` (`ContactGrouping.anchor`),
-/// and every occasion row of its family; an absorbed card gets none. `run(for:)` covers the card's
-/// whole group. A group change moves a target's anchor, earlier or later, with no
-/// interaction; `regroup`'s cycle carry keeps a fired cycle from notifying again.
+/// **Virtual merges (§7, TF-10).** A group with a face is one target: the face (its primary) gets the cadence
+/// row, anchored on the group's latest `lastInteractedAt` (`ContactGrouping.anchor`), and one occasion row
+/// per kind from its family (`occasions(of:from:grouping:)`); an absorbed card gets none. `run(for:)` covers
+/// the card's whole group. A group change moves a target's anchor, earlier or later, with no interaction;
+/// `regroup`'s cycle carry keeps a fired cycle from notifying again.
 ///
 /// **Derivation (§9).** A cadence row's `scheduledFor` is `nextAllowedSlot(max(now, overdueAt, snoozedUntil))`
 /// in the contact's effective window (`reminderWindowOverride ?? global`), moved past the day of any occasion

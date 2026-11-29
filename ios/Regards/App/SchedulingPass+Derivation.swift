@@ -100,22 +100,32 @@ extension SchedulingPass {
         return cards
     }
 
-    /// The occasions `target` is reminded of, under its own id. An absorbed card has none. A face has every
-    /// occasion of its family's active cards, untracked ones included; any other card has its own. Per kind,
-    /// a Contacts date anywhere in the family drops every Calendar date of that kind, so a member's Calendar
-    /// birthday never beats the face's Contacts one. `nearestOccurrences` then keeps 1 per kind, so cards
-    /// that share a birthday give 1 row.
+    /// The occasions `target` is reminded of, under its own id. An absorbed card has none; a card that stands
+    /// alone has its own. The face is reminded of one date per kind from its family's active cards, untracked
+    /// ones included. Per kind, a Contacts date anywhere in the family drops every Calendar date of that kind,
+    /// so a member's Calendar birthday never beats the face's Contacts one. Then the first card in family
+    /// order (the face, then display name, then id) with a date of that kind gives it, so a member's other
+    /// birthday is never reminded and the choice never depends on `now`. `nearestOccurrences` then keeps 1
+    /// per kind.
     static func occasions(
         of target: Contact,
         from all: [ContactOccasion],
         grouping: ContactGrouping?
     ) -> [ContactOccasion] {
         if grouping?.isAbsorbed(target.id) == true { return [] }
-        let family = Set(grouping?.family(of: target.id) ?? [target.id])
-        let found = all.filter { family.contains($0.contactId) }
+        let family = grouping?.family(of: target.id) ?? [target.id]
+        let members = Set(family)
+        let found = all.filter { members.contains($0.contactId) }
         let contactsKinds = Set(found.filter { $0.source == .contacts }.map(\.kind))
-        return found
-            .filter { $0.source == .contacts || !contactsKinds.contains($0.kind) }
+        let kept = found.filter { $0.source == .contacts || !contactsKinds.contains($0.kind) }
+        var owner: [ReminderKind: UUID] = [:]
+        for card in family {
+            for occasion in kept where occasion.contactId == card && owner[occasion.kind] == nil {
+                owner[occasion.kind] = card
+            }
+        }
+        return kept
+            .filter { owner[$0.kind] == $0.contactId }
             .map {
                 ContactOccasion(
                     contactId: target.id, kind: $0.kind, monthDay: $0.monthDay, label: $0.label, source: $0.source

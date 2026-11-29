@@ -3,9 +3,9 @@ import Testing
 @testable import Regards
 
 /// Occasions under virtual merges (TF-12, §7 "Scheduling under virtual merges", §9a): the face is reminded of
-/// every occasion of its family's active cards under its own id, an absorbed card gets none, and the occasion
-/// carry keeps a merge or unmerge from notifying an occurrence that already fired. Dates are New York local
-/// times (`PassFixture`); occasions fire at 09:00 and cadence slots open at 18:00.
+/// one date per kind from its family's active cards under its own id, an absorbed card gets none, and the
+/// occasion carry keeps a merge or unmerge from notifying an occurrence that already fired. Dates are New York
+/// local times (`PassFixture`); occasions fire at 09:00 and cadence slots open at 18:00.
 struct SchedulingPassGroupOccasionTests {
     static let june12 = MonthDay(month: 6, day: 12)
 
@@ -122,6 +122,77 @@ struct SchedulingPassGroupOccasionTests {
         let birthdays = try await fixture.repositories.reminders.fetchSchedule().reminders
             .filter { $0.kind == .birthday && ($0.contactId == face.id || $0.contactId == member.id) }
         #expect(birthdays.allSatisfy { $0.scheduledFor != PassFixture.at("2026-06-20 09:00") })
+    }
+
+    /// Fails on old code: on 12-31 the nearest family date, the member's 2027-01-05, became the face's row and
+    /// the group was reminded of a second birthday 6 days after the first.
+    @Test("A group keeps the face's birthday across a year rollover", arguments: RepositoryContractBackend.allCases)
+    func groupKeepsTheFacesBirthdayAcrossAYearRollover(backend: RepositoryContractBackend) async throws {
+        let entries = [
+            Entry(number: 1, monthDay: MonthDay(month: 12, day: 30)),
+            Entry(number: 2, monthDay: MonthDay(month: 1, day: 5)),
+        ]
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-12-20 10:00", occasions: try Self.source(entries), scheduling: true)
+        let face = try await fixture.addContact(1)
+        let member = try await fixture.addContact(2, cadenceDays: nil, lastInteracted: nil, tracked: false)
+        _ = try await fixture.mergeGroup(face, with: [member])
+        #expect(try await fixture.occasionRow(face, .birthday)?.scheduledFor == PassFixture.at("2026-12-30 09:00"))
+        let delivered = [PassFixture.requestId(face, .birthday)]
+        fixture.setNow("2026-12-30 09:30")
+        try await fixture.pass.runFull()
+        #expect(try await Self.birthdayDeliveries(fixture, face, member) == delivered)
+
+        fixture.setNow("2026-12-31 10:00")
+        try await fixture.pass.runFull()
+
+        #expect(try await fixture.occasionRow(face, .birthday)?.scheduledFor == PassFixture.at("2027-12-30 09:00"))
+        let january5 = PassFixture.at("2027-01-05 09:00")
+        let birthdays = try await fixture.repositories.reminders.fetchSchedule().reminders
+            .filter { $0.kind == .birthday && ($0.contactId == face.id || $0.contactId == member.id) }
+        #expect(birthdays.allSatisfy { $0.scheduledFor != january5 })
+        let requests = try await fixture.scheduleCalls(PassFixture.requestId(face, .birthday))
+            + fixture.scheduleCalls(PassFixture.requestId(member, .birthday))
+        #expect(requests.allSatisfy { $0.fireDate != january5 })
+        fixture.setNow("2027-01-05 09:30")
+        try await fixture.pass.runFull()
+        #expect(try await Self.birthdayDeliveries(fixture, face, member) == delivered)
+    }
+
+    /// The face has no birthday, so the first member by display name gives it, even when another member's date
+    /// is nearer. Fails on old code: the row landed on 06-20, the nearer date, then moved to 08-01 on 06-21.
+    @Test(
+        "A group with no face birthday takes the first member's date, whichever is nearer",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func groupWithNoFaceBirthdayTakesTheFirstMembersDateWhicheverIsNearer(
+        backend: RepositoryContractBackend
+    ) async throws {
+        let entries = [
+            Entry(number: 2, monthDay: MonthDay(month: 8, day: 1)),
+            Entry(number: 3, monthDay: MonthDay(month: 6, day: 20)),
+        ]
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-06-15 10:00", occasions: try Self.source(entries), scheduling: true)
+        let face = try await fixture.addContact(1)
+        let second = try await fixture.addContact(2, cadenceDays: nil, lastInteracted: nil, tracked: false)
+        let third = try await fixture.addContact(3, cadenceDays: nil, lastInteracted: nil, tracked: false)
+        _ = try await fixture.mergeGroup(face, with: [second, third])
+        let row = try #require(try await fixture.occasionRow(face, .birthday))
+        #expect(row.scheduledFor == PassFixture.at("2026-08-01 09:00"))
+        let birthdays = try await fixture.repositories.reminders.fetchSchedule().reminders
+            .filter { $0.kind == .birthday }
+        #expect(birthdays.allSatisfy { $0.scheduledFor != PassFixture.at("2026-06-20 09:00") })
+        let faceRequest = PassFixture.requestId(face, .birthday)
+        #expect(try await fixture.scheduleCalls(faceRequest).count == 1)
+
+        fixture.setNow("2026-06-21 10:00")
+        try await fixture.pass.runFull()
+
+        let after = try #require(try await fixture.occasionRow(face, .birthday))
+        #expect(after.id == row.id)
+        #expect(after.scheduledFor == row.scheduledFor)
+        #expect(try await fixture.scheduleCalls(faceRequest).count == 1)
     }
 
     // MARK: - The occasion carry
