@@ -18,6 +18,7 @@ extension RegardsTabRoot {
     ) -> StarterContactsViewModel {
         StarterContactsViewModel(
             contacts: runtime.environment.contacts,
+            groups: runtime.environment.groups,
             entitlement: entitlement,
             onSaved: { contactIds in
                 for contactId in contactIds {

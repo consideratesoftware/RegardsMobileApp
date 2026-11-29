@@ -288,6 +288,22 @@ struct SoftLockSettingsEditorTests {
         #expect(passes.runs == 1)
     }
 
+    @Test("The default channel factory passes the store, so a locked pick writes nothing")
+    func defaultChannelFactoryPassesTheStore() async throws {
+        let (runtime, contact) = try await Self.defaultChannelWorld()
+        let store = await lockedStore(.ended, now: MockRepositories.defaultNow).store
+        let viewModel = RegardsTabRoot.makeDefaultChannelViewModel(runtime: runtime, entitlement: store)
+        await viewModel.load()
+        let profileBefore = try await runtime.environment.profile.fetch()
+        let contactBefore = try await runtime.environment.contacts.fetch(id: contact.id)
+
+        #expect(await viewModel.choose(.email) == false)
+
+        #expect(try await runtime.environment.profile.fetch() == profileBefore)
+        #expect(try await runtime.environment.contacts.fetch(id: contact.id) == contactBefore)
+        #expect(store.isPaywallPresented)
+    }
+
     @Test(
         "A default channel pick writes as before during the trial, with lifetime and with no store",
         arguments: [DebugBilling.Scenario?.some(.trial), .some(.lifetime), nil]

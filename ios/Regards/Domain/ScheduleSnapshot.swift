@@ -14,10 +14,31 @@ public struct ScheduleSnapshot: Sendable, Equatable {
     public let reminders: [ScheduledReminder]
     /// The global window. Per-contact overrides travel on each `Contact`.
     public let window: ReminderWindow
+    /// Every virtual-merge group, ordered by `id` (TF-10).
+    public let groups: [ContactGroup]
+    /// Every card with a `contactGroupId`, tracked or not, archived or not,
+    /// ordered by `id`. An untracked or archived member's interactions still
+    /// count toward its group's anchor (§7); an archived one counts for
+    /// nothing else.
+    public let groupMembers: [Contact]
 
-    public init(contacts: [Contact], reminders: [ScheduledReminder], window: ReminderWindow) {
+    public init(
+        contacts: [Contact],
+        reminders: [ScheduledReminder],
+        window: ReminderWindow,
+        groups: [ContactGroup] = [],
+        groupMembers: [Contact] = []
+    ) {
         self.contacts = contacts
         self.reminders = reminders
         self.window = window
+        self.groups = groups
+        self.groupMembers = groupMembers
+    }
+
+    /// Face, family and anchor answers for this snapshot. Built on each
+    /// access, so a caller that asks many questions keeps one copy.
+    public var grouping: ContactGrouping {
+        ContactGrouping(groups: groups, cards: contacts + groupMembers)
     }
 }

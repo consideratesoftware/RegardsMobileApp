@@ -108,6 +108,50 @@ actor CountingReminderRepository: ReminderRepository {
     }
 }
 
+// MARK: - Counting contacts
+
+/// A `ContactRepository` that forwards every call to a real backend and counts
+/// `updateLastInteractedAt` calls, so a test can prove which pass calls move
+/// an interaction date (§9a "Interaction span", TF-10).
+actor CountingContactRepository: ContactRepository {
+    private let wrapped: any ContactRepository
+    private(set) var lastInteractedAtUpdates = 0
+
+    init(_ wrapped: any ContactRepository) {
+        self.wrapped = wrapped
+    }
+
+    func fetchAll() async throws -> [Contact] { try await wrapped.fetchAll() }
+    func fetchTracked() async throws -> [Contact] { try await wrapped.fetchTracked() }
+    func fetch(id: UUID) async throws -> Contact? { try await wrapped.fetch(id: id) }
+    func fetchMembers(ofGroup groupId: UUID) async throws -> [Contact] {
+        try await wrapped.fetchMembers(ofGroup: groupId)
+    }
+    func upsert(_ contact: Contact) async throws { try await wrapped.upsert(contact) }
+    func archive(id: UUID, at: Date) async throws { try await wrapped.archive(id: id, at: at) }
+    func observeTracked() async -> AsyncStream<[Contact]> { await wrapped.observeTracked() }
+    func updateReconciledFields(id: UUID, fields: ReconciledContactFields) async throws {
+        try await wrapped.updateReconciledFields(id: id, fields: fields)
+    }
+    func updateLastInteractedAt(id: UUID, at date: Date) async throws -> Bool {
+        lastInteractedAtUpdates += 1
+        return try await wrapped.updateLastInteractedAt(id: id, at: date)
+    }
+    func updateReminderWindowOverride(id: UUID, window: ReminderWindow?) async throws -> Bool {
+        try await wrapped.updateReminderWindowOverride(id: id, window: window)
+    }
+    func updateTracking(id: UUID, cadenceDays: Int?) async throws -> Bool {
+        try await wrapped.updateTracking(id: id, cadenceDays: cadenceDays)
+    }
+    func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) async throws -> Bool {
+        try await wrapped.updatePreferredChannel(id: id, expected: expected, channel: channel, value: value)
+    }
+    func choosePreferredChannel(id: UUID, channel: Channel, value: String, chosen: Bool) async throws -> Bool {
+        try await wrapped.choosePreferredChannel(id: id, channel: channel, value: value, chosen: chosen)
+    }
+    func fetchAllWithDiagnostics() async throws -> ContactFetchReport { try await wrapped.fetchAllWithDiagnostics() }
+}
+
 // MARK: - Pass fixture
 
 /// One `SchedulingPass` over a real backend (GRDB or the seeded mock), a
@@ -122,11 +166,13 @@ actor CountingReminderRepository: ReminderRepository {
 /// `scheduling: true` hands the pass a `ScriptedNotifications` (authorized) as
 /// `notifications`, on `notificationClock` or else the pass clock. The fake's
 /// clock is the instant iOS reads at each add. Otherwise the pass makes no OS calls.
+/// The pass reads contacts through `contactWrites`, which counts interaction-date moves.
 struct PassFixture {
     static let zone = "America/New_York"
 
     let repositories: RepositoryContractRepositories
     let reminders: CountingReminderRepository
+    let contactWrites: CountingContactRepository
     let clock: MutableClock
     let pass: SchedulingPass
     let notifications: ScriptedNotifications?
@@ -150,13 +196,15 @@ struct PassFixture {
         let notifications = scheduling
             ? ScriptedNotifications(status: .authorized, clock: notificationClock ?? { clock.now() })
             : nil
+        let contactWrites = CountingContactRepository(repositories.contacts)
         self.repositories = repositories
         self.reminders = reminders
+        self.contactWrites = contactWrites
         self.clock = clock
         self.notifications = notifications
         self.pass = SchedulingPass(
             reminders: reminders,
-            contacts: repositories.contacts,
+            contacts: contactWrites,
             interactions: interactions ?? repositories.interactions,
             window: repositories.window,
             occasions: occasions,

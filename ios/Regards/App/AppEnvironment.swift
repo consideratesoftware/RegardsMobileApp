@@ -33,14 +33,16 @@ public struct AppEnvironment: Sendable {
         window: ReminderWindow = MockRepositories.defaultWindow,
         includeDuplicateFixture: Bool = false,
         seedCorruptRow: Bool = false,
-        seedZeroCapacityContact: Bool = false
+        seedZeroCapacityContact: Bool = false,
+        includeMergedFixture: Bool = false
     ) -> AppEnvironment {
         let mocks = MockRepositories(
             now: now,
             window: window,
             includeDuplicateFixture: includeDuplicateFixture,
             seedCorruptRow: seedCorruptRow,
-            seedZeroCapacityContact: seedZeroCapacityContact
+            seedZeroCapacityContact: seedZeroCapacityContact,
+            includeMergedFixture: includeMergedFixture
         )
         return AppEnvironment(
             contacts: mocks.contacts,
@@ -100,6 +102,7 @@ public struct AppRuntime: Sendable {
         includeDuplicateFixture: Bool = false,
         seedCorruptRow: Bool = false,
         seedZeroCapacityContact: Bool = false,
+        includeMergedFixture: Bool = false,
         notifications: (any NotificationScheduling)? = nil
     ) -> AppRuntime {
         let now = MockRepositories.defaultNow
@@ -110,7 +113,8 @@ public struct AppRuntime: Sendable {
                 window: window,
                 includeDuplicateFixture: includeDuplicateFixture,
                 seedCorruptRow: seedCorruptRow,
-                seedZeroCapacityContact: seedZeroCapacityContact
+                seedZeroCapacityContact: seedZeroCapacityContact,
+                includeMergedFixture: includeMergedFixture
             ),
             window: window,
             userCalendar: calendar(for: .current),

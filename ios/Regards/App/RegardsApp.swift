@@ -198,19 +198,15 @@ struct RegardsTabRoot: View {
             initialValue: Self.makeUpcomingViewModel(runtime: runtime, entitlement: entitlement)
         )
         self._mergeDuplicatesVM = State(
-            initialValue: MergeDuplicatesViewModel(contacts: runtime.environment.contacts)
+            initialValue: Self.makeMergeDuplicatesViewModel(runtime: runtime, entitlement: entitlement)
         )
         self._notificationPermissionVM = State(
             initialValue: notifications.map { NotificationPermissionViewModel(notifications: $0) }
         )
         self._contactsAccessVM = State(initialValue: contactsAccess)
         self._defaultChannelVM = State(
-            initialValue: DefaultChannelViewModel(
-                profile: runtime.environment.profile,
-                contacts: runtime.environment.contacts,
-                reschedule: { try await runtime.scheduler.runFull() },
-                waitForReconciliation: waitForReconciliation,
-                entitlement: entitlement
+            initialValue: Self.makeDefaultChannelViewModel(
+                runtime: runtime, waitForReconciliation: waitForReconciliation, entitlement: entitlement
             )
         )
         self._entitlement = State(initialValue: entitlement)

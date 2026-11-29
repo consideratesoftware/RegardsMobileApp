@@ -278,14 +278,6 @@ public extension ContactRepository {
     }
 }
 
-public protocol ContactGroupRepository: Sendable {
-    func fetchAll() async throws -> [ContactGroup]
-    func fetch(id: UUID) async throws -> ContactGroup?
-    func upsert(_ group: ContactGroup) async throws
-    /// Deletes the virtual group and clears `contactGroupId` on every member.
-    func delete(id: UUID) async throws
-}
-
 public protocol ReminderRepository: Sendable {
     /// Pending reminders ordered by `scheduledFor`, then `id`, ascending.
     func fetchAllPending() async throws -> [ScheduledReminder]

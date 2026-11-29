@@ -123,6 +123,10 @@ extension AppLaunchCoordinator {
             defaultChannel: await Self.storedDefaultChannel(runtime),
             clock: dependencies.clock
         )
+        // TF-10: an archive or unarchive can hand a group's face to another card, so the carry
+        // compares against this read once the reconcile is done. `try?`: a failed read skips the
+        // carry only, and the pass after the reconcile reads the same store, so it most likely fails too.
+        let before = try? await runtime.environment.reminders.fetchSchedule()
         do {
             let result = try await reconciler.reconcile(previouslyMissingRefs: previouslyMissingContactRefs)
             previouslyMissingContactRefs = result.missingRefs
@@ -137,6 +141,15 @@ extension AppLaunchCoordinator {
             // later pass's coincidentally-overlapping miss.
             previouslyMissingContactRefs = [:]
             Self.reconciliationLog.error("reconciliation failed: \(error, privacy: .private)")
+        }
+        if let before {
+            do {
+                try await runtime.scheduler.carryCycles(since: before)
+            } catch {
+                // The type only: an error can carry row or contact values.
+                let errorType = String(describing: type(of: error))
+                Self.reconciliationLog.error("cycle carry after a reconcile failed: \(errorType, privacy: .public)")
+            }
         }
         // Round 11: persist after *every* pass, success or failure alike —
         // both branches above already updated the in-memory map to

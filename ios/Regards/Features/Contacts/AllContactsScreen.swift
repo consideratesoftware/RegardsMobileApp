@@ -144,6 +144,11 @@ public struct AllContactsScreen: View {
                             contactRow(contact)
                         }
                         .buttonStyle(.plain)
+                        // A plain id for a merged row, so a UI test waits on
+                        // it instead of a label predicate (TF-10).
+                        .accessibilityIdentifier(
+                            viewModel.mergedContactIds.contains(contact.id) ? "contacts.merged-row" : "contacts.row"
+                        )
                         .regardsContactTransitionSource(id: contact.id)
                         if contact.id != visibleContacts.last?.id { Hair(inset: 72) }
                     }
@@ -220,9 +225,15 @@ public struct AllContactsScreen: View {
             Avatar(name: contact.displayName, size: 40,
                    hasAccentRing: contact.priorityTier == .innerCircle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(contact.displayName)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(RegardsDS.ink)
+                HStack(spacing: 6) {
+                    Text(contact.displayName)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(RegardsDS.ink)
+                    // The row's combined label then reads "<name>, merged" (TF-10).
+                    if viewModel.mergedContactIds.contains(contact.id) {
+                        RegardsTag("merged")
+                    }
+                }
                 // No empty footnote when a contact has neither segment.
                 if !subtitle.isEmpty {
                     Text(subtitle)

@@ -120,6 +120,15 @@ struct ContactGroupRecord: Codable, FetchableRecord, PersistableRecord {
     }
 }
 
+/// One skipped duplicate suggestion (schema v7, TF-10). `pairKey` is the 2
+/// local contact ids, sorted and joined by "|".
+struct DismissedDuplicatePairRecord: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "DismissedDuplicatePair"
+
+    var pairKey: String
+    var dismissedAt: Int
+}
+
 struct ScheduledReminderRecord: Codable, FetchableRecord, PersistableRecord {
     static let databaseTableName = "ScheduledReminder"
 

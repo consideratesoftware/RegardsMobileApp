@@ -12,6 +12,32 @@ extension ContactDetailScreen {
 
     // MARK: - Cards
 
+    func hero(contact: Contact) -> some View {
+        VStack(spacing: 12) {
+            Avatar(name: contact.displayName, size: 88,
+                   hasAccentRing: contact.priorityTier == .innerCircle)
+                .padding(.top, 16)
+            Text(contact.displayName)
+                .font(.system(.title, weight: .bold))
+                .foregroundStyle(RegardsDS.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(viewModel.priorityLabel)
+                .font(RegardsFont.serifItalic(.body))
+                .foregroundStyle(RegardsDS.muted)
+            // Static text, no control (TF-10, §10 item 4). Unmerge lives on
+            // Merge Duplicates.
+            if let merged = viewModel.mergedWithText {
+                Text(merged)
+                    .font(.footnote)
+                    .foregroundStyle(RegardsDS.muted)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                    .accessibilityIdentifier("contact-detail.merged-with")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     func cadenceCard(contact: Contact) -> some View {
         VStack(spacing: 0) {
             SectionHeader("Cadence")

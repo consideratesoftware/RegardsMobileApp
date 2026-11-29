@@ -27,6 +27,9 @@ public enum RegardsSchema {
         m.registerMigration("v6") { db in
             try migrateToV6(db)
         }
+        m.registerMigration("v7") { db in
+            try migrateToV7(db)
+        }
         return m
     }
 
@@ -114,6 +117,19 @@ public enum RegardsSchema {
     private static func migrateToV6(_ db: Database) throws {
         try db.alter(table: "Contact") { t in
             t.add(column: "preferredChannelChosen", .boolean).notNull().defaults(to: false)
+        }
+    }
+
+    // MARK: - v7 tables
+
+    /// TF-10: `DismissedDuplicatePair` keeps each duplicate suggestion the
+    /// user skipped in Merge Duplicates, so it doesn't come back. `pairKey`
+    /// is the 2 local contact ids, sorted and joined by "|". It holds no
+    /// contact data.
+    private static func migrateToV7(_ db: Database) throws {
+        try db.create(table: "DismissedDuplicatePair") { t in
+            t.column("pairKey", .text).notNull().primaryKey()
+            t.column("dismissedAt", .integer).notNull()
         }
     }
 

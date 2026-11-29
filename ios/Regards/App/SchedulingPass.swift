@@ -3,7 +3,13 @@ import Foundation
 /// The sole writer of `ScheduledReminder` rows (§9a, decision #36).
 /// `runFull()` and `run(for:)` derive every pending row from the contacts,
 /// the global window, per-contact overrides and the injected occasions;
-/// Snooze and `recordInteraction` write through the same lock.
+/// Snooze, `recordInteraction` and `regroup` write through the same lock.
+///
+/// **Virtual merges (§7, TF-10).** A group with a face is one target: the face (its primary)
+/// gets the cadence row, anchored on the latest `lastInteractedAt` across the group
+/// (`ContactGrouping.anchor`), and an absorbed card gets none. `run(for:)` covers the card's
+/// whole group. A group change moves a target's anchor, earlier or later, with no
+/// interaction; `regroup`'s cycle carry keeps a fired cycle from notifying again.
 ///
 /// **Derivation (§9).** A cadence row's `scheduledFor` is
 /// `nextAllowedSlot(max(now, overdueAt, snoozedUntil))` in the contact's
@@ -69,7 +75,7 @@ public actor SchedulingPass {
 
     /// Suspends until no other mutation is in flight. Always pair with
     /// `unlock` via `defer`.
-    private func lock() async {
+    func lock() async {
         guard isBusy else {
             isBusy = true
             return
@@ -79,7 +85,7 @@ public actor SchedulingPass {
         // on our behalf here and no third caller can slip in between.
     }
 
-    private func unlock() {
+    func unlock() {
         guard !lockWaiters.isEmpty else {
             isBusy = false
             return
@@ -128,7 +134,7 @@ public actor SchedulingPass {
 
     /// One `now` for the whole run: the rows are derived with it and every OS call of the sync uses it.
     /// The sync runs when the derivation throws too, so a row written fired before the throw is delivered.
-    private func reschedule(only contactId: UUID?) async throws {
+    func reschedule(only contactId: UUID?) async throws {
         let now = clock()
         var delivering: [ScheduledReminder] = []
         do {
@@ -140,8 +146,9 @@ public actor SchedulingPass {
         await syncNotifications(now: now, delivering: delivering)
     }
 
-    /// A contact this run covers: every tracked, active contact in the snapshot, or only `contactId` if
-    /// it is one. Marks its due pending rows fired, writes its rows, cancels pending rows it shouldn't have.
+    /// A contact this run covers: every tracked, active contact in the snapshot, or only those in `contactId`'s
+    /// group family (`ContactGrouping.family`). Marks its due pending rows fired, writes its rows, and cancels
+    /// pending rows it shouldn't have.
     /// `delivering` collects each row this call wrote fired as a new delivery (`isNewDelivery`).
     private func deriveRows(only contactId: UUID?, now: Date, delivering: inout [ScheduledReminder]) async throws {
         // One read holds the contacts, the pending and fired rows, and the
@@ -150,7 +157,9 @@ public actor SchedulingPass {
         let snapshot = try await reminders.fetchSchedule()
         let context = Context(now: now, global: snapshot.window)
         let (global, calendar) = (context.global, context.calendar)
-        let targets = snapshot.contacts.filter { contactId == nil || $0.id == contactId }
+        let grouping = snapshot.grouping
+        let scope = contactId.map { Set(grouping.family(of: $0)) }
+        let targets = snapshot.contacts.filter { scope?.contains($0.id) ?? true }
         let targetIds = Set(targets.map(\.id))
         // §9 "Notification fired": a due covered pending row counts as delivered and is marked fired, and a
         // due row this call writes is written fired, so after a run returns no covered pending row is due.
@@ -209,13 +218,15 @@ public actor SchedulingPass {
                 }
             }
 
-            guard contact.isCadenceEligible, let cadenceDays = contact.cadenceDays else {
+            // An absorbed card's pending row is cancelled below; its fired row stays as history.
+            guard contact.isCadenceEligible, !grouping.isAbsorbed(contact.id),
+                  let cadenceDays = contact.cadenceDays else {
                 zeroCapacityContactIds.remove(contact.id)
                 continue
             }
             let id = Self.reminderID(contactId: contact.id, kind: .cadence)
             let existing = existingById[id]
-            let anchor = contact.lastInteractedAt ?? contact.createdAt
+            let anchor = grouping.anchor(of: contact)
             let overdueAt = anchor.addingTimeInterval(TimeInterval(cadenceDays) * 86_400)
             // The floor governs only while its slot is still ahead; once that
             // slot has started the snooze is spent.
@@ -281,8 +292,9 @@ public actor SchedulingPass {
         }
         try await sweepOrphans(snapshotContactIds: Set(snapshot.contacts.map(\.id)), only: contactId, now: now)
 
-        if let contactId {
-            zeroCapacityContactIds.remove(contactId)
+        if let scope {
+            // `family(of:)` always holds `contactId`, so a contact the snapshot lacks is cleared too.
+            zeroCapacityContactIds.subtract(scope)
             zeroCapacityContactIds.formUnion(zeroCapacity)
         } else {
             zeroCapacityContactIds = zeroCapacity
@@ -323,7 +335,8 @@ public actor SchedulingPass {
 
     // MARK: - Snooze and caught up
 
-    /// Snooze 1 week (decision #31, owner ruling 1): the floor is the tap time
+    /// Snooze 1 week (decision #31, owner ruling 1) on the card's group face (TF-10), with
+    /// the group anchor, so a member's Snooze snoozes the group row. The floor is the tap time
     /// plus 7 calendar days in the global window's timezone, and
     /// `scheduledFor` is that floor resolved into the contact's effective
     /// window by the same derivation `runFull()` uses, so the next run
@@ -342,9 +355,12 @@ public actor SchedulingPass {
     public func snooze(contactId: UUID) async throws -> Bool {
         await lock()
         defer { unlock() }
-        // `try?`: a failed read refuses like an ineligible contact, and the
-        // caller learns it from the `false` return.
-        guard let contact = try? await contacts.fetch(id: contactId), contact.isCadenceEligible,
+        // `try?` twice. A failed snapshot read falls back to the card alone, as if ungrouped; a
+        // wrong id's row is cancelled by the next run. A failed contact read refuses like an
+        // ineligible contact, and the caller learns it from the `false` return.
+        let grouping = try? await reminders.fetchSchedule().grouping
+        let target = grouping?.faceId(of: contactId) ?? contactId
+        guard let contact = try? await contacts.fetch(id: target), contact.isCadenceEligible,
               let cadenceDays = contact.cadenceDays else { return false }
         let global = try await window.fetchGlobal()
         let context = Context(now: clock(), global: global)
@@ -354,10 +370,10 @@ public actor SchedulingPass {
         // stored floor to the same slot this write does.
         let floor = Date(timeIntervalSince1970: week.timeIntervalSince1970.rounded(.down))
         let occurrences = Self.nearestOccurrences(
-            of: await occasions([contact]).filter { $0.contactId == contactId },
+            of: await occasions([contact]).filter { $0.contactId == target },
             context: context
         )
-        let anchor = contact.lastInteractedAt ?? contact.createdAt
+        let anchor = grouping?.anchor(of: contact) ?? contact.lastInteractedAt ?? contact.createdAt
         let overdueAt = anchor.addingTimeInterval(TimeInterval(cadenceDays) * 86_400)
         guard let slot = Self.cadenceSlot(
             overdueAt: overdueAt,
@@ -369,11 +385,11 @@ public actor SchedulingPass {
             return false
         }
         try await reminders.upsert(ScheduledReminder(
-            id: Self.reminderID(contactId: contactId, kind: .cadence),
-            contactId: contactId,
+            id: Self.reminderID(contactId: target, kind: .cadence),
+            contactId: target,
             kind: .cadence,
             scheduledFor: slot,
-            osNotificationId: Self.notificationId(contactId: contactId, kind: .cadence),
+            osNotificationId: Self.notificationId(contactId: target, kind: .cadence),
             state: .pending,
             snoozedUntil: floor,
             // The run stores this too, so it doesn't rewrite a snoozed row.
@@ -385,7 +401,9 @@ public actor SchedulingPass {
     }
 
     /// Caught up and Log other (§9 re-evaluation triggers, R60) in one lock
-    /// span: `.pending` or `.fired` to `.userCaughtUp` on the cadence row (a
+    /// span. For a grouped card, the row and the reschedule are its group
+    /// face's and the log is the card's own (TF-10, MUST 2):
+    /// `.pending` or `.fired` to `.userCaughtUp` on the cadence row (a
     /// compare-and-set, never an insert, R59), log through
     /// `InteractionLogging`, then `reschedule(only:)`, never `run(for:)`,
     /// which would wait on this lock. The transition comes first so every
@@ -402,11 +420,15 @@ public actor SchedulingPass {
     public func recordInteraction(contactId: UUID, _ interaction: Interaction) async throws -> Bool {
         await lock()
         defer { unlock() }
-        let cadenceId = Self.reminderID(contactId: contactId, kind: .cadence)
+        // `try?`: a failed read falls back to the card itself, and the reschedule then fails as it would have.
+        let target = (try? await reminders.fetchSchedule().grouping.faceId(of: contactId)) ?? contactId
+        let cadenceId = Self.reminderID(contactId: target, kind: .cadence)
         // Invariant: only this span moves `lastInteractedAt`, after clearing the row, so every fired cadence row was
         // derived after that move (its slot can precede it on a 25-hour day). The hold never keeps an answered row.
         // So a fired row's `firedCycle` and the current `overdueAt` share an anchor and differ only by a cadence
-        // edit. The hold's `firedCycle >= overdueAt` relies on this to cover a shorter cadence.
+        // edit. The hold's `firedCycle >= overdueAt` relies on this to cover a shorter cadence. A group change
+        // (`regroup`) moves a target's anchor with no interaction, earlier or later. The hold alone can't tell
+        // that cycle's rows apart; `regroup`'s cycle carry is what keeps a fired cycle from notifying again.
         var clearedFrom: ReminderState?
         if try await reminders.transitionState(id: cadenceId, from: .pending, to: .userCaughtUp) {
             clearedFrom = .pending
@@ -438,28 +460,12 @@ public actor SchedulingPass {
             throw error
         }
         do {
-            try await reschedule(only: contactId)
+            try await reschedule(only: target)
         } catch {
             let errorType = String(describing: type(of: error))
             Self.log.error("reschedule after an interaction failed: \(errorType, privacy: .public)")
         }
         return true
-    }
-
-    /// The active snooze's resolved instant for Contact Detail (R56): the
-    /// pending cadence row's `scheduledFor` when it carries a floor and is
-    /// still ahead, so the screen and Overdue agree, else `nil` (a spent floor
-    /// stays on its fired row). `.max()` so a stray row can't win by order.
-    /// It reads the snapshot, as `nextReminderDate` does, so an undecodable
-    /// row elsewhere can't fail the read (GRDB's `fetchPending` throws on
-    /// one). The snapshot carries fired rows too, hence the state filter.
-    public func pendingSnoozeDate(contactId: UUID) async throws -> Date? {
-        let now = clock()
-        return try await reminders.fetchSchedule().reminders
-            .filter { $0.contactId == contactId && $0.kind == .cadence && $0.state == .pending }
-            .filter { $0.snoozedUntil != nil && $0.scheduledFor > now }
-            .map(\.scheduledFor)
-            .max()
     }
 }
 
@@ -467,7 +473,7 @@ public actor SchedulingPass {
 
 // An extension only to keep the actor body under `type_body_length`.
 extension SchedulingPass {
-    private static func notificationId(contactId: UUID, kind: ReminderKind) -> String {
+    static func notificationId(contactId: UUID, kind: ReminderKind) -> String {
         "contact-\(contactId.uuidString)-\(kind.rawValue)"
     }
 

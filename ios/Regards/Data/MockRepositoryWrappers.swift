@@ -65,6 +65,11 @@ struct MockContactGroupRepository: ContactGroupRepository {
     func fetch(id: UUID) async throws -> ContactGroup? { await store.group(id: id) }
     func upsert(_ group: ContactGroup) async throws { try await store.upsertGroup(group) }
     func delete(id: UUID) async throws { await store.deleteGroup(id: id) }
+    func merge(_ group: ContactGroup, memberIds: [UUID]) async throws {
+        try await store.merge(group, memberIds: memberIds)
+    }
+    func dismissedPairKeys() async throws -> Set<String> { await store.dismissedPairKeys() }
+    func dismissPair(_ pairKey: String, at date: Date) async throws { await store.dismissPair(pairKey, at: date) }
 }
 
 struct MockReminderRepository: ReminderRepository {

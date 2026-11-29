@@ -35,6 +35,40 @@ struct GRDBContactGroupRepository: ContactGroupRepository {
             _ = try ContactGroupRecord.deleteOne(db, key: id.uuidString)
         }
     }
+
+    /// One write transaction: a throw rolls back the group row and every
+    /// member update, so a refused merge writes nothing.
+    func merge(_ group: ContactGroup, memberIds: [UUID]) async throws {
+        let ids = Set(memberIds).map(\.uuidString)
+        guard ids.count >= 2, ids.contains(group.primaryContactId.uuidString) else {
+            throw ContactGroupWriteError.memberUnavailable
+        }
+        let record = ContactGroupRecord(from: group)
+        try await dbQueue.write { db in
+            let active = try ContactRecord
+                .filter(ids.contains(Column("id")) && Column("archivedAt") == nil)
+                .fetchCount(db)
+            guard active == ids.count else { throw ContactGroupWriteError.memberUnavailable }
+            try record.save(db)
+            try ContactRecord
+                .filter(ids.contains(Column("id")))
+                .updateAll(db, Column("contactGroupId").set(to: group.id.uuidString))
+        }
+    }
+
+    func dismissedPairKeys() async throws -> Set<String> {
+        try await dbQueue.read { db in
+            Set(try String.fetchAll(db, sql: "SELECT pairKey FROM DismissedDuplicatePair"))
+        }
+    }
+
+    func dismissPair(_ pairKey: String, at date: Date) async throws {
+        try await dbQueue.write { db in
+            try db.execute(
+                sql: "INSERT OR IGNORE INTO DismissedDuplicatePair (pairKey, dismissedAt) VALUES (?, ?)",
+                arguments: [pairKey, Int(date.timeIntervalSince1970)])
+        }
+    }
 }
 
 struct GRDBReminderRepository: ReminderRepository {
@@ -143,7 +177,24 @@ struct GRDBReminderRepository: ReminderRepository {
         guard let window = try ReminderWindowRecord.fetchOne(db, key: 1) else {
             throw DataError.notFound
         }
-        return ScheduleSnapshot(contacts: contacts, reminders: reminders, window: try window.toDomain())
+        // TF-10: groups and their cards, tracked or not, archived or not
+        // (an archived card's interactions still count toward its group's
+        // anchor), with the same per-row `try?` tolerance as the contacts
+        // above. Reading them here puts ContactGroup in the observed region,
+        // so a group write emits.
+        let groups = try ContactGroupRecord
+            .order(Column("id"))
+            .fetchAll(db)
+            .compactMap { try? $0.toDomain() }
+        let groupMembers = try ContactRecord
+            .filter(Column("contactGroupId") != nil)
+            .order(Column("id"))
+            .fetchAll(db)
+            .compactMap { try? $0.toDomain() }
+        return ScheduleSnapshot(
+            contacts: contacts, reminders: reminders, window: try window.toDomain(),
+            groups: groups, groupMembers: groupMembers
+        )
     }
 }
 

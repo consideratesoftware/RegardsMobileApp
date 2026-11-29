@@ -16,6 +16,9 @@ public struct ContactDetailScreen: View {
     // Not `private`: the Cadence card's Change button lives in `+Cards`.
     @State var windowEditor: ReminderWindowsViewModel?
     @State private var showsLogOtherChannelPicker = false
+    // "Edit which card?" (TF-10); the picked card's editor opens once the sheet is gone.
+    @State private var showsEditCardChoice = false
+    @State private var pickedEditCardId: UUID?
     // A pick in the Log other or channel sheet after the trial ended while
     // the sheet was open. The paywall opens once the sheet is gone, because
     // the tab root can't present it over this screen's sheet.
@@ -175,11 +178,22 @@ public struct ContactDetailScreen: View {
                 )
             }
         }
+        .sheet(isPresented: $showsEditCardChoice, onDismiss: openPickedEditCard) {
+            EditCardChoiceSheet(
+                choices: viewModel.editChoices,
+                onSelect: { pickedEditCardId = $0; showsEditCardChoice = false },
+                onCancel: { showsEditCardChoice = false }
+            )
+        }
         .toolbar {
             if viewModel.contact != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        if let contact = viewModel.contact { editor = makeEditor(contact) }
+                        if !viewModel.editChoices.isEmpty {
+                            showsEditCardChoice = true
+                        } else if let contact = viewModel.contact {
+                            editor = makeEditor(contact)
+                        }
                     } label: {
                         Text("Edit")
                             .foregroundStyle(RegardsDS.accentInk)
@@ -215,6 +229,13 @@ extension ContactDetailScreen {
         return ChannelAction.openedAnnouncement(channel: contact.preferredChannel, name: contact.displayName)
     }
 
+    /// Pushes the editor for the card picked in "Edit which card?".
+    private func openPickedEditCard() {
+        guard let id = pickedEditCardId else { return }
+        pickedEditCardId = nil
+        if let card = viewModel.cards.first(where: { $0.id == id }) { editor = makeEditor(card) }
+    }
+
     /// Opens the paywall that a locked sheet pick owes, once the sheet is gone.
     private func presentOwedPaywall() {
         guard paywallOwed else { return }
@@ -234,22 +255,6 @@ extension ContactDetailScreen {
     // Moved out of the struct body for SwiftLint's type_body_length — a
     // `private extension` in the same file has the same visibility as a
     // `private` struct member, so this is a pure move.
-
-    func hero(contact: Contact) -> some View {
-        VStack(spacing: 12) {
-            Avatar(name: contact.displayName, size: 88,
-                   hasAccentRing: contact.priorityTier == .innerCircle)
-                .padding(.top, 16)
-            Text(contact.displayName)
-                .font(.system(.title, weight: .bold))
-                .foregroundStyle(RegardsDS.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(viewModel.priorityLabel)
-                .font(RegardsFont.serifItalic(.body))
-                .foregroundStyle(RegardsDS.muted)
-        }
-        .frame(maxWidth: .infinity)
-    }
 
     func primaryCTA(contact: Contact) -> some View {
         Button {
