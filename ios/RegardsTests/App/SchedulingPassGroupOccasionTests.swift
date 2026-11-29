@@ -195,6 +195,29 @@ struct SchedulingPassGroupOccasionTests {
         #expect(try await fixture.scheduleCalls(faceRequest).count == 1)
     }
 
+    /// Custom occasions are separate events, so a member's custom date takes its turn once the face's passes.
+    /// Fails on old code: the member's 09-15 was dropped and the row moved to the face's 2027-05-01.
+    @Test("A member's custom occasion is reminded after the face's", arguments: RepositoryContractBackend.allCases)
+    func membersCustomOccasionIsRemindedAfterTheFaces(backend: RepositoryContractBackend) async throws {
+        let entries = [
+            Entry(number: 1, kind: .customOccasion, monthDay: MonthDay(month: 5, day: 1)),
+            Entry(number: 2, kind: .customOccasion, monthDay: MonthDay(month: 9, day: 15)),
+        ]
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-04-20 10:00", occasions: try Self.source(entries), scheduling: true)
+        let face = try await fixture.addContact(1)
+        let member = try await fixture.addContact(2, cadenceDays: nil, lastInteracted: nil, tracked: false)
+        _ = try await fixture.mergeGroup(face, with: [member])
+        let custom = ReminderKind.customOccasion
+        #expect(try await fixture.occasionRow(face, custom)?.scheduledFor == PassFixture.at("2026-05-01 09:00"))
+
+        fixture.setNow("2026-05-02 10:00")
+        try await fixture.pass.runFull()
+
+        #expect(try await fixture.occasionRow(face, custom)?.scheduledFor == PassFixture.at("2026-09-15 09:00"))
+        #expect(try await fixture.occasionRow(member, custom) == nil)
+    }
+
     /// Pin. Unmerge hands each card its own date back; this passed before the rule change and guards the
     /// stand-alone path against it.
     @Test("An unmerge gives each card its own birthday back", arguments: RepositoryContractBackend.allCases)
