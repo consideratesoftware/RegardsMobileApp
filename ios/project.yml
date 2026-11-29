@@ -84,9 +84,16 @@ targets:
         # Read-only on import; write-back uses partial-field CNSaveRequest
         # (V1 item #11). System Contacts remain the source of truth.
         NSContactsUsageDescription: >-
-          Reads your contacts on this device so you can pick the people you
-          want to stay in touch with. When you edit a contact here, only the
+          Reads your contacts on this device, including birthdays and other
+          dates, so you can pick the people you want to stay in touch with and
+          get a reminder on their day. When you edit a contact here, only the
           fields you change are saved to Contacts. Nothing leaves your device.
+        # §11 item 3: full access is the only level that reads events. The
+        # app never writes to the calendars.
+        NSCalendarsFullAccessUsageDescription: >-
+          Reads birthdays from the calendars on this device so you get a
+          reminder on the day. It never adds or changes events. Nothing leaves
+          your device.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.consideratesoftware.regards

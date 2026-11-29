@@ -164,9 +164,9 @@ public struct OnboardingScreen: View {
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             Text(
-                "Names, phone numbers, email addresses, and the Contacts identifier used "
-                + "to resume imports without duplicates. Nothing else is copied into "
-                + "Regards. It stays on this phone and is never sent anywhere."
+                "Names, phone numbers, email addresses, birthdays and other dates, and the "
+                + "Contacts identifier used to resume imports without duplicates. Nothing "
+                + "else is read. It stays on this phone and is never sent anywhere."
             )
             .font(.subheadline)
             .foregroundStyle(RegardsDS.muted)
