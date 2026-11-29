@@ -39,6 +39,9 @@ public final class EditContactViewModel {
     public private(set) var accessStatus: ContactsAuthorizationStatus = .notDetermined
     /// Set when Save refuses a blank name.
     public private(set) var nameMessage: String?
+    /// Set when the user leaves the screen while a save is in flight (R13).
+    /// The save still finishes, and the screen must not dismiss again.
+    public private(set) var leftDuringSave = false
 
     public var givenName = ""
     public var familyName = ""
@@ -63,6 +66,9 @@ public final class EditContactViewModel {
     private static let log = RegardsLogger.feature("EditContact")
 
     static let blankNameMessage = "Add a first or last name."
+    /// Spoken for a save that fails after the user left the screen, where
+    /// the banner's "Your changes are still here" would be wrong.
+    static let failedAfterLeavingMessage = "Couldn't save your changes to Contacts."
 
     public init(
         contact: Contact,
@@ -196,7 +202,7 @@ public final class EditContactViewModel {
         } catch {
             let failure = ContactsWriteError(mapping: error)
             state = .saveFailed(failure)
-            announce(EditContactScreen.saveFailedMessage(failure))
+            announce(leftDuringSave ? Self.failedAfterLeavingMessage : EditContactScreen.saveFailedMessage(failure))
             return false
         }
         show(saved)
@@ -211,6 +217,14 @@ public final class EditContactViewModel {
         // lost when the screen dismisses.
         state = .form
         return true
+    }
+
+    /// The screen's Close while saving: the user leaves, and the save they
+    /// asked for runs to the end (the mirror refresh and the pass included).
+    /// Does nothing when no save is in flight.
+    public func leaveDuringSave() {
+        guard isSaving else { return }
+        leftDuringSave = true
     }
 
     /// True when the loaded card had a name and both name fields are now

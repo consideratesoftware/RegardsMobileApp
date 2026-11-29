@@ -3,8 +3,9 @@ import Foundation
 #if DEBUG
 /// The in-memory `ContactsWriting` the mock and first-launch UI-test
 /// runtimes use, so no UI test writes the simulator's address book.
-/// `REGARDS_UI_TEST_CONTACTS_WRITE=denied` reports access off, and `=fails`
-/// makes every save throw while the stored card stays as it was.
+/// `REGARDS_UI_TEST_CONTACTS_WRITE=denied` reports access off, `=fails`
+/// makes every save throw while the stored card stays as it was, and `=slow`
+/// holds every save for 4 seconds before it works.
 ///
 /// An actor because the Edit Contact form and the UI-test launch share one
 /// instance, and its card table changes on every save.
@@ -13,11 +14,13 @@ actor DebugContactsWriter: ContactsWriting {
         case works
         case denied
         case fails
+        case slow
 
         init(environment: [String: String]) {
             switch environment["REGARDS_UI_TEST_CONTACTS_WRITE"] {
             case "denied": self = .denied
             case "fails": self = .fails
+            case "slow": self = .slow
             default: self = .works
             }
         }
@@ -79,6 +82,7 @@ actor DebugContactsWriter: ContactsWriting {
         switch mode {
         case .denied: throw ContactsWriteError.accessOff(.denied)
         case .fails: throw ContactsWriteError.saveFailed
+        case .slow: try await Task.sleep(for: .seconds(4))
         case .works: break
         }
         guard let current = cards[identifier] else { throw ContactsWriteError.contactNotFound }

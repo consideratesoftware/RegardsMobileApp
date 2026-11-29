@@ -16,6 +16,22 @@ private struct InterposingProfile: UserProfileRepository {
     func save(_ profile: UserProfile) async throws { try await wrapped.save(profile) }
 }
 
+/// Holds every `save` on `gate` before it reaches the wrapped writer.
+private struct HeldSaveWriter: ContactsWriting {
+    let wrapped: FakeContactsWriter
+    let gate: AsyncGate
+
+    func authorization() async -> ContactsAuthorizationStatus { await wrapped.authorization() }
+    func requestAccess() async throws -> ContactsAuthorizationStatus { try await wrapped.requestAccess() }
+    func fetchCard(identifier: String) async throws -> ContactCard? {
+        try await wrapped.fetchCard(identifier: identifier)
+    }
+    func save(identifier: String, edit: ContactCardEdit) async throws -> ContactCard {
+        await gate.wait()
+        return try await wrapped.save(identifier: identifier, edit: edit)
+    }
+}
+
 /// TF-09 review fixes: writes that land while an Edit Contact save is in
 /// flight.
 @MainActor
@@ -70,5 +86,68 @@ struct EditContactViewModelRaceTests {
         // The card's other fields still reach the mirror.
         #expect(stored.displayName == "Bail Organa")
         #expect(stored.phoneNumbers.isEmpty)
+    }
+
+    /// Records announcements, or passes run.
+    @MainActor
+    final class Spoken {
+        var lines: [String] = []
+    }
+
+    @Test("Leaving during a held save lets it finish once, with the mirror refresh and the pass")
+    func leavingDuringAHeldSaveFinishesIt() async throws {
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(Self.contact)
+        let fake = FakeContactsWriter(cards: [Self.ref: Self.card])
+        let gate = AsyncGate()
+        let passes = Spoken()
+        let viewModel = EditContactViewModel(
+            contact: Self.contact, writer: HeldSaveWriter(wrapped: fake, gate: gate),
+            contacts: repositories.contacts, profile: repositories.profile,
+            runPass: { _ in passes.lines.append("pass") }
+        )
+        await viewModel.load()
+        viewModel.leaveDuringSave()
+        #expect(!viewModel.leftDuringSave, "Close only counts while a save runs.")
+        viewModel.givenName = "Bail"
+
+        let saving = Task { await viewModel.save() }
+        await gate.waitUntilArrived()
+        #expect(viewModel.isSaving)
+        viewModel.leaveDuringSave()
+        #expect(viewModel.leftDuringSave)
+        #expect(await viewModel.save() == false, "A second save while one runs writes nothing.")
+
+        await gate.open()
+        #expect(await saving.value)
+        #expect(fake.receivedEdits.count == 1)
+        #expect(passes.lines.count == 1)
+        let stored = try #require(try await repositories.contacts.fetch(id: Self.contact.id))
+        #expect(stored.displayName == "Bail Organa")
+    }
+
+    @Test("A save that fails after the user left is announced without \"still here\"")
+    func failureAfterLeavingIsAnnouncedPlainly() async throws {
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(Self.contact)
+        let fake = FakeContactsWriter(cards: [Self.ref: Self.card])
+        let gate = AsyncGate()
+        let spoken = Spoken()
+        let viewModel = EditContactViewModel(
+            contact: Self.contact, writer: HeldSaveWriter(wrapped: fake, gate: gate),
+            contacts: repositories.contacts, profile: repositories.profile,
+            runPass: { _ in }, announce: { spoken.lines.append($0) }
+        )
+        await viewModel.load()
+        viewModel.givenName = "Bail"
+        fake.failSaves(with: .saveFailed)
+
+        let saving = Task { await viewModel.save() }
+        await gate.waitUntilArrived()
+        viewModel.leaveDuringSave()
+        await gate.open()
+
+        #expect(await saving.value == false)
+        #expect(spoken.lines == ["Couldn't save your changes to Contacts."])
     }
 }

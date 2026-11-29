@@ -14,6 +14,7 @@ struct DebugContactsWriterTests {
     func scriptedFailureThrowsAndKeepsTheCard() async throws {
         #expect(DebugContactsWriter.Mode(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "fails"]) == .fails)
         #expect(DebugContactsWriter.Mode(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "denied"]) == .denied)
+        #expect(DebugContactsWriter.Mode(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "slow"]) == .slow)
         #expect(DebugContactsWriter.Mode(environment: [:]) == .works)
 
         let failing = DebugContactsWriter(mode: .fails)
