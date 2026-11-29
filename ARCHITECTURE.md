@@ -648,7 +648,7 @@ ios/
       Overdue/  Upcoming/  Contacts/  ContactDetail/  EditContact/
       MergeDuplicates/  ReminderWindows/  Onboarding/  Settings/ (incl. TransparencyScreen)
       Shared/                     — RegardsSegmentedControl etc.
-      Paywall/                    — [PR32]
+      Paywall/                    — lifetime unlock sheet and the purchase view model
     Resources/                    — Info.plist (generated), Assets.xcassets
     PrivacyInfo.xcprivacy         — privacy manifest (note: lives at Regards/ root, not Resources/)
   RegardsWidget/                  — [PR31] WidgetKit extension target (App Group, read-only DB)
