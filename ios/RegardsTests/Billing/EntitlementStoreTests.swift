@@ -177,6 +177,49 @@ struct EntitlementStoreTests {
         #expect(try await profile.fetch() == before)
     }
 
+    // Before this, only a foreground, a transaction update, a purchase or a
+    // restore refreshed, so the trial never ended while the app stayed open.
+    @Test("A trial that ends while the app stays open locks at the deadline, and the day count drops on time")
+    func trialDeadlinesRefreshWithoutAForeground() async {
+        let clock = MutableClock(now)
+        // The trial ends 2 days and 60 s from now: 3 days left.
+        let profile = ScriptedProfileRepository(trialStartedAt: now - Entitlement.trialLength + 2 * 86_400 + 60)
+        let waits = WaitLog()
+        let store = EntitlementStore(
+            billing: debugBilling(.trial),
+            profile: profile,
+            clock: { clock.now() },
+            sleep: { duration in
+                await waits.append(duration)
+                clock.advance(by: Double(duration.components.seconds))
+            }
+        )
+        await store.refresh()
+        #expect(store.trialDaysLeft == 3)
+
+        await store.refreshAtTrialDeadlines()
+        #expect(await waits.durations == [.seconds(60), .seconds(86_400), .seconds(86_400)])
+        #expect(store.tier == .free)
+        #expect(store.isLocked)
+        #expect(store.trialDaysLeft == 0)
+    }
+
+    @Test("The deadline refresh does nothing for a lifetime tier")
+    func trialDeadlinesSkipLifetime() async {
+        let waits = WaitLog()
+        let now = now
+        let store = EntitlementStore(
+            billing: debugBilling(.lifetime),
+            profile: ScriptedProfileRepository(trialStartedAt: nil),
+            clock: { now },
+            sleep: { await waits.append($0) }
+        )
+        await store.refresh()
+        await store.refreshAtTrialDeadlines()
+        #expect(await waits.durations.isEmpty)
+        #expect(store.tier == .lifetime)
+    }
+
     @Test("requestPaywall presents the paywall")
     func requestPaywallPresents() {
         let store = store(debugBilling(.ended))
@@ -184,4 +227,11 @@ struct EntitlementStoreTests {
         store.requestPaywall()
         #expect(store.isPaywallPresented)
     }
+}
+
+/// Records each wait the deadline refresh asks for.
+private actor WaitLog {
+    private(set) var durations: [Duration] = []
+
+    func append(_ duration: Duration) { durations.append(duration) }
 }

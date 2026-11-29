@@ -12,7 +12,8 @@ extension RegardsTabRoot {
 
 /// The tab root's entitlement wiring: the trial-ended banner above every tab
 /// while the tier is free, the paywall sheet, the first read and update
-/// listener, and a refresh on every foreground. The tier can change
+/// listener, a refresh on every foreground, and a refresh when a trial day
+/// or the trial ends while the app stays open. The tier can change
 /// while the app is in the background (a refund, an Ask to Buy approval, a
 /// purchase on another device). A nil store changes nothing.
 struct EntitlementChrome: ViewModifier {
@@ -39,6 +40,10 @@ struct EntitlementChrome: ViewModifier {
                     }
                 }
                 .task { await store.start() }
+                // A trial can end while the app stays in the foreground.
+                .task(id: store.tier == .trial ? store.trialEndsAt : nil) {
+                    await store.refreshAtTrialDeadlines()
+                }
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active else { return }
                     Task { await store.refresh() }

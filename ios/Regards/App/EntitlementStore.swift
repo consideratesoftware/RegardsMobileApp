@@ -34,13 +34,20 @@ final class EntitlementStore {
     @ObservationIgnored private let billing: any Billing
     @ObservationIgnored private let profile: any UserProfileRepository
     @ObservationIgnored private let clock: @Sendable () -> Date
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var listener: Task<Void, Never>?
 
-    init(billing: any Billing, profile: any UserProfileRepository, clock: @escaping @Sendable () -> Date) {
+    init(
+        billing: any Billing,
+        profile: any UserProfileRepository,
+        clock: @escaping @Sendable () -> Date,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
         self.billing = billing
         self.profile = profile
         self.clock = clock
+        self.sleep = sleep
     }
 
     /// Refreshes once, then listens to transaction updates for the life of
@@ -87,6 +94,24 @@ final class EntitlementStore {
         trialEndsAt = start.map(Entitlement.trialEnd)
         trialDaysLeft = start.map { Entitlement.trialDaysLeft(start: $0, now: now) }
         ownedProductIDs = owned
+    }
+
+    /// While the tier is trial, refreshes each time the day count drops and
+    /// when the trial ends, so a trial that ends while the app stays in the
+    /// foreground locks on time. Returns when the tier leaves trial or the
+    /// task is cancelled. The wait is at least 1 s, so a refresh whose
+    /// profile read keeps failing can't spin.
+    func refreshAtTrialDeadlines() async {
+        while tier == .trial, let end = trialEndsAt, let daysLeft = trialDaysLeft {
+            let remaining = end.timeIntervalSince(clock())
+            let wait = max(1, remaining - Double(max(daysLeft - 1, 0)) * 86_400)
+            do {
+                try await sleep(.seconds(wait))
+            } catch {
+                return
+            }
+            await refresh()
+        }
     }
 
     /// The products the paywall and the tips show. Throws when the App Store
