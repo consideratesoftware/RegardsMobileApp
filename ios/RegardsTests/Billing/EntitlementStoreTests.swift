@@ -1,0 +1,122 @@
+import Foundation
+import Testing
+@testable import Regards
+
+/// `EntitlementStore`'s invariants over `DebugBilling` and a gated fake.
+@MainActor
+struct EntitlementStoreTests {
+    let now = MockRepositories.defaultNow
+
+    private func store(
+        _ billing: any Billing,
+        profile: ScriptedProfileRepository = ScriptedProfileRepository(trialStartedAt: nil)
+    ) -> EntitlementStore {
+        let now = now
+        return EntitlementStore(billing: billing, profile: profile, clock: { now })
+    }
+
+    private func debugBilling(_ scenario: DebugBilling.Scenario) -> DebugBilling {
+        let now = now
+        return DebugBilling(entitlement: scenario, clock: { now })
+    }
+
+    @Test("An unread store has no tier and never locks; a read ended trial does")
+    func unreadStoreNeverLocks() async {
+        let store = store(debugBilling(.ended))
+        #expect(store.tier == nil)
+        #expect(store.trialEndsAt == nil)
+        #expect(!store.isLocked)
+        await store.refresh()
+        #expect(store.tier == .free)
+        #expect(store.isLocked)
+        #expect(store.trialEndsAt == now - 8 * 86_400 + Entitlement.trialLength)
+    }
+
+    // Mutation: applying the result when the profile read throws (with a nil
+    // start) makes the tier lifetime here, and nil the first time.
+    @Test("A failed profile read keeps the last tier, and a first failed read leaves the store unlocked")
+    func failedProfileReadKeepsLastTier() async {
+        let billing = debugBilling(.trial)
+        let profile = ScriptedProfileRepository(trialStartedAt: nil)
+        let store = store(billing, profile: profile)
+        await store.refresh()
+        #expect(store.tier == .trial)
+
+        await profile.setFails(true)
+        billing.owned.insert(BillingProductID.lifetime)
+        await store.refresh()
+        #expect(store.tier == .trial)
+
+        let failingProfile = ScriptedProfileRepository(trialStartedAt: nil)
+        await failingProfile.setFails(true)
+        let unread = self.store(debugBilling(.ended), profile: failingProfile)
+        await unread.refresh()
+        #expect(unread.tier == nil)
+        #expect(!unread.isLocked)
+    }
+
+    // Mutation: remove the `current == generation` guard and the stale read
+    // writes `free` over the newer `lifetime`.
+    @Test("A refresh that started earlier can't overwrite a newer one")
+    func staleRefreshDoesNotOverwriteANewerOne() async {
+        let debug = debugBilling(.ended)
+        let billing = GatedFirstReadBilling(wrapped: debug)
+        let store = store(billing)
+        let stale = Task { await store.refresh() }
+        await billing.gate.waitUntilArrived()
+
+        debug.owned.insert(BillingProductID.lifetime)
+        await store.refresh()
+        #expect(store.tier == .lifetime)
+
+        await billing.gate.open()
+        await stale.value
+        #expect(store.tier == .lifetime)
+    }
+
+    @Test("A transaction update refreshes the tier without a manual refresh")
+    func transactionUpdateRefreshes() async {
+        let billing = debugBilling(.ended)
+        let store = store(billing)
+        await store.start()
+        #expect(store.tier == .free)
+
+        billing.owned.insert(BillingProductID.lifetime)
+        billing.send()
+        #expect(await waitUntil { store.tier == .lifetime })
+    }
+
+    @Test("A tip is owned but unlocks nothing")
+    func tipDoesNotChangeTier() async {
+        let billing = debugBilling(.ended)
+        billing.owned = [BillingProductID.tipCoffee]
+        let store = store(billing)
+        await store.refresh()
+        #expect(store.tier == .free)
+        #expect(store.ownedProductIDs == [BillingProductID.tipCoffee])
+    }
+
+    @Test("Purchase and restore each refresh the tier")
+    func purchaseAndRestoreRefresh() async {
+        let store = store(debugBilling(.ended))
+        await store.refresh()
+        #expect(store.tier == .free)
+        #expect(await store.purchase(BillingProductID.lifetime) == .purchased)
+        #expect(store.tier == .lifetime)
+
+        let reinstalled = debugBilling(.ended)
+        reinstalled.owned = [BillingProductID.lifetime]
+        let restoring = self.store(reinstalled)
+        #expect(restoring.tier == nil)
+        #expect(await restoring.restore() == .restored)
+        #expect(restoring.tier == .lifetime)
+    }
+
+    @Test("requestPaywall presents the paywall")
+    func requestPaywallPresents() {
+        let store = store(debugBilling(.ended))
+        #expect(!store.isPaywallPresented)
+        store.requestPaywall()
+        #expect(store.isPaywallPresented)
+    }
+}

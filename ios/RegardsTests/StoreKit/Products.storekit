@@ -1,0 +1,75 @@
+{
+  "identifier": "6F1D2A3B",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "6740000001",
+      "localizations": [
+        {
+          "description": "Pay once. No subscription.",
+          "displayName": "Lifetime access",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "unlock.lifetime",
+      "referenceName": "Lifetime access",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "6740000002",
+      "localizations": [
+        {
+          "description": "A small tip. It unlocks nothing.",
+          "displayName": "Coffee",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "tip.coffee",
+      "referenceName": "Coffee",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "6.99",
+      "familyShareable": false,
+      "internalID": "6740000003",
+      "localizations": [
+        {
+          "description": "A tip. It unlocks nothing.",
+          "displayName": "Thanks",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "tip.thanks",
+      "referenceName": "Thanks",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "14.99",
+      "familyShareable": false,
+      "internalID": "6740000004",
+      "localizations": [
+        {
+          "description": "A large tip. It unlocks nothing.",
+          "displayName": "Fund the next feature",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "tip.feature",
+      "referenceName": "Fund the next feature",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

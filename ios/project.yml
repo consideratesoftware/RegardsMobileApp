@@ -117,8 +117,15 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.consideratesoftware.RegardsTests
         GENERATE_INFOPLIST_FILE: "YES"
+        # StoreKitTest's own header uses the iOS 18-deprecated
+        # SKPaymentTransactionState, and warnings-as-errors would fail the
+        # build of that system module. Our own deprecated calls still fail.
+        OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -Wno-error=deprecated-declarations"
     dependencies:
       - target: Regards
+      # SKTestSession for StoreKitBillingTests. Products.storekit is a
+      # resource of this bundle only, never of the app.
+      - sdk: StoreKitTest.framework
 
   RegardsAccessibilityTests:
     type: bundle.ui-testing
@@ -140,6 +147,9 @@ schemes:
         Regards: all
     run:
       config: Debug
+      # Local StoreKit for manual Simulator runs. Tests open their own
+      # SKTestSession, and Release builds use the App Store.
+      storeKitConfiguration: RegardsTests/StoreKit/Products.storekit
     test:
       config: Debug
       parallelizable: true

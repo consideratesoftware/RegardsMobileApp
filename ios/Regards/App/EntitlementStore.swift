@@ -1,0 +1,96 @@
+import Foundation
+import Observation
+
+/// The live entitlement state (ARCHITECTURE.md §4, §7). The tier is derived on
+/// every refresh from `Billing` and the profile's trial start; it is never
+/// written back to `UserProfile`.
+///
+/// Invariants:
+/// 1. `isLocked` is true only for a tier that was read as `free`. An unread
+///    store, a failed profile read, or a failed StoreKit read never locks; a
+///    failed read keeps the last applied tier.
+/// 2. Only the most recently started refresh applies its result, so a slow
+///    launch read can't undo a purchase that a later refresh saw.
+/// 3. Tips never change the tier.
+///
+/// Main-actor isolated because SwiftUI observes it and `Billing` is
+/// main-actor.
+@Observable
+@MainActor
+final class EntitlementStore {
+    /// Nil until the first refresh applies.
+    private(set) var tier: EntitlementTier?
+    /// Nil while the tier is unread or the trial start is unknown.
+    private(set) var trialEndsAt: Date?
+    private(set) var ownedProductIDs: Set<String> = []
+    var isPaywallPresented = false
+
+    var isLocked: Bool { tier == .free }
+
+    @ObservationIgnored private let billing: any Billing
+    @ObservationIgnored private let profile: any UserProfileRepository
+    @ObservationIgnored private let clock: @Sendable () -> Date
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var listener: Task<Void, Never>?
+
+    init(billing: any Billing, profile: any UserProfileRepository, clock: @escaping @Sendable () -> Date) {
+        self.billing = billing
+        self.profile = profile
+        self.clock = clock
+    }
+
+    /// Refreshes once, then listens to transaction updates for the life of
+    /// the store. A second call only refreshes. StoreKit re-delivers
+    /// unfinished transactions when the listener starts.
+    func start() async {
+        if listener == nil {
+            let updates = billing.transactionUpdates()
+            listener = Task { [weak self] in
+                for await _ in updates {
+                    await self?.refresh()
+                }
+            }
+        }
+        await refresh()
+    }
+
+    func refresh() async {
+        generation += 1
+        let current = generation
+        let owned = await billing.ownedProductIDs()
+        let firstDownload = await billing.firstDownloadDate()
+        let profileStart: Date?
+        do {
+            profileStart = try await profile.fetch().trialStartedAt
+        } catch {
+            // Invariant 1: keep the last applied tier. The next scene
+            // activation or transaction update tries again.
+            return
+        }
+        guard current == generation else { return }
+        let start = Entitlement.trialStart(profile: profileStart, firstDownload: firstDownload)
+        tier = Entitlement.tier(
+            ownsLifetime: owned.contains(BillingProductID.lifetime),
+            trialStart: start,
+            now: clock()
+        )
+        trialEndsAt = start.map(Entitlement.trialEnd)
+        ownedProductIDs = owned
+    }
+
+    func purchase(_ id: String) async -> PurchaseOutcome {
+        let outcome = await billing.purchase(id)
+        await refresh()
+        return outcome
+    }
+
+    func restore() async -> RestoreOutcome {
+        let outcome = await billing.restore()
+        await refresh()
+        return outcome
+    }
+
+    func requestPaywall() {
+        isPaywallPresented = true
+    }
+}
