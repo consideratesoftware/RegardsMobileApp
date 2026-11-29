@@ -101,11 +101,14 @@ struct MergeWorld {
     }
 
     @MainActor
-    func viewModel(entitlement: EntitlementStore? = nil) -> MergeDuplicatesViewModel {
+    func viewModel(
+        entitlement: EntitlementStore? = nil,
+        announce: @escaping @MainActor (String) -> Void = { _ in }
+    ) -> MergeDuplicatesViewModel {
         let clock = fixture.clock
         return MergeDuplicatesViewModel(
             contacts: fixture.repositories.contacts, groups: groups, scheduler: fixture.pass,
-            entitlement: entitlement, clock: { clock.now() }
+            entitlement: entitlement, clock: { clock.now() }, announce: announce
         )
     }
 
@@ -420,6 +423,34 @@ struct MergeDuplicatesViewModelTests {
         #expect(try await world.card(first.id)?.contactGroupId == group.id)
         #expect(try await world.card(second.id)?.contactGroupId == group.id)
         #expect(viewModel.candidates.map(\.isPicked) == [false])
+    }
+
+    /// Records what the view model speaks.
+    @MainActor
+    final class Spoken {
+        var lines: [String] = []
+    }
+
+    @Test("Link tells VoiceOver where the pair went, and a refused pair says so")
+    func linkAnnouncesTheResult() async throws {
+        let world = try await MergeWorld()
+        let mum = try await world.add(1, name: "Mum")
+        let mother = try await world.add(2, name: "Mother")
+        let mate = try await world.add(3, name: "Mum Two")
+        _ = try await world.group(1, primary: mum, memberIds: [mum.id, mate.id])
+        let spoken = Spoken()
+        let viewModel = world.viewModel(announce: { spoken.lines.append($0) })
+        await viewModel.load()
+
+        viewModel.addPickedPair(mother.id, mum.id)
+        #expect(spoken.lines == ["Linked Mum and Mother. They're at the top of Suggestions."])
+
+        // A pair already in one group is refused, and the list is unchanged.
+        let before = viewModel.candidates
+        viewModel.addPickedPair(mum.id, mate.id)
+        #expect(spoken.lines.last == "Couldn't link these 2 cards. They may be merged already.")
+        #expect(spoken.lines.count == 2)
+        #expect(viewModel.candidates == before)
     }
 
     // MARK: - Loading lifecycle

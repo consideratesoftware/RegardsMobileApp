@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 public struct DuplicateCandidateState: Sendable, Identifiable, Equatable {
     public struct Member: Sendable, Equatable {
@@ -62,6 +63,8 @@ public final class MergeDuplicatesViewModel {
     /// Nil when the launch has no billing, which never locks (TF-14).
     private let entitlement: EntitlementStore?
     private let clock: () -> Date
+    /// Speaks the link result. Injected so a test can see what was said.
+    private let announce: @MainActor (String) -> Void
     private let detector = DuplicateDetector()
     @ObservationIgnored private var hasLoaded = false
     @ObservationIgnored private var cardsById: [UUID: Contact] = [:]
@@ -78,13 +81,15 @@ public final class MergeDuplicatesViewModel {
         groups: any ContactGroupRepository,
         scheduler: SchedulingPass,
         entitlement: EntitlementStore? = nil,
-        clock: @escaping () -> Date = { Date() }
+        clock: @escaping () -> Date = { Date() },
+        announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
     ) {
         self.contacts = contacts
         self.groups = groups
         self.scheduler = scheduler
         self.entitlement = entitlement
         self.clock = clock
+        self.announce = announce
     }
 
     /// True while the trial has ended (TF-14). Labels and hints read it.
@@ -235,13 +240,25 @@ public final class MergeDuplicatesViewModel {
     }
 
     /// Puts the 2 picked cards at the top of Suggestions, for the user to
-    /// confirm with Merge. Writes nothing.
+    /// confirm with Merge. Writes nothing. A pair that is a suggestion
+    /// already moves to the top. Either way VoiceOver hears where it went.
+    /// A refused pair (a card went away, or both are in one group) says so.
     func addPickedPair(_ first: UUID, _ second: UUID) {
-        guard let state = candidate(first, second, match: nil, previous: primaryChoices()) else { return }
+        guard let state = candidate(first, second, match: nil, previous: primaryChoices()) else {
+            announce(Self.linkRefusedAnnouncement)
+            return
+        }
         pickedKeys.removeAll { $0 == state.id }
         pickedKeys.insert(state.id, at: 0)
         candidates.removeAll { $0.id == state.id }
         candidates.insert(state, at: 0)
+        announce(Self.linkedAnnouncement(state))
+    }
+
+    nonisolated static let linkRefusedAnnouncement = "Couldn't link these 2 cards. They may be merged already."
+
+    nonisolated static func linkedAnnouncement(_ state: DuplicateCandidateState) -> String {
+        "Linked \(namesText([state.a.displayName, state.b.displayName])). They're at the top of Suggestions."
     }
 
     // MARK: - Writes
