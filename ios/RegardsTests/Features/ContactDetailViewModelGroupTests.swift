@@ -27,6 +27,25 @@ struct ContactDetailViewModelGroupTests {
         #expect(viewModel.contactID == other.id, "The push keeps the tapped card's id.")
     }
 
+    /// The face (cadence 7) was last contacted 30 days ago, an archived member 1 day ago. The pass anchors the
+    /// group on the member's date, so the screen must too. Fails on old code: "23 days overdue".
+    @Test("An archived member holds the group's latest interaction")
+    func archivedMemberHoldsTheGroupsLatestInteraction() async throws {
+        let fixture = try await PassFixture(backend: .grdb)
+        let face = try await fixture.addContact(1, cadenceDays: 7, lastInteracted: "2026-05-11 10:00")
+        let member = try await fixture.addContact(2, cadenceDays: nil, lastInteracted: "2026-06-09 10:00")
+        _ = try await fixture.mergeGroup(face, with: [member])
+        try await fixture.repositories.contacts.archive(id: member.id, at: PassFixture.at("2026-06-10 09:00"))
+        let viewModel = fixture.detailViewModel(face)
+
+        await viewModel.load()
+
+        #expect(viewModel.cards.map(\.id) == [face.id])
+        #expect(viewModel.groupLastInteractedAt == PassFixture.at("2026-06-09 10:00"))
+        #expect(viewModel.overdueSummary.isOverdue == false)
+        #expect(viewModel.overdueSummary.days == 0)
+    }
+
     @Test("Caught up on a member's Contact Detail clears the group's fired row")
     func caughtUpFromAMemberDetailClearsTheGroupRow() async throws {
         let fixture = try await PassFixture(backend: .grdb)

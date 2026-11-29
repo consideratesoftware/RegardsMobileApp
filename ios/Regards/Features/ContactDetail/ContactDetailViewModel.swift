@@ -31,8 +31,9 @@ public final class ContactDetailViewModel {
     /// `contact` first, then the other active cards of its merged group.
     /// Just `contact` when it stands alone.
     public private(set) var cards: [Contact] = []
-    /// The latest `lastInteractedAt` across `cards`, the anchor the pass
-    /// uses for a group (§7). Read only: the `Contact` is never written.
+    /// The latest `lastInteractedAt` across `cards` and the group's archived
+    /// cards (`ContactGrouping.latestInteraction`), the anchor the pass uses
+    /// for a group (§7). Read only: the `Contact` is never written.
     public private(set) var groupLastInteractedAt: Date?
     /// The last 8 interactions across `cards`, newest first.
     public private(set) var interactions: [InteractionEntry] = []
@@ -134,7 +135,7 @@ public final class ContactDetailViewModel {
             let others = (grouping?.cards(of: faceId) ?? []).filter { $0.id != faceId }
             let family = (fetched.map { [$0] } ?? []) + others
             cards = family
-            groupLastInteractedAt = family.compactMap(\.lastInteractedAt).max()
+            groupLastInteractedAt = fetched.flatMap { grouping?.latestInteraction(of: $0) ?? $0.lastInteractedAt }
             var logs: [InteractionLog] = []
             for card in family {
                 logs += try await interactionsRepo.fetchRecent(forContact: card.id, limit: 8)

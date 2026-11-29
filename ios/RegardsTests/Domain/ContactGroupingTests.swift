@@ -137,6 +137,22 @@ struct ContactGroupingTests {
         #expect(grouping.anchor(of: mom) == Self.base.addingTimeInterval(-1 * Self.day))
     }
 
+    /// Contact Detail reads `latestInteraction(of:)` for its overdue and "last talked" lines, so it must see
+    /// the archived member the anchor sees.
+    @Test("latestInteraction counts an archived member, and the anchor agrees")
+    func latestInteractionCountsAnArchivedMember() {
+        let groupId = UUID()
+        let mom = Self.card("Mom", group: groupId, lastInteractedDaysAgo: 30)
+        let old = Self.card("Mom old", group: groupId, lastInteractedDaysAgo: 1, archived: true)
+        let lone = Self.card("Luke", lastInteractedDaysAgo: nil, createdDaysAgo: 10)
+        let grouping = ContactGrouping(groups: [Self.group(groupId, primary: mom)], cards: [mom, old, lone])
+
+        #expect(grouping.latestInteraction(of: mom) == Self.base.addingTimeInterval(-1 * Self.day))
+        #expect(grouping.anchor(of: mom) == grouping.latestInteraction(of: mom))
+        #expect(grouping.latestInteraction(of: lone) == nil)
+        #expect(grouping.anchor(of: lone) == lone.createdAt)
+    }
+
     @Test("The face's anchor is the latest interaction across its family, untracked cards too")
     func faceAnchorIsTheMemberMax() {
         let groupId = UUID()
