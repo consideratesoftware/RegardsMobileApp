@@ -195,6 +195,48 @@ struct SchedulingPassGroupOccasionTests {
         #expect(try await fixture.scheduleCalls(faceRequest).count == 1)
     }
 
+    /// Pin. Unmerge hands each card its own date back; this passed before the rule change and guards the
+    /// stand-alone path against it.
+    @Test("An unmerge gives each card its own birthday back", arguments: RepositoryContractBackend.allCases)
+    func unmergeGivesEachCardItsOwnBirthdayBack(backend: RepositoryContractBackend) async throws {
+        let entries = [
+            Entry(number: 1, monthDay: MonthDay(month: 8, day: 1)),
+            Entry(number: 2, monthDay: MonthDay(month: 6, day: 20)),
+        ]
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-06-15 10:00", occasions: try Self.source(entries), scheduling: true)
+        let face = try await fixture.addContact(1)
+        let member = try await fixture.addContact(2, lastInteracted: "2026-05-02 10:00")
+        let group = try await fixture.mergeGroup(face, with: [member])
+        #expect(try await fixture.occasionRow(face, .birthday)?.scheduledFor == PassFixture.at("2026-08-01 09:00"))
+        #expect(try await fixture.occasionRow(member, .birthday) == nil)
+
+        try await fixture.unmergeGroup(group)
+
+        #expect(try await fixture.occasionRow(face, .birthday)?.scheduledFor == PassFixture.at("2026-08-01 09:00"))
+        #expect(try await fixture.occasionRow(member, .birthday)?.scheduledFor == PassFixture.at("2026-06-20 09:00"))
+    }
+
+    /// Fails on old code: Snooze read the member's unused 06-17 date and skipped the face's own slot that day.
+    /// The face's birthday is 12-30, so the snoozed slot stays on 06-17 at 18:00.
+    @Test("Snooze ignores a member's birthday the group doesn't use", arguments: RepositoryContractBackend.allCases)
+    func snoozeIgnoresAMembersBirthdayTheGroupDoesNotUse(backend: RepositoryContractBackend) async throws {
+        let entries = [
+            Entry(number: 1, monthDay: MonthDay(month: 12, day: 30)),
+            Entry(number: 2, monthDay: MonthDay(month: 6, day: 17)),
+        ]
+        let fixture = try await PassFixture(backend: backend, occasions: try Self.source(entries))
+        let face = try await fixture.addContact(1)
+        let member = try await fixture.addContact(2, cadenceDays: nil, lastInteracted: nil, tracked: false)
+        _ = try await fixture.mergeGroup(face, with: [member])
+
+        #expect(try await fixture.pass.snooze(contactId: face.id))
+
+        let moved = try #require(try await fixture.cadenceRow(face))
+        #expect(moved.snoozedUntil == PassFixture.at("2026-06-17 10:00"))
+        #expect(moved.scheduledFor == PassFixture.at("2026-06-17 18:00"))
+    }
+
     // MARK: - The occasion carry
 
     /// The member's birthday fired at 09:00; the merge at 10:00 hands it to the face, which has none of its own.
