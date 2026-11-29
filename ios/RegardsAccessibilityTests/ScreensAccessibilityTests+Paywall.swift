@@ -354,7 +354,10 @@ extension ScreensAccessibilityTests {
         XCTAssertTrue(banner.waitForNonExistence(timeout: 10), "Lifetime access removes the banner.")
         let rows = ["settings.reminder-windows", "settings.choose-starters", "settings.default-channel"]
         let editors = NSPredicate { _, _ in
-            !rows.contains { app.buttons[$0].exists && app.buttons[$0].label.hasSuffix("Unlock to change.") }
+            rows.allSatisfy {
+                let row = app.descendants(matching: .any)[$0]
+                return row.exists && !row.label.hasSuffix("Unlock to change.")
+            }
         }
         expectation(for: editors, evaluatedWith: nil)
         waitForExpectations(timeout: 10)
