@@ -233,6 +233,8 @@ public struct SettingsScreen: View {
                     )
                 }
 
+                SettingsAboutSection(entitlement: entitlement)
+
                 Color.clear.frame(height: 40)
             }
         }
