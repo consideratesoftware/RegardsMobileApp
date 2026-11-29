@@ -42,10 +42,28 @@ final class StoreKitBilling: Billing {
         var owned: Set<String> = []
         // `currentEntitlements(for:)` is iOS 18.4+, so this reads them all.
         for await result in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result, transaction.revocationDate == nil else { continue }
+            let isVerified: Bool
+            if case .verified = result { isVerified = true } else { isVerified = false }
+            // The payload is read only to filter it; `counts` drops it unless verified.
+            let transaction = result.unsafePayloadValue
+            guard Self.counts(isVerified: isVerified, revocationDate: transaction.revocationDate) else { continue }
             owned.insert(transaction.productID)
         }
         return owned
+    }
+
+    /// An entitlement counts only when it is verified and not revoked (a
+    /// refund sets the revocation date). Pure, so the default unit suite
+    /// tests it without StoreKit.
+    nonisolated static func counts(isVerified: Bool, revocationDate: Date?) -> Bool {
+        isVerified && revocationDate == nil
+    }
+
+    /// Entitlements are cached on the device, so an owned lifetime unlock is
+    /// `restored` even when the sync failed.
+    nonisolated static func restoreOutcome(ownsLifetime: Bool, syncFailed: Bool) -> RestoreOutcome {
+        if ownsLifetime { return .restored }
+        return syncFailed ? .failed : .nothingToRestore
     }
 
     /// Only a verified production app transaction counts. Xcode, sandbox and
@@ -76,8 +94,8 @@ final class StoreKitBilling: Billing {
         } catch {
             syncFailed = true
         }
-        if await ownedProductIDs().contains(BillingProductID.lifetime) { return .restored }
-        return syncFailed ? .failed : .nothingToRestore
+        let ownsLifetime = await ownedProductIDs().contains(BillingProductID.lifetime)
+        return Self.restoreOutcome(ownsLifetime: ownsLifetime, syncFailed: syncFailed)
     }
 
     /// Finishes every verified transaction and yields once for it. The task

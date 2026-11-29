@@ -13,6 +13,26 @@ import Testing
 /// works.
 let storeKitTestsEnabled = ProcessInfo.processInfo.environment["REGARDS_STOREKIT_TESTS"] == "1"
 
+/// `StoreKitBilling`'s filter and restore decisions, without StoreKit, so
+/// they run in the default suite where the StoreKit suite is skipped.
+struct StoreKitBillingDecisionTests {
+    // Mutation: drop the revocation check and a refunded user keeps lifetime.
+    @Test("Only a verified, unrevoked entitlement counts")
+    func onlyVerifiedUnrevokedEntitlementsCount() {
+        #expect(StoreKitBilling.counts(isVerified: true, revocationDate: nil))
+        #expect(!StoreKitBilling.counts(isVerified: true, revocationDate: Date(timeIntervalSince1970: 0)))
+        #expect(!StoreKitBilling.counts(isVerified: false, revocationDate: nil))
+    }
+
+    @Test("Restore finds an owned lifetime even when the sync fails")
+    func restoreOutcomeTable() {
+        #expect(StoreKitBilling.restoreOutcome(ownsLifetime: true, syncFailed: false) == .restored)
+        #expect(StoreKitBilling.restoreOutcome(ownsLifetime: true, syncFailed: true) == .restored)
+        #expect(StoreKitBilling.restoreOutcome(ownsLifetime: false, syncFailed: false) == .nothingToRestore)
+        #expect(StoreKitBilling.restoreOutcome(ownsLifetime: false, syncFailed: true) == .failed)
+    }
+}
+
 /// The real `StoreKitBilling` against `Products.storekit` in a local
 /// `SKTestSession` (ARCHITECTURE.md §13 StoreKit line). Serialized: the
 /// session's transactions are shared by the whole process.
