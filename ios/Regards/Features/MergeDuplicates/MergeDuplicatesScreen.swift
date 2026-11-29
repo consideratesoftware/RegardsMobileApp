@@ -1,5 +1,9 @@
 import SwiftUI
 
+/// Merge Duplicates (ARCHITECTURE.md §10 item 6, TF-10): the Merged section
+/// with Unmerge, the suggestion cards with the primary picker, Merge and
+/// Skip, and Link two contacts. While locked each of them opens the paywall
+/// and writes nothing.
 public struct MergeDuplicatesScreen: View {
     let viewModel: MergeDuplicatesViewModel
 
@@ -8,6 +12,7 @@ public struct MergeDuplicatesScreen: View {
     }
 
     public var body: some View {
+        @Bindable var bindable = viewModel
         ScrollView {
             VStack(spacing: 0) {
                 header
@@ -28,6 +33,18 @@ public struct MergeDuplicatesScreen: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
+        .sheet(isPresented: $bindable.isLinkSheetPresented) {
+            LinkContactsSheet(viewModel: viewModel)
+        }
+        .alert(
+            viewModel.alertMessage ?? "",
+            isPresented: Binding(
+                get: { viewModel.alertMessage != nil },
+                set: { if !$0 { viewModel.alertMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
     private var header: some View {
@@ -78,23 +95,126 @@ public struct MergeDuplicatesScreen: View {
                 .padding(.top, 40)
         case .failed:
             loadError
-        case .loaded where viewModel.candidates.isEmpty:
-            empty
         case .loaded:
-            ForEach(viewModel.candidates) { candidate in
-                CandidateCard(
-                    state: candidate,
-                    onTapPrimary: { isA in
-                        viewModel.setPrimary(for: candidate.id, isA: isA)
-                    },
-                    onTapMerge: {
-                        viewModel.toggleSelection(for: candidate.id)
-                    }
-                )
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+            if !viewModel.merged.isEmpty { mergedSection }
+            if viewModel.candidates.isEmpty {
+                empty
+            } else {
+                ForEach(viewModel.candidates) { candidate in
+                    CandidateCard(
+                        state: candidate,
+                        isLocked: viewModel.isLocked,
+                        isSaving: viewModel.isSaving,
+                        onTapPrimary: { isA in
+                            viewModel.setPrimary(for: candidate.id, isA: isA)
+                        },
+                        onTapMerge: { merge(candidate) },
+                        onTapSkip: { skip(candidate) }
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                }
+            }
+            linkButton
+        }
+    }
+
+    // MARK: - Merged
+
+    private var mergedSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Merged")
+                .font(.headline)
+                .foregroundStyle(RegardsDS.ink)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(viewModel.merged) { group in
+                mergedRow(group)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 18)
+    }
+
+    private func mergedRow(_ group: MergedGroupState) -> some View {
+        let names = MergeDuplicatesViewModel.namesText(group.names)
+        let title = "Unmerge \(names)"
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(names)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(RegardsDS.ink)
+                if let primary = group.names.first {
+                    Text("Primary: \(primary)")
+                        .font(.footnote)
+                        .foregroundStyle(RegardsDS.muted)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("merge-duplicates.group")
+            Spacer(minLength: 8)
+            Button {
+                Task {
+                    if await viewModel.unmerge(groupId: group.id) { announce("Unmerged \(names)") }
+                }
+            } label: {
+                Text("Unmerge")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(RegardsDS.accentInk)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(viewModel.isSaving)
+            .accessibilityLabel(viewModel.isLocked ? EntitlementStore.lockedLabel(title) : title)
+            .accessibilityHint(
+                viewModel.isLocked ? EntitlementStore.lockedHint : "Each card gets its own reminders again."
+            )
+            .accessibilityIdentifier("merge-duplicates.unmerge")
+        }
+        .padding(14)
+        .background(RegardsDS.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - Actions
+
+    private func merge(_ candidate: DuplicateCandidateState) {
+        let names = MergeDuplicatesViewModel.namesText([candidate.a.displayName, candidate.b.displayName])
+        Task {
+            if await viewModel.merge(candidateId: candidate.id) { announce("Merged \(names)") }
+        }
+    }
+
+    private func skip(_ candidate: DuplicateCandidateState) {
+        let names = MergeDuplicatesViewModel.namesText([candidate.a.displayName, candidate.b.displayName])
+        Task {
+            if await viewModel.skip(candidateId: candidate.id) { announce("Skipped \(names)") }
+        }
+    }
+
+    private func announce(_ message: String) {
+        AccessibilityNotification.Announcement(message).post()
+    }
+
+    private var linkButton: some View {
+        let title = "Link two contacts"
+        return Button {
+            viewModel.openLinkSheet()
+        } label: {
+            Label(title, systemImage: "link")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(RegardsDS.accentInk)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(viewModel.isSaving)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .accessibilityLabel(viewModel.isLocked ? EntitlementStore.lockedLabel(title) : title)
+        .accessibilityHint(viewModel.isLocked ? EntitlementStore.lockedHint : "Pick 2 cards to merge.")
+        .accessibilityIdentifier("merge-duplicates.link")
     }
 
     private var empty: some View {
@@ -109,7 +229,8 @@ public struct MergeDuplicatesScreen: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
-        .padding(.top, 40)
+        .padding(.top, 24)
+        .padding(.bottom, 16)
     }
 
     private var loadError: some View {
@@ -131,24 +252,40 @@ public struct MergeDuplicatesScreen: View {
 
 struct CandidateCard: View {
     let state: DuplicateCandidateState
+    let isLocked: Bool
+    let isSaving: Bool
     let onTapPrimary: (Bool) -> Void
     let onTapMerge: () -> Void
+    let onTapSkip: () -> Void
+
+    private var names: String {
+        MergeDuplicatesViewModel.namesText([state.a.displayName, state.b.displayName])
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                RegardsTag(state.confidence == .high ? "high match"
-                           : state.confidence == .medium ? "probable match" : "name only",
-                           tone: state.confidence == .high ? .accent : .neutral)
-                Text(state.rationale)
-                    .font(RegardsFont.mono(.caption))
-                    .foregroundStyle(RegardsDS.muted)
+                RegardsTag(tagText, tone: state.confidence == .high && !state.isPicked ? .accent : .neutral)
+                if !state.isPicked {
+                    Text(state.rationale)
+                        .font(RegardsFont.mono(.caption))
+                        .foregroundStyle(RegardsDS.muted)
+                }
                 Spacer()
-                // Stub — Phase 1 wires skip-candidate persistence. Muted
-                // until interactive.
-                Text("Skip")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(RegardsDS.muted)
+                Button(action: onTapSkip) {
+                    Text("Skip")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(RegardsDS.accentInk)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isSaving)
+                .accessibilityLabel(isLocked ? EntitlementStore.lockedLabel("Skip \(names)") : "Skip \(names)")
+                .accessibilityHint(
+                    isLocked ? EntitlementStore.lockedHint : "Hides this suggestion. It won't come back."
+                )
+                .accessibilityIdentifier("merge-duplicates.skip")
             }
 
             HStack(spacing: 10) {
@@ -167,27 +304,40 @@ struct CandidateCard: View {
             }
 
             Button(action: onTapMerge) {
-                Text(state.isSelected ? "Merge virtually" : "Not a match")
+                Text("Merge virtually")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(state.isSelected ? .white : RegardsDS.ink)
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 40)
+                    .frame(height: 44)
                     .background(
                         // `accentInk` so the white headline passes AA body contrast.
-                        state.isSelected ? RegardsDS.accentInk : RegardsDS.hairSoft,
+                        RegardsDS.accentInk,
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("merge-duplicates.selection")
-            .accessibilityHint("Virtual merge only — your system Contacts are never modified.")
+            .disabled(isSaving)
+            .accessibilityLabel(isLocked ? EntitlementStore.lockedLabel("Merge \(names)") : "Merge \(names)")
+            .accessibilityHint(
+                isLocked ? EntitlementStore.lockedHint : "Virtual merge only. Your address book isn't changed."
+            )
+            .accessibilityIdentifier("merge-duplicates.merge")
         }
         .padding(14)
         .background(RegardsDS.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(state.isSelected ? RegardsDS.accent : RegardsDS.hair, lineWidth: state.isSelected ? 2 : 0.5)
+                .stroke(RegardsDS.hair, lineWidth: 0.5)
         )
+    }
+
+    private var tagText: String {
+        if state.isPicked { return MergeDuplicatesViewModel.pickedRationale }
+        switch state.confidence {
+        case .high: return "high match"
+        case .medium: return "probable match"
+        case .low: return "name only"
+        }
     }
 
     private func candidateTile(_ member: DuplicateCandidateState.Member,
@@ -220,6 +370,7 @@ struct CandidateCard: View {
                     if let email = member.email {
                         Text(email).font(RegardsFont.mono(.caption))
                     }
+                    Text(member.cadenceText).font(.caption)
                 }
                 .foregroundStyle(RegardsDS.muted)
             }
@@ -232,15 +383,15 @@ struct CandidateCard: View {
             )
         }
         .buttonStyle(.plain)
+        .disabled(isSaving)
         .accessibilityIdentifier(identifier)
-        .accessibilityLabel(candidateAccessibilityLabel(member, isPrimary: isPrimary))
+        .accessibilityLabel(Self.memberLabel(member, isPrimary: isPrimary))
         .accessibilityHint(isPrimary ? "Currently set as primary." : "Double-tap to make primary.")
     }
 
-    private func candidateAccessibilityLabel(
-        _ member: DuplicateCandidateState.Member,
-        isPrimary: Bool
-    ) -> String {
+    /// The spoken label: name, phone, email, cadence, then "primary" on the
+    /// primary tile. The link sheet's rows use it with `isPrimary` false.
+    static func memberLabel(_ member: DuplicateCandidateState.Member, isPrimary: Bool) -> String {
         var parts = [member.displayName]
         if let phone = member.phone {
             parts.append(ContactValueAccessibility.label(
@@ -256,6 +407,7 @@ struct CandidateCard: View {
                 speech: .email
             ))
         }
+        parts.append(member.cadenceText)
         if isPrimary {
             parts.append("primary")
         }

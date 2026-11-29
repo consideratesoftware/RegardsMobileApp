@@ -198,7 +198,7 @@ struct RegardsTabRoot: View {
             initialValue: Self.makeUpcomingViewModel(runtime: runtime, entitlement: entitlement)
         )
         self._mergeDuplicatesVM = State(
-            initialValue: MergeDuplicatesViewModel(contacts: runtime.environment.contacts)
+            initialValue: Self.makeMergeDuplicatesViewModel(runtime: runtime, entitlement: entitlement)
         )
         self._notificationPermissionVM = State(
             initialValue: notifications.map { NotificationPermissionViewModel(notifications: $0) }
