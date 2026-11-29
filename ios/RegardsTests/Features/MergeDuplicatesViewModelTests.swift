@@ -305,6 +305,25 @@ struct MergeDuplicatesViewModelTests {
         #expect(try primaryIsA(5, 6) == true)
     }
 
+    /// The primary Zed was archived (deleted in iOS Contacts). The pass hands the face to the
+    /// earliest-created card, ties by id, which is Yan. Before the fix the row named the first card
+    /// by name, Ann, as Primary, a card the pass doesn't use.
+    @Test("A group whose primary was archived lists its fallback face first")
+    func archivedPrimaryListsTheFallbackFaceFirst() async throws {
+        let world = try await MergeWorld()
+        let zed = try await world.add(1, name: "Zed")
+        let yan = try await world.add(2, name: "Yan")
+        let ann = try await world.add(3, name: "Ann")
+        _ = try await world.group(1, primary: zed, memberIds: [zed.id, yan.id, ann.id])
+        try await world.fixture.repositories.contacts.archive(id: zed.id, at: PassFixture.at("2026-06-01 10:00"))
+        #expect(try await world.fixture.pass.currentGrouping().faceId(of: ann.id) == yan.id)
+        let viewModel = world.viewModel()
+
+        await viewModel.load()
+
+        #expect(viewModel.merged.map(\.names) == [["Yan", "Ann"]])
+    }
+
     @Test("Archived contacts are excluded from duplicate candidates")
     func archivedContactsAreExcluded() async throws {
         let active = Self.duplicateContacts[0]

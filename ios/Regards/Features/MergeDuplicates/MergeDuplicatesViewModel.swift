@@ -62,6 +62,9 @@ public final class MergeDuplicatesViewModel {
     @ObservationIgnored private var hasLoaded = false
     @ObservationIgnored private var cardsById: [UUID: Contact] = [:]
     @ObservationIgnored private var groupsById: [UUID: ContactGroup] = [:]
+    /// Faces as the pass sees them, so the default primary and the Merged
+    /// rows name the card that gets the group's reminders.
+    @ObservationIgnored private var grouping = ContactGrouping(groups: [], cards: [])
     /// Picked pair keys, newest first.
     @ObservationIgnored private var pickedKeys: [String] = []
 
@@ -117,6 +120,7 @@ public final class MergeDuplicatesViewModel {
         let active = all.filter(\.isActive)
         cardsById = Dictionary(active.map { ($0.id, $0) }, uniquingKeysWith: { kept, _ in kept })
         groupsById = Dictionary(allGroups.map { ($0.id, $0) }, uniquingKeysWith: { kept, _ in kept })
+        grouping = ContactGrouping(groups: allGroups, cards: active)
         activeContacts = active.sorted {
             $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
         }
@@ -175,10 +179,10 @@ public final class MergeDuplicatesViewModel {
         )
     }
 
-    /// The card that is already a group's primary, else a tracked card, else A.
+    /// The card that is already a group's face, else a tracked card, else A.
     private func defaultPrimaryIsA(_ cardA: Contact, _ cardB: Contact) -> Bool {
         func isFace(_ card: Contact) -> Bool {
-            card.contactGroupId.flatMap { groupsById[$0] }?.primaryContactId == card.id
+            card.contactGroupId != nil && grouping.faceId(of: card.id) == card.id
         }
         if isFace(cardA) { return true }
         if isFace(cardB) { return false }
@@ -342,16 +346,17 @@ public final class MergeDuplicatesViewModel {
         return isKind && !values.contains(preferred) ? values + [preferred] : values
     }
 
-    /// Groups with 2 or more active cards, the primary first, ordered by the
-    /// first name.
+    /// Groups with 2 or more active cards, the face first (`ContactGrouping`:
+    /// the primary, or the fallback face when the primary was archived),
+    /// ordered by the first name.
     nonisolated static func mergedGroups(groups: [ContactGroup], cards: [Contact]) -> [MergedGroupState] {
+        let grouping = ContactGrouping(groups: groups, cards: cards)
         let byGroup = Dictionary(grouping: cards.filter { $0.contactGroupId != nil }, by: { $0.contactGroupId })
         return groups.compactMap { group -> MergedGroupState? in
             guard let members = byGroup[group.id], members.count >= 2 else { return nil }
+            let face = grouping.faceId(of: members[0].id)
             let sorted = members.sorted { lhs, rhs in
-                if (lhs.id == group.primaryContactId) != (rhs.id == group.primaryContactId) {
-                    return lhs.id == group.primaryContactId
-                }
+                if (lhs.id == face) != (rhs.id == face) { return lhs.id == face }
                 return lhs.displayName.localizedStandardCompare(rhs.displayName) == .orderedAscending
             }
             return MergedGroupState(id: group.id, names: sorted.map(\.displayName))
