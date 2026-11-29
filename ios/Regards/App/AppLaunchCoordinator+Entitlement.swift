@@ -30,9 +30,9 @@ extension AppLaunchCoordinator {
     /// It becomes a plain tap on the same contact, and the paywall opens over
     /// it. A plain tap is never changed.
     ///
-    /// The store is read first when its tier is unread (a cold launch) or is
-    /// a trial whose end has passed (the app was suspended when it ended).
-    /// The decision uses the tier that read returned, because a newer
+    /// The store is read first when its tier is unread (a cold launch). A
+    /// trial whose end has passed is locked by `isLocked` itself, the same
+    /// rule every in-app gate reads. The decision uses the tier that read returned, because a newer
     /// refresh (the tab root's first read) can start meanwhile and stop this
     /// one from being applied. An unknown tier never locks.
     func lockedActionOpensInstead(_ action: NotificationAction) async -> NotificationAction {
@@ -43,10 +43,9 @@ extension AppLaunchCoordinator {
         case .opened:
             return action
         }
-        guard let store = entitlement, let runtime else { return action }
+        guard let store = entitlement else { return action }
         var readTier: EntitlementTier?
-        let trialHasEnded = store.tier == .trial && (store.trialEndsAt.map { $0 <= runtime.clock() } ?? false)
-        if store.tier == nil || trialHasEnded {
+        if store.tier == nil {
             readTier = await store.refresh()
         }
         let isLocked = store.isLocked || (readTier == .free && store.tier != .lifetime)

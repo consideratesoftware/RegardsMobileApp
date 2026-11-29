@@ -6,10 +6,12 @@ import Observation
 /// written back to `UserProfile`.
 ///
 /// Invariants:
-/// 1. `isLocked` is true only for a tier that was read as `free`. An unread
-///    store, a failed profile read, or a failed StoreKit read never locks; a
-///    failed read keeps the last applied tier, except that an owned lifetime
-///    unlock applies without the profile.
+/// 1. `isLocked` is true for a tier that was read as `free`, and for a
+///    trial whose end has passed on the store's clock (the app was suspended
+///    when it ended, and no refresh has applied yet). An unread store, a
+///    failed profile read, or a failed StoreKit read never locks; a failed
+///    read keeps the last applied tier, except that an owned lifetime unlock
+///    applies without the profile.
 /// 2. Only the most recently started refresh applies its result, so a slow
 ///    launch read can't undo a purchase that a later refresh saw.
 /// 3. Tips never change the tier.
@@ -32,7 +34,9 @@ final class EntitlementStore {
     private(set) var ownedProductIDs: Set<String> = []
     var isPaywallPresented = false
 
-    var isLocked: Bool { tier == .free }
+    var isLocked: Bool {
+        tier == .free || (tier == .trial && (trialEndsAt.map { $0 <= clock() } ?? false))
+    }
 
     /// The write gate (invariant 4). True when unlocked. While locked it
     /// presents the paywall and returns false, so the caller writes nothing.

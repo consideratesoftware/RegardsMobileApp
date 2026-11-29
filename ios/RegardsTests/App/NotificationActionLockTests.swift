@@ -108,7 +108,8 @@ struct NotificationActionLockTests {
     }
 
     // The app was suspended when the trial ended, so the cached tier is
-    // still trial. Fails on a gate that reads only an unread tier.
+    // still trial. `isLocked` locks it without a read, the same rule the
+    // in-app gates use. Fails when `isLocked` is `tier == .free` alone.
     @Test(
         "A trial that ended while the app was suspended locks the next Caught up",
         arguments: RepositoryContractBackend.allCases
@@ -127,7 +128,7 @@ struct NotificationActionLockTests {
         await harness.launch.handleNotificationAction(.caughtUp(contact.id), router: router)
 
         try await Helpers.expectUntouched(harness, contact)
-        #expect(store.tier == .free)
+        #expect(store.tier == .trial)
         #expect(store.isPaywallPresented)
         Self.expectRouted(router, to: contact.id)
     }

@@ -261,6 +261,29 @@ struct EntitlementStoreTests {
         #expect(!store.isPaywallPresented)
     }
 
+    // The app was suspended when the trial ended, so the applied tier is
+    // still trial and no refresh has applied. Every in-app gate reads only
+    // `isLocked`. Fails when `isLocked` is `tier == .free` alone.
+    @Test("A trial whose end has passed locks before any refresh applies")
+    func endedTrialLocksBeforeRefresh() async throws {
+        let clock = MutableClock(now)
+        let store = EntitlementStore(
+            billing: debugBilling(.trial),
+            profile: ScriptedProfileRepository(trialStartedAt: nil),
+            clock: { clock.now() }
+        )
+        await store.refresh()
+        #expect(store.tier == .trial)
+        #expect(store.allowsChange())
+        let end = try #require(store.trialEndsAt)
+        clock.advance(by: end.timeIntervalSince(clock.now()) + 60)
+
+        #expect(store.tier == .trial)
+        #expect(store.isLocked)
+        #expect(!store.allowsChange())
+        #expect(store.isPaywallPresented)
+    }
+
     @Test("lockedLabel appends the unlock note to a control's label")
     func lockedLabelAppendsUnlockToChange() {
         #expect(EntitlementStore.lockedLabel("Save") == "Save. Unlock to change.")
