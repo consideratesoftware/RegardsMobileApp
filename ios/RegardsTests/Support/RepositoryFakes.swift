@@ -1,4 +1,5 @@
 import Foundation
+import os
 @testable import Regards
 
 /// Shared in-memory repository fakes for unit tests.
@@ -13,7 +14,17 @@ import Foundation
 struct RepositoryFakeFailure: Error, Equatable {}
 
 actor StubContactRepository: ContactRepository {
-    private var contacts: [Contact]
+    private var contacts: [Contact] {
+        didSet {
+            let tracked = Self.tracked(contacts)
+            trackedNow.withLock { $0 = tracked }
+        }
+    }
+    /// The tracked, active contacts after the last write, set in the same
+    /// actor turn as the write. `StubReminderRepository` builds every
+    /// snapshot from it, so a reminder write right after a contact write
+    /// can't emit the old contact, which GRDB and `MockStore` never do.
+    private let trackedNow: OSAllocatedUnfairLock<[Contact]>
     private let failure: RepositoryFakeFailure?
     /// Independent of `failure`: lets a test make `fetch` succeed and only
     /// `upsert` fail, to exercise a write that fails *after* an earlier read
@@ -45,9 +56,19 @@ actor StubContactRepository: ContactRepository {
         missesUpdateLastInteractedAt: Bool = false
     ) {
         self.contacts = contacts
+        self.trackedNow = OSAllocatedUnfairLock(initialState: Self.tracked(contacts))
         self.failure = failure
         self.upsertFailure = upsertFailure
         self.missesUpdateLastInteractedAt = missesUpdateLastInteractedAt
+    }
+
+    /// `fetchTracked()`'s rows, read without a hop and without `failure`.
+    nonisolated func currentTracked() -> [Contact] {
+        trackedNow.withLock { $0 }
+    }
+
+    private static func tracked(_ contacts: [Contact]) -> [Contact] {
+        contacts.filter { $0.tracked && $0.archivedAt == nil }
     }
 
     /// A repository whose every read throws.
