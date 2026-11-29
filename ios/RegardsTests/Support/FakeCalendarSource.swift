@@ -4,7 +4,8 @@ import Foundation
 /// A `CalendarSource` whose status and birthdays a test sets. It never raises
 /// a system prompt. `fetchGate`, when set, holds the next fetch open after it
 /// has taken its snapshot of the birthdays, so a test can land a newer read
-/// first. `setFetchFails(true)` makes every fetch throw. A request from
+/// first. `setFetchFails(true)` makes every fetch throw; `failNextFetch()`
+/// makes only the next one throw. A request from
 /// `.notDetermined` follows `requestOutcome`: grant (full access), deny, or
 /// throw and leave the status undecided.
 actor FakeCalendarSource: CalendarSource {
@@ -20,6 +21,7 @@ actor FakeCalendarSource: CalendarSource {
     private var status: CalendarAuthorizationStatus
     private var birthdays: [CalendarBirthday]
     private var fetchFails = false
+    private var failsNext = false
     private var requestOutcome: RequestOutcome
     private var fetchGate: AsyncGate?
     private(set) var fetchCount = 0
@@ -53,7 +55,8 @@ actor FakeCalendarSource: CalendarSource {
         fetchCount += 1
         lastRange = (start, end)
         let snapshot = birthdays
-        let fails = fetchFails
+        let fails = fetchFails || failsNext
+        failsNext = false
         if let gate = fetchGate {
             fetchGate = nil
             await gate.wait()
@@ -65,5 +68,6 @@ actor FakeCalendarSource: CalendarSource {
     func setStatus(_ newStatus: CalendarAuthorizationStatus) { status = newStatus }
     func setBirthdays(_ newBirthdays: [CalendarBirthday]) { birthdays = newBirthdays }
     func setFetchFails(_ fails: Bool) { fetchFails = fails }
+    func failNextFetch() { failsNext = true }
     func holdNextFetch(on gate: AsyncGate) { fetchGate = gate }
 }

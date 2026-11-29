@@ -9,9 +9,12 @@ import Foundation
 /// landed (R66).
 ///
 /// Invariants:
-/// 1. After the first refresh lands, `occasions(for:)` awaits no source.
-///    Before it, `occasions(for:)` runs one refresh, so the pass never takes
-///    "not read yet" for "no occasions" and cancels rows.
+/// 1. After each source has had one good read, `occasions(for:)` awaits no
+///    source. Before that, `occasions(for:)` runs one refresh, so the pass
+///    never takes "not read yet" for "no occasions" and cancels rows. A read
+///    that throws doesn't count, so a failed first read is tried again.
+///    Accepted residual: a source that throws on every read of a launch
+///    reads as empty for that launch.
 /// 2. A source without permission gives nothing. Contacts needs `.authorized`
 ///    or `.limited`; Calendar needs `.fullAccess`. A read that throws keeps
 ///    that source's last good result.
@@ -32,7 +35,8 @@ public actor OccasionStore {
     /// Calendar title match.
     private var refsByName: [String: Set<String>] = [:]
     private var calendarBirthdays: [CalendarBirthday] = []
-    private var hasLoaded = false
+    private var contactsLoaded = false
+    private var calendarLoaded = false
     private var generation = 0
     private var contactsGeneration = 0
     private var calendarGeneration = 0
@@ -51,21 +55,23 @@ public actor OccasionStore {
     public func refresh() async {
         generation += 1
         let mine = generation
+        // An older read skipped here lost to a newer good one, so that source is loaded already.
         if let read = await readContacts(), mine > contactsGeneration {
             contactsGeneration = mine
             contactsDates = read.dates
             refsByName = read.names
+            contactsLoaded = true
         }
         if let read = await readCalendar(), mine > calendarGeneration {
             calendarGeneration = mine
             calendarBirthdays = read
+            calendarLoaded = true
         }
-        hasLoaded = true
     }
 
     /// The occasions of `cards`, under each card's id.
     public func occasions(for cards: [Contact]) async -> [ContactOccasion] {
-        if !hasLoaded { await refresh() }
+        if !contactsLoaded || !calendarLoaded { await refresh() }
         var result: [ContactOccasion] = []
         for card in cards {
             for date in contactsDates[card.systemContactRef] ?? [] {

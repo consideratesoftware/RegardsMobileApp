@@ -144,6 +144,56 @@ struct SchedulingPassOccasionSourceTests {
         #expect(try await Self.birthdayDeliveries(fixture, contact) == 1)
     }
 
+    // MARK: - Failed first read
+
+    /// Holds the store a launch built, so a test can start a fresh one, as the next launch does.
+    actor StoreBox {
+        private var store: OccasionStore
+        init(_ store: OccasionStore) { self.store = store }
+        func replace(with newStore: OccasionStore) { store = newStore }
+        func occasions(for cards: [Contact]) async -> [ContactOccasion] { await store.occasions(for: cards) }
+    }
+
+    /// The next launch's first read throws once. The pass must not take the empty cache for "no
+    /// occasions". Fails on old code: the failed refresh marked the store loaded, so the pass cancelled
+    /// the row and its request.
+    @Test(
+        "A failed first read after launch keeps the pending birthday",
+        arguments: RepositoryContractBackend.allCases, ["contacts", "calendar"]
+    )
+    func failedFirstReadKeepsThePendingBirthday(backend: RepositoryContractBackend, failing: String) async throws {
+        let fromContacts = failing == "contacts"
+        let people = [Self.leia(birthday: fromContacts ? Self.june12 : nil)]
+        let birthdays = fromContacts ? [] : [Self.calendarLeia()]
+        let box = StoreBox(OccasionStore(
+            contacts: MutableContactsSource(status: .authorized, contacts: people),
+            calendar: FakeCalendarSource(birthdays: birthdays)))
+        let fixture = try await PassFixture(
+            backend: backend, occasions: { await box.occasions(for: $0) }, scheduling: true)
+        let contact = try await fixture.addContact(1)
+        try await fixture.pass.runFull()
+        let row = try #require(try await fixture.occasionRow(contact, .birthday))
+        let request = PassFixture.requestId(contact, .birthday)
+        #expect(try await fixture.pendingRequest(request) != nil)
+
+        let contacts = MutableContactsSource(status: .authorized, contacts: people)
+        let calendar = FakeCalendarSource(birthdays: birthdays)
+        if fromContacts {
+            contacts.setFetchFails(true)
+            // The hook runs before the fetch reads the flag, so only the first fetch throws.
+            contacts.setFetchAllContactsHook { if contacts.fetchCountValue() >= 1 { contacts.setFetchFails(false) } }
+        } else {
+            await calendar.failNextFetch()
+        }
+        let relaunched = OccasionStore(contacts: contacts, calendar: calendar)
+        await box.replace(with: relaunched)
+        await relaunched.refresh()
+        try await fixture.pass.runFull()
+
+        #expect(try await fixture.occasionRow(contact, .birthday) == row)
+        #expect(try await fixture.pendingRequest(request) != nil)
+    }
+
     // MARK: - R66
 
     /// R66. Once the first read has landed, a refresh held on its Calendar read never holds Caught up or
