@@ -70,9 +70,7 @@ struct PaywallScreen: View {
             guard tier == .lifetime else { return }
             // A buy or restore from this sheet has announced its own result.
             // An approval that arrived on its own has not.
-            if !viewModel.isBusy {
-                AccessibilityNotification.Announcement(PurchaseViewModel.unlockedText).post()
-            }
+            viewModel.announceUnlockIfNeeded()
             store.isPaywallPresented = false
         }
     }

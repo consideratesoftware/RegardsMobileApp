@@ -163,6 +163,34 @@ struct PurchaseViewModelTests {
         #expect(store.tier == .lifetime)
     }
 
+    // The paywall's tier change arrives after buy() and restore() return, so
+    // isBusy is already false. Mutation: drop the announcedUnlock check and
+    // each case announces the unlock a second time.
+    @Test("The paywall's unlock announcement never repeats this sheet's own buy or restore")
+    func unlockAnnouncementDoesNotRepeatOwnResult() async {
+        let bought = store(debugBilling(.ended))
+        let boughtLog = AnnouncementLog()
+        let buying = viewModel(bought, announced: boughtLog)
+        await buying.buy(BillingProductID.lifetime)
+        buying.announceUnlockIfNeeded()
+        #expect(boughtLog.messages == [PurchaseViewModel.unlockedText])
+
+        let restoredBilling = debugBilling(.ended)
+        restoredBilling.owned = [BillingProductID.lifetime]
+        let restoreLog = AnnouncementLog()
+        let restoring = viewModel(store(restoredBilling), announced: restoreLog)
+        await restoring.restore()
+        restoring.announceUnlockIfNeeded()
+        #expect(restoreLog.messages == [PurchaseViewModel.restoredText])
+
+        // An approval that arrives on its own is announced once.
+        let approvalLog = AnnouncementLog()
+        let waiting = viewModel(store(debugBilling(.ended)), announced: approvalLog)
+        waiting.announceUnlockIfNeeded()
+        waiting.announceUnlockIfNeeded()
+        #expect(approvalLog.messages == [PurchaseViewModel.unlockedText])
+    }
+
     @Test("A failed tip says try again, leaves every tip buyable, and keeps lifetime")
     func failedTipSaysTryAgain() async {
         let billing = debugBilling(.lifetime)

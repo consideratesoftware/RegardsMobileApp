@@ -36,6 +36,9 @@ final class PurchaseViewModel {
     private(set) var message: String?
     /// True while a buy or restore runs. A second one is ignored.
     private(set) var isBusy = false
+    /// True once this view model has announced the lifetime unlock, from its
+    /// own buy or restore or from `announceUnlockIfNeeded`.
+    private(set) var announcedUnlock = false
 
     let store: EntitlementStore
     private let productIDs: [String]
@@ -71,6 +74,7 @@ final class PurchaseViewModel {
         let outcome = await store.purchase(id)
         switch outcome {
         case .purchased:
+            if id == BillingProductID.lifetime { announcedUnlock = true }
             show(id == BillingProductID.lifetime ? Self.unlockedText : Self.tipThanksText)
         case .pending:
             show(Self.pendingText)
@@ -89,6 +93,7 @@ final class PurchaseViewModel {
         message = nil
         switch await store.restore() {
         case .restored:
+            announcedUnlock = true
             show(Self.restoredText)
         case .nothingToRestore:
             show(Self.nothingToRestoreText)
@@ -97,6 +102,16 @@ final class PurchaseViewModel {
         case .cancelled:
             break
         }
+    }
+
+    /// The paywall calls this when the tier turns lifetime. It announces the
+    /// unlock once, and stays quiet when this view model's own buy or restore
+    /// already announced it. The tier change reaches the view after the buy
+    /// or restore returns, so `isBusy` alone can't tell the two apart.
+    func announceUnlockIfNeeded() {
+        guard !isBusy, !announcedUnlock else { return }
+        announcedUnlock = true
+        announce(Self.unlockedText)
     }
 
     func rowState(for id: String) -> RowState {
