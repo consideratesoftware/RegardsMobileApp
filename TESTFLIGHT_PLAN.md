@@ -22,7 +22,7 @@ never pick up Android work.
   Owner ruling 8 moved every device-only check to the pre-release device pass (see
   `Owner gates`), so TF-03's device acceptance no longer blocks `TF-07` or `TF-11`.
   `TF-03`'s code is merged in PR #48.
-- Next ready work: `TF-13`. Its only dependency, `TF-12`, is DONE on this branch. `TF-15` becomes ready when `TF-13` is done.
+- Next ready work: `TF-13`. Its only dependency, `TF-12`, is DONE on this branch. `TF-15` is DONE on `claude/tf-15-settings-data`, ahead of `TF-13`.
 - Blocked: none on `TF-03`. Each `BLOCKED` row still waits on its own
   dependency column.
 - Open pull requests: PR #75 (Android package move, `claude/android-package-considerate-software`). This branch (`TF-12`) opens next. PR #79, PR #76 and PR #77 merged on 2026-11-28. #74, #73, #72, #71, #70, #69 and #68 merged before them.
@@ -213,9 +213,9 @@ numbers.
 | TF-12 | DONE | TF-09, TF-10 | Read-only EventKit occasions merge with Contacts precedence; revocation degrades safely; purpose string and tests are complete. Built in 4 slices on `claude/tf-12-calendar-occasions`: group occasions under the face, schema v8 `Contact.givenName` and first-name copy, Contacts and Calendar sources with `OccasionStore`, and the Settings Calendar row with the onboarding Calendar step. | PR30; R17, R66 |
 | TF-13 | READY | TF-12 | Widget target and App Group migration preserve the DB; read-only small/medium/lock widgets refresh from SchedulingPass | PR31 |
 | TF-14 | DONE | TF-02, TF-11 | StoreKit trial/lifetime entitlement, paywall, soft lock, tips, restore, and StoreKitTest suite pass without eroding no-network app code. Ships on `claude/tf-14-storekit` in 3 slices: billing core, paywall and Settings cards, soft lock. Part 2 makes the lock read-only: every write control and notification Caught up or Snooze opens the paywall; reminders keep firing (`testLockedOverdueCaughtUpOpensPaywall`). App Store Connect products and the sandbox checks wait for the owner and the pre-release device pass. Follow-ups on `claude/tf-14-followups`: a Debug build has no billing unless `REGARDS_BILLING=storekit` (set by the Regards scheme's run action), and the global window editor and the Settings starter picker check the lock on Save. | PR32 |
-| TF-15 | BLOCKED | TF-11, TF-13, TF-14 | Settings export/delete/support/transparency/entitlement surfaces work; JSON covers every table and delete returns to onboarding | PR33; R11, R15 |
+| TF-15 | DONE | TF-11, TF-14 | Settings export/delete/support/transparency/entitlement surfaces work; JSON covers every table and delete returns to onboarding. Built in 4 slices on `claude/tf-15-settings-data`. It shipped before `TF-13` because `TF-13` waits for the rename (its App Group and widget identifiers embed the app name). `TF-13` must make Delete everything wipe the App Group container, and reload widgets after a delete or an import. | PR33; R11, R15 |
 | TF-16 | BLOCKED | TF-08, TF-09, TF-15, TF-17 | Full accessibility categories and 5× stress pass, snapshot gate, contrast registry, privacy required-reason entries, category/export keys, and Dynamic Type smoke | PR34; R18, R41, R44 |
-| TF-17 | BLOCKED | TF-15 | String Catalog, final copy, and launch polish are complete before snapshot and accessibility baselines freeze | PR35 |
+| TF-17 | READY | TF-15 | String Catalog, final copy, and launch polish are complete before snapshot and accessibility baselines freeze | PR35 |
 | TF-18 | BLOCKED | TF-16 | Clean archive, monotonic build number, internal feedback triage, A15 performance confirmation, device matrix, privacy/network evidence, beta metadata, signing, upload, processing, and external-group approval | §20 release playbook |
 
 `BLOCKED` in this queue normally means “waiting on the listed dependency,” not
