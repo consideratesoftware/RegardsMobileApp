@@ -192,4 +192,33 @@ struct SchedulingPassCorruptRowTests {
         #expect(rows.contains { $0.id.reminderId == birthday.id })
         #expect(rows.first { $0.contactId == snoozed.id }?.scheduledFor == snoozeSlot)
     }
+
+    /// Contact Detail reads its snooze from the snapshot, which drops only the
+    /// undecodable row (§9a "Corrupt rows"). The old read was
+    /// `fetchPending(forContact:)`, which throws over that row, so the snooze
+    /// read nil and the snoozed contact read overdue.
+    @Test("An undecodable row next to a snooze keeps Contact Detail snoozed")
+    @MainActor
+    func corruptRowKeepsContactDetailSnoozed() async throws {
+        let world = try await World()
+        let contact = try await world.addContact(1)
+        #expect(try await world.pass.snooze(contactId: contact.id))
+        let slot = try #require(try await world.repositories.reminders.fetchSchedule().reminders
+            .first { $0.contactId == contact.id }?.scheduledFor)
+        try await world.insertUndecodableRow(for: contact, id: try contractUUID(7_193))
+        let now = world.clock.now()
+
+        let viewModel = ContactDetailViewModel(
+            contactId: contact.id,
+            contacts: world.repositories.contacts,
+            interactionsRepo: world.repositories.interactions,
+            scheduler: world.pass,
+            clock: { now })
+        await viewModel.load()
+
+        #expect(viewModel.contact != nil)
+        #expect(viewModel.pendingSnoozeDate == slot)
+        #expect(viewModel.nextReminderDate == slot)
+        #expect(viewModel.overdueSummary.isOverdue == false)
+    }
 }

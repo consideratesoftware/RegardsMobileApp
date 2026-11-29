@@ -100,6 +100,28 @@ struct SchedulingPassPendingSnoozeDateTests {
         #expect(resolved == nil)
     }
 
+    /// A run after the snoozed slot marks the row fired; it keeps its floor and its slot. The clock is
+    /// then set back before the slot with no run, so only the pending filter keeps the fired row out.
+    /// `fetchPending` gave that filter for free; the snapshot carries fired rows too.
+    @Test(
+        "pendingSnoozeDate ignores a spent snooze's fired row",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func pendingSnoozeDateIgnoresAFiredSnoozedRow(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend)
+        let contact = try await fixture.addContact(1)
+        #expect(try await fixture.pass.snooze(contactId: contact.id))
+        fixture.setNow("2026-06-17 18:30")
+
+        try await fixture.pass.runFull()
+
+        let row = try #require(try await fixture.row(fixture.cadenceID(contact)))
+        #expect(row.state == .fired)
+        #expect(row.snoozedUntil != nil)
+        fixture.setNow("2026-06-17 12:00")
+        #expect(try await fixture.pass.pendingSnoozeDate(contactId: contact.id) == nil)
+    }
+
     // MARK: - nextReminderDate (TF-07g)
 
     /// A contact caught up 1 day ago on a 14-day cadence: the run writes the canonical pending row at the

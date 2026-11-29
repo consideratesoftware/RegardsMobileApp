@@ -72,7 +72,8 @@ struct ContactDetailViewModelSnoozeTests {
             contacts: contacts,
             interactionsRepo: StubInteractionRepository(),
             scheduler: SchedulingPass(
-                reminders: StubReminderRepository(),
+                // `schedule:` so `fetchSchedule()` serves the snapshot the snooze read uses.
+                reminders: StubReminderRepository(schedule: contacts),
                 contacts: contacts,
                 interactions: StubInteractionRepository(),
                 window: FixedReminderWindowRepository(),
@@ -112,7 +113,8 @@ struct ContactDetailViewModelSnoozeTests {
             contacts: contacts,
             interactionsRepo: StubInteractionRepository(),
             scheduler: SchedulingPass(
-                reminders: StubReminderRepository(),
+                // `schedule:` so `fetchSchedule()` serves the snapshot the snooze read uses.
+                reminders: StubReminderRepository(schedule: contacts),
                 contacts: contacts,
                 interactions: StubInteractionRepository(),
                 window: FixedReminderWindowRepository(),
