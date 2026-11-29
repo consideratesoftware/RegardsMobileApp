@@ -93,6 +93,12 @@ These steps belong to the pre-release device pass. They are not merge gates
 - [ ] Scene-active refresh: return from iOS Settings after changing access.
       Note whether the row updates and where VoiceOver focus lands.
 
+## Settings Calendar
+
+- [ ] Not determined: the row under Contacts access is labelled "Add birthdays
+      from Calendar". Activating it shows the iOS prompt; after a grant the row
+      reads "Calendar birthdays on" and VoiceOver hears it.
+
 ## Settings notifications
 
 Run on a fresh install. The visible text and the VoiceOver label can differ,
