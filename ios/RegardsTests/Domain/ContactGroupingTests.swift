@@ -68,6 +68,24 @@ struct ContactGroupingTests {
         #expect(grouping.anchor(of: mum) == Self.base)
     }
 
+    /// The tracked primary was archived. The earliest card is untracked, so
+    /// it can't carry the group's reminders; the face goes to the tracked
+    /// card. Before the fix the untracked card was the face, the tracked one
+    /// was absorbed, and the group got no reminder at all.
+    @Test("A fallback face prefers a tracked card over an earlier untracked one")
+    func fallbackFacePrefersATrackedCard() {
+        let groupId = UUID()
+        let mom = Self.card("Mom", group: groupId, archived: true)
+        var untracked = Self.card("B", group: groupId, createdDaysAgo: 90)
+        untracked.tracked = false
+        let tracked = Self.card("C", group: groupId, createdDaysAgo: 10)
+        let grouping = ContactGrouping(groups: [Self.group(groupId, primary: mom)], cards: [mom, untracked, tracked])
+
+        #expect(grouping.faceId(of: untracked.id) == tracked.id)
+        #expect(!grouping.isAbsorbed(tracked.id))
+        #expect(grouping.isAbsorbed(untracked.id))
+    }
+
     @Test("A fallback face with a createdAt tie goes to the smaller id")
     func fallbackFaceTieGoesToTheSmallerId() {
         let groupId = UUID()

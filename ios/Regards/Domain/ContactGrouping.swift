@@ -7,8 +7,8 @@ import Foundation
 /// - A group's face is its `primaryContactId` when that is an active card
 ///   whose `contactGroupId` is that group. When it isn't (the primary was
 ///   archived or moved to another group), the face is the group's
-///   earliest-created active card, ties by id, so the group stays one
-///   target. A group with no active card has no face.
+///   earliest-created tracked active card, else its earliest-created active
+///   card, ties by id, so the group stays one target. A group with no active card has no face.
 /// - A card in a group with a face, other than the face, is absorbed.
 /// - The face's anchor is the latest `lastInteractedAt` across every card
 ///   of the group, archived ones too, else the face's `createdAt`. An
@@ -54,7 +54,11 @@ public struct ContactGrouping: Sendable, Equatable {
             if let primary = byId[group.primaryContactId], primary.contactGroupId == group.id {
                 faces[group.id] = primary.id
             } else if let fallback = cards.min(by: { lhs, rhs in
-                lhs.createdAt != rhs.createdAt ? lhs.createdAt < rhs.createdAt : lhs.id.uuidString < rhs.id.uuidString
+                // A tracked card first: the face's tracking is the group's,
+                // and an untracked face would silence a tracked member.
+                if lhs.tracked != rhs.tracked { return lhs.tracked }
+                if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+                return lhs.id.uuidString < rhs.id.uuidString
             }) {
                 faces[group.id] = fallback.id
             }
