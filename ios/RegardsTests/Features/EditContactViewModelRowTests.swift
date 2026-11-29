@@ -47,7 +47,8 @@ struct EditContactViewModelRowTests {
         try await repositories.contacts.upsert(contact)
         try await repositories.contacts.upsert(bystander)
         let viewModel = EditContactViewModel(
-            contact: contact, writer: writer, contacts: repositories.contacts, runPass: { _ in })
+            contact: contact, writer: writer, contacts: repositories.contacts,
+            profile: repositories.profile, runPass: { _ in })
         await viewModel.load()
         return (viewModel, writer, repositories)
     }
@@ -141,7 +142,8 @@ struct EditContactViewModelRowTests {
         let repositories = try RepositoryContractBackend.grdb.makeRepositories()
         try await repositories.contacts.upsert(Self.contact)
         let viewModel = EditContactViewModel(
-            contact: Self.contact, writer: writer, contacts: repositories.contacts, runPass: { _ in })
+            contact: Self.contact, writer: writer, contacts: repositories.contacts,
+            profile: repositories.profile, runPass: { _ in })
 
         await viewModel.load()
         #expect(viewModel.state == .loadFailed)

@@ -25,6 +25,7 @@ extension RegardsTabRoot {
             contact: contact,
             writer: contactsWriter(for: contact),
             contacts: runtime.environment.contacts,
+            profile: runtime.environment.profile,
             runPass: { try await runtime.scheduler.run(for: $0) }
         )
     }

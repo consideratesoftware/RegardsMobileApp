@@ -53,6 +53,9 @@ public final class EditContactViewModel {
     private let identifier: String
     private let writer: any ContactsWriting
     private let contacts: any ContactRepository
+    /// Read at save time for the user's default channel (R58), which an
+    /// unchosen channel follows.
+    private let profile: any UserProfileRepository
     private let runPass: @MainActor (UUID) async throws -> Void
     /// Speaks a refused or failed save, whose message appears away from the
     /// Save button VoiceOver is on.
@@ -65,6 +68,7 @@ public final class EditContactViewModel {
         contact: Contact,
         writer: any ContactsWriting,
         contacts: any ContactRepository,
+        profile: any UserProfileRepository,
         runPass: @escaping @MainActor (UUID) async throws -> Void,
         announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
     ) {
@@ -73,6 +77,7 @@ public final class EditContactViewModel {
         self.notes = contact.notes
         self.writer = writer
         self.contacts = contacts
+        self.profile = profile
         self.runPass = runPass
         self.announce = announce
     }
@@ -248,7 +253,18 @@ public final class EditContactViewModel {
             )
             // `now` only stamps fields of the mapped contact that `refreshed` drops.
             var updated = ContactsReconciler.refreshed(existing, with: system, now: Date())
-            let newChannel = Self.channelAfterEdit(existing: existing, refreshed: &updated)
+            let defaultChannel: Channel
+            do {
+                defaultChannel = try await profile.fetch().defaultChannel
+            } catch {
+                // `.sms` is the schema default, as the import uses on a
+                // failed profile read.
+                Self.log.error("default channel read failed: \(String(describing: type(of: error)), privacy: .public)")
+                defaultChannel = .sms
+            }
+            let newChannel = Self.channelAfterEdit(
+                existing: existing, refreshed: &updated, defaultChannel: defaultChannel
+            )
             try await contacts.updateReconciledFields(
                 id: contactId,
                 fields: ReconciledContactFields(
@@ -272,29 +288,46 @@ public final class EditContactViewModel {
     /// The reconciler keeps an empty channel value empty, so background
     /// passes stay idempotent. An edit here is the user adding or removing
     /// the number or address the channel needs, so when the refreshed value
-    /// is empty the card's own derivation (the importer's rule) fills it.
-    /// The same channel with a value is set on `refreshed`. A different
-    /// channel, or a chosen channel the card can no longer fill, is
-    /// returned to write with the chosen mark cleared, as "Use default"
-    /// does. Nil when nothing changes.
+    /// is empty the card fills it. A chosen channel keeps itself when the
+    /// card can fill it. Otherwise the channel is what `defaultChannel`
+    /// derives for the card (the importer's and Settings' rule, R58), as
+    /// "Use default" does. The same channel with a value is set on
+    /// `refreshed`. A different channel, or a chosen channel the card can no
+    /// longer fill, is returned to write with the chosen mark cleared. Nil
+    /// when nothing changes.
     nonisolated static func channelAfterEdit(
         existing: Contact,
-        refreshed: inout Contact
+        refreshed: inout Contact,
+        defaultChannel: Channel
     ) -> (channel: Channel, value: String)? {
         guard refreshed.preferredChannelValue.isEmpty,
               Channel.defaultChoices.contains(existing.preferredChannel) else { return nil }
+        if existing.preferredChannelIsChosen {
+            let own = ChannelCatalog.derivedPreferred(
+                phoneNumbers: refreshed.phoneNumbers,
+                emailAddresses: refreshed.emailAddresses,
+                defaultChannel: existing.preferredChannel
+            )
+            if own.channel == existing.preferredChannel, !own.value.isEmpty {
+                refreshed.preferredChannelValue = own.value
+                return nil
+            }
+            return ChannelCatalog.derivedPreferred(
+                phoneNumbers: refreshed.phoneNumbers,
+                emailAddresses: refreshed.emailAddresses,
+                defaultChannel: defaultChannel
+            )
+        }
         let derived = ChannelCatalog.derivedPreferred(
             phoneNumbers: refreshed.phoneNumbers,
             emailAddresses: refreshed.emailAddresses,
-            defaultChannel: existing.preferredChannel
+            defaultChannel: defaultChannel
         )
-        if !derived.value.isEmpty {
-            guard derived.channel != existing.preferredChannel else {
-                refreshed.preferredChannelValue = derived.value
-                return nil
-            }
-            return derived
+        guard !derived.value.isEmpty else { return nil }
+        guard derived.channel != existing.preferredChannel else {
+            refreshed.preferredChannelValue = derived.value
+            return nil
         }
-        return existing.preferredChannelIsChosen ? derived : nil
+        return derived
     }
 }

@@ -47,6 +47,7 @@ struct EditContactViewModelSaveTests {
         let held = HeldPass()
         let viewModel = EditContactViewModel(
             contact: Self.contact, writer: writer, contacts: repositories.contacts,
+            profile: repositories.profile,
             runPass: { _ in await held.run() }
         )
         await viewModel.load()
@@ -71,7 +72,7 @@ struct EditContactViewModelSaveTests {
         try await repositories.contacts.upsert(Self.contact)
         let viewModel = EditContactViewModel(
             contact: Self.contact, writer: FakeContactsWriter(cards: [Self.ref: Self.card]),
-            contacts: repositories.contacts, runPass: { _ in }
+            contacts: repositories.contacts, profile: repositories.profile, runPass: { _ in }
         )
         await viewModel.load()
         // A blank added row is not sent, so the saved card has 1 phone.
@@ -106,6 +107,7 @@ struct EditContactViewModelSaveTests {
         let spoken = Spoken()
         let viewModel = EditContactViewModel(
             contact: Self.contact, writer: writer, contacts: repositories.contacts,
+            profile: repositories.profile,
             runPass: { _ in }, announce: { spoken.lines.append($0) }
         )
         await viewModel.load()
@@ -138,7 +140,8 @@ struct EditContactViewModelSaveTests {
         try await repositories.contacts.upsert(Self.contact)
         let writer = FakeContactsWriter(status: .limited, cards: [:])
         let viewModel = EditContactViewModel(
-            contact: Self.contact, writer: writer, contacts: repositories.contacts, runPass: { _ in }
+            contact: Self.contact, writer: writer, contacts: repositories.contacts,
+            profile: repositories.profile, runPass: { _ in }
         )
         await viewModel.load()
         #expect(viewModel.state == .contactNotFound)
@@ -160,13 +163,17 @@ struct EditContactViewModelSaveTests {
     private static func saved(
         _ contact: Contact,
         card: ContactCard,
+        defaultChannel: Channel = .sms,
         edit: (EditContactViewModel) -> Void
     ) async throws -> Contact {
         let repositories = try RepositoryContractBackend.grdb.makeRepositories()
         try await repositories.contacts.upsert(contact)
+        var profile = try await repositories.profile.fetch()
+        profile.defaultChannel = defaultChannel
+        try await repositories.profile.save(profile)
         let viewModel = EditContactViewModel(
             contact: contact, writer: FakeContactsWriter(cards: [contact.systemContactRef: card]),
-            contacts: repositories.contacts, runPass: { _ in }
+            contacts: repositories.contacts, profile: repositories.profile, runPass: { _ in }
         )
         await viewModel.load()
         edit(viewModel)
@@ -228,5 +235,46 @@ struct EditContactViewModelSaveTests {
         #expect(stored.preferredChannel == .whatsapp)
         #expect(stored.preferredChannelValue == "+15550001111")
         #expect(stored.preferredChannelIsChosen)
+    }
+
+    @Test("An unchosen channel follows the default channel when an edit swaps the email for a phone")
+    func unchosenChannelFollowsTheDefault() async throws {
+        let email = "leia@example.com"
+        // The importer's fallback for an email-only card under any default.
+        let emailOnly = Contact(
+            systemContactRef: Self.ref, displayName: "Leia Organa", tracked: true, cadenceDays: 14,
+            preferredChannel: .email, preferredChannelValue: email,
+            emailAddresses: [email],
+            createdAt: Date(timeIntervalSince1970: 1_790_000_000)
+        )
+        let card = ContactCard(
+            givenName: "Leia", familyName: "Organa",
+            emails: [ContactCard.Entry(id: "e1", labelText: "home", value: email)]
+        )
+        let stored = try await Self.saved(emailOnly, card: card, defaultChannel: .whatsapp) {
+            $0.emails[0].value = ""
+            $0.addPhone()
+            $0.phones[0].value = Self.phone
+        }
+        #expect(stored.preferredChannel == .whatsapp)
+        #expect(stored.preferredChannelValue == Self.phone)
+        #expect(!stored.preferredChannelIsChosen)
+    }
+
+    @Test("A chosen channel the card can no longer fill takes the default channel's derivation")
+    func chosenChannelFallsBackToTheDefault() async throws {
+        let email = "leia@example.com"
+        let chosen = Contact(
+            systemContactRef: Self.ref, displayName: "Leia Organa", tracked: true, cadenceDays: 14,
+            preferredChannel: .whatsapp, preferredChannelValue: Self.phone, preferredChannelIsChosen: true,
+            phoneNumbers: [Self.phone], emailAddresses: [email],
+            createdAt: Date(timeIntervalSince1970: 1_790_000_000)
+        )
+        var card = Self.card
+        card.emails = [ContactCard.Entry(id: "e1", labelText: "home", value: email)]
+        let stored = try await Self.saved(chosen, card: card, defaultChannel: .facetime) { $0.phones[0].value = "" }
+        #expect(stored.preferredChannel == .facetime)
+        #expect(stored.preferredChannelValue == email)
+        #expect(!stored.preferredChannelIsChosen)
     }
 }

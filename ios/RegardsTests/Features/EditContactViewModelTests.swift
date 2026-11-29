@@ -45,6 +45,7 @@ struct EditContactViewModelTests {
     private static func model(
         writer: FakeContactsWriter,
         contacts: any ContactRepository,
+        profile: any UserProfileRepository,
         contact: Contact = EditContactViewModelTests.contact,
         log: PassLog = PassLog(),
         passFails: Bool = false
@@ -53,6 +54,7 @@ struct EditContactViewModelTests {
             contact: contact,
             writer: writer,
             contacts: contacts,
+            profile: profile,
             runPass: { id in
                 log.ids.append(id)
                 if passFails { throw PassFailure() }
@@ -66,7 +68,10 @@ struct EditContactViewModelTests {
         passFails: Bool = false
     ) async throws -> (EditContactViewModel, FakeContactsWriter, RepositoryContractRepositories) {
         let repositories = try await repositories()
-        let viewModel = model(writer: writer, contacts: repositories.contacts, log: log, passFails: passFails)
+        let viewModel = model(
+            writer: writer, contacts: repositories.contacts, profile: repositories.profile,
+            log: log, passFails: passFails
+        )
         await viewModel.load()
         return (viewModel, writer, repositories)
     }
@@ -263,6 +268,7 @@ struct EditContactViewModelTests {
         ])
         let viewModel = EditContactViewModel(
             contact: stored, writer: writer, contacts: fixture.repositories.contacts,
+            profile: fixture.repositories.profile,
             runPass: { try await fixture.pass.run(for: $0) }
         )
         await viewModel.load()
