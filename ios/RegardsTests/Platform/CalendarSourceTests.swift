@@ -4,7 +4,7 @@ import Testing
 @testable import Regards
 
 /// The EventKit adapter's pure parts (TF-12): the status mirror, the
-/// month-day of an all-day start, the leap-day series rule and the read span.
+/// month-day of an all-day start, the leap-day series rule and the read spans.
 /// `EKEventStore` can't be filled with events in a unit test, so the read
 /// itself is a device check.
 struct CalendarSourceTests {
@@ -44,18 +44,38 @@ struct CalendarSourceTests {
         #expect(EKCalendarSource.monthDay(ofAllDayStart: fallBack, timeZone: zone) == MonthDay(month: 11, day: 1))
     }
 
-    /// The read always spans a Feb 29, so a leap-day series always shows its true day.
-    @Test("The read covers the start of today through 4 years later")
-    func readRangeCoversTodayThroughFourYears() throws {
+    /// 366 days, so every yearly series shows once. Fails on old code, which read 4 years of every calendar.
+    @Test("The read covers the start of today through 366 days later")
+    func readRangeCoversTodayThrough366Days() throws {
         let zone = try #require(TimeZone(identifier: "America/New_York"))
         let now = try Self.date("2026-12-31 22:30", zone: "America/New_York")
 
         let range = CalendarBirthday.readRange(now: now, timeZone: zone)
 
         #expect(range.start == (try Self.date("2026-12-31 00:00", zone: "America/New_York")))
-        #expect(range.end == (try Self.date("2030-12-31 00:00", zone: "America/New_York")))
-        let leapDay = try Self.date("2028-02-29 00:00", zone: "America/New_York")
-        #expect(range.start <= leapDay && leapDay < range.end)
+        #expect(range.end == (try Self.date("2028-01-01 00:00", zone: "America/New_York")))
+    }
+
+    /// The span from 2026-12-31 has no Feb 29, so the next one is read on its own: 2028-02-29.
+    @Test("The leap-day read is the first Feb 29 at or after the start")
+    func leapDayIsTheFirstFeb29AtOrAfterTheStart() throws {
+        let zone = try #require(TimeZone(identifier: "America/New_York"))
+        let ny = "America/New_York"
+
+        let leap = try #require(CalendarBirthday.leapDay(
+            onOrAfter: try Self.date("2026-12-31 00:00", zone: ny), timeZone: zone))
+        #expect(leap.start == (try Self.date("2028-02-29 00:00", zone: ny)))
+        #expect(leap.end == (try Self.date("2028-03-01 00:00", zone: ny)))
+        let onTheDay = try #require(CalendarBirthday.leapDay(
+            onOrAfter: try Self.date("2028-02-29 00:00", zone: ny), timeZone: zone))
+        #expect(onTheDay.start == (try Self.date("2028-02-29 00:00", zone: ny)))
+        let after = try #require(CalendarBirthday.leapDay(
+            onOrAfter: try Self.date("2028-03-01 00:00", zone: ny), timeZone: zone))
+        #expect(after.start == (try Self.date("2032-02-29 00:00", zone: ny)))
+        // 2100 is a common year.
+        let century = try #require(CalendarBirthday.leapDay(
+            onOrAfter: try Self.date("2097-01-01 00:00", zone: ny), timeZone: zone))
+        #expect(century.start == (try Self.date("2104-02-29 00:00", zone: ny)))
     }
 
     /// RRULE expansion skips Feb 29 in a common year, so a read from 2027-03-01 sees only 2028's occurrence.

@@ -26,15 +26,36 @@ public struct CalendarBirthday: Sendable, Equatable {
         self.monthDay = monthDay
     }
 
-    /// The span a read covers: the start of today in `timeZone` through 4
-    /// years later, the longest span an EventKit predicate matches. Any 4
-    /// years hold a Feb 29, so a leap-day series always shows its true day.
+    /// The span a read covers: the start of today in `timeZone` through 366
+    /// days later, so every yearly series has an occurrence in it. EventKit
+    /// expands every recurring event of every calendar over the span, so a
+    /// longer one costs each pass more. A Feb 29 series is read from
+    /// `leapDay(onOrAfter:timeZone:)` too.
     public static func readRange(now: Date, timeZone: TimeZone) -> (start: Date, end: Date) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let start = calendar.startOfDay(for: now)
-        let end = calendar.date(byAdding: .year, value: 4, to: start) ?? start.addingTimeInterval(4 * 365.25 * 86_400)
+        let end = calendar.date(byAdding: .day, value: 366, to: start) ?? start.addingTimeInterval(366 * 86_400)
         return (start, end)
+    }
+
+    /// The first Feb 29 that starts at or after `start`, as one day in
+    /// `timeZone`. RRULE expansion skips Feb 29 in a common year, so a read
+    /// span with no Feb 29 misses a leap-day series; a one-day read of this
+    /// day finds it and expands only that day's events.
+    public static func leapDay(onOrAfter start: Date, timeZone: TimeZone) -> (start: Date, end: Date)? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let year = calendar.component(.year, from: start)
+        // A leap year comes at most 8 years apart (2096 to 2104).
+        for candidate in year...(year + 8) {
+            guard let day = calendar.date(from: DateComponents(year: candidate, month: 2, day: 29)),
+                  calendar.component(.day, from: day) == 29, day >= start,
+                  let next = calendar.date(byAdding: .day, value: 1, to: day)
+            else { continue }
+            return (day, next)
+        }
+        return nil
     }
 }
 
@@ -46,7 +67,8 @@ public protocol CalendarSource: Sendable {
     /// Raises the system prompt from `.notDetermined`; otherwise returns the
     /// decision iOS already holds.
     func requestAccess() async throws -> CalendarAuthorizationStatus
-    /// Birthday series with an occurrence in `start..<end`. Needs `.fullAccess`.
+    /// Birthday series with an occurrence in `start..<end` or on the first
+    /// Feb 29 at or after `start`. Needs `.fullAccess`.
     func fetchBirthdays(from start: Date, to end: Date) async throws -> [CalendarBirthday]
 }
 
@@ -82,13 +104,19 @@ public struct EKCalendarSource: CalendarSource, @unchecked Sendable {
 
     /// Every event in a birthday calendar, plus all-day events with a yearly
     /// rule in any other calendar. A title or identifier match in
-    /// `OccasionStore` decides which of them belong to a contact.
+    /// `OccasionStore` decides which of them belong to a contact. The next
+    /// Feb 29 is read on its own when the span lacks it; the caller's span
+    /// starts at a day start in the device zone, so that day is read there.
     private func readBirthdays(from start: Date, to end: Date) -> [CalendarBirthday] {
         lock.withLock {
-            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+            var events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+            if let leap = CalendarBirthday.leapDay(onOrAfter: start, timeZone: .current), leap.start >= end {
+                events += store.events(matching: store.predicateForEvents(
+                    withStart: leap.start, end: leap.end, calendars: nil))
+            }
             var occurrences: [SeriesOccurrence] = []
             var series: [String: (contactIdentifier: String?, title: String)] = [:]
-            for event in store.events(matching: predicate) {
+            for event in events {
                 let inBirthdayCalendar = event.calendar?.type == .birthday
                 let isYearly = event.isAllDay && (event.recurrenceRules ?? []).contains { $0.frequency == .yearly }
                 guard inBirthdayCalendar || isYearly, let eventStart = event.startDate else { continue }
