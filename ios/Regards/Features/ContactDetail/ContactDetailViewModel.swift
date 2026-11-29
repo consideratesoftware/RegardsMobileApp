@@ -24,7 +24,17 @@ public final class ContactDetailViewModel {
         }
     }
 
+    /// The card this screen shows and acts on: the tapped card, or its
+    /// merged group's face (TF-10). Every action and reminder read uses its
+    /// id, which is the id the pass writes the group's cadence row under.
     public private(set) var contact: Contact?
+    /// `contact` first, then the other active cards of its merged group.
+    /// Just `contact` when it stands alone.
+    public private(set) var cards: [Contact] = []
+    /// The latest `lastInteractedAt` across `cards`, the anchor the pass
+    /// uses for a group (§7). Read only: the `Contact` is never written.
+    public private(set) var groupLastInteractedAt: Date?
+    /// The last 8 interactions across `cards`, newest first.
     public private(set) var interactions: [InteractionEntry] = []
     /// The contact's pending cadence reminder's `scheduledFor`, refreshed on
     /// every `load()` — R56's fix (ARCHITECTURE.md). `nil` when nothing is
@@ -45,6 +55,8 @@ public final class ContactDetailViewModel {
     private let interactionsRepo: any InteractionRepository
     private let scheduler: SchedulingPass
     private let contactId: UUID
+    /// `contactId`'s group face from the last load; `contactId` until then.
+    private var faceId: UUID
     private let clock: () -> Date
     private let calendar: Calendar
     /// Nil when the launch has no billing, which never locks (TF-14).
@@ -62,6 +74,7 @@ public final class ContactDetailViewModel {
          calendar: Calendar = .current,
          entitlement: EntitlementStore? = nil) {
         self.contactId = contactId
+        self.faceId = contactId
         self.contacts = contacts
         self.interactionsRepo = interactionsRepo
         self.scheduler = scheduler
@@ -102,11 +115,33 @@ public final class ContactDetailViewModel {
         // `overdueSummary`.
         loadGeneration += 1
         let generation = loadGeneration
+        // The group read comes first, so every read below uses the face. A
+        // failed read shows the tapped card alone, as before TF-10.
+        let grouping: ContactGrouping?
         do {
-            let fetched = try await contacts.fetch(id: contactId)
+            grouping = try await scheduler.currentGrouping()
+        } catch {
+            Self.log.error("failed to read groups: \(String(describing: type(of: error)), privacy: .public)")
+            grouping = nil
+        }
+        guard generation == loadGeneration else { return }
+        let faceId = grouping?.faceId(of: contactId) ?? contactId
+        self.faceId = faceId
+        do {
+            let fetched = try await contacts.fetch(id: faceId)
             guard generation == loadGeneration else { return }
             contact = fetched
-            let logs = try await interactionsRepo.fetchRecent(forContact: contactId, limit: 8)
+            let others = (grouping?.cards(of: faceId) ?? []).filter { $0.id != faceId }
+            let family = (fetched.map { [$0] } ?? []) + others
+            cards = family
+            groupLastInteractedAt = family.compactMap(\.lastInteractedAt).max()
+            var logs: [InteractionLog] = []
+            for card in family {
+                logs += try await interactionsRepo.fetchRecent(forContact: card.id, limit: 8)
+            }
+            logs = Array(logs.sorted {
+                $0.occurredAt != $1.occurredAt ? $0.occurredAt > $1.occurredAt : $0.id.uuidString < $1.id.uuidString
+            }.prefix(8))
             guard generation == loadGeneration else { return }
             // `logs.map(Self.toEntry)` would pass a `@MainActor`-isolated
             // function reference into `Array.map`'s nonisolated parameter
@@ -124,7 +159,7 @@ public final class ContactDetailViewModel {
             // already succeeded, so losing only the snooze lookup is far
             // less harmful than blanking the screen over it.
             do {
-                let pending = try await scheduler.pendingSnoozeDate(contactId: contactId)
+                let pending = try await scheduler.pendingSnoozeDate(contactId: faceId)
                 guard generation == loadGeneration else { return }
                 pendingSnoozeDate = pending
             } catch {
@@ -137,7 +172,7 @@ public final class ContactDetailViewModel {
             // Same tolerance as the snooze lookup: a failed read hides the
             // Next reminder row instead of blanking the screen.
             do {
-                let next = try await scheduler.nextReminderDate(contactId: contactId)
+                let next = try await scheduler.nextReminderDate(contactId: faceId)
                 guard generation == loadGeneration else { return }
                 nextReminderDate = next
             } catch {
@@ -149,13 +184,15 @@ public final class ContactDetailViewModel {
             }
             let zeroCapacity = await scheduler.zeroCapacityContactIds
             guard generation == loadGeneration else { return }
-            windowNeverOpens = zeroCapacity.contains(contactId)
+            windowNeverOpens = zeroCapacity.contains(faceId)
         } catch {
             guard generation == loadGeneration else { return }
             Self.log.error(
                 "failed to load contact \(self.contactId, privacy: .private): \(error, privacy: .private)"
             )
             contact = nil
+            cards = []
+            groupLastInteractedAt = nil
             interactions = []
             pendingSnoozeDate = nil
             nextReminderDate = nil
@@ -185,7 +222,7 @@ public final class ContactDetailViewModel {
     public func markCaughtUp() async -> Bool {
         guard allowsChange() else { return false }
         do {
-            try await scheduler.recordInteraction(contactId: contactId, .caughtUp)
+            try await scheduler.recordInteraction(contactId: faceId, .caughtUp)
             await load()
             return true
         } catch {
@@ -204,7 +241,7 @@ public final class ContactDetailViewModel {
     public func logOther(channel: Channel) async -> Bool {
         guard allowsChange() else { return false }
         do {
-            try await scheduler.recordInteraction(contactId: contactId, .other(channel))
+            try await scheduler.recordInteraction(contactId: faceId, .other(channel))
             await load()
             return true
         } catch {
@@ -269,7 +306,7 @@ public final class ContactDetailViewModel {
         guard allowsChange() else { return false }
         let freshContact: Contact?
         do {
-            freshContact = try await contacts.fetch(id: contactId)
+            freshContact = try await contacts.fetch(id: faceId)
         } catch {
             Self.log.error(
                 "failed to verify \(self.contactId, privacy: .private) is active: \(error, privacy: .private)"
@@ -287,7 +324,7 @@ public final class ContactDetailViewModel {
             // `snooze`'s own fetch failed.
             // Propagated rather than assumed, so those cases and any future
             // caller get an honest `false`.
-            let wrote = try await scheduler.snooze(contactId: contactId)
+            let wrote = try await scheduler.snooze(contactId: faceId)
             if wrote { await load() }
             return wrote
         } catch {
@@ -434,7 +471,8 @@ public final class ContactDetailViewModel {
         // property on `lastInteractedAt` being non-nil was a third,
         // disagreeing implementation: it reported "on track" for exactly the
         // contacts the other two screens correctly show as overdue.
-        let last = c.lastInteractedAt ?? c.createdAt
+        // TF-10: the group's latest interaction, as the pass anchors it.
+        let last = groupLastInteractedAt ?? c.createdAt
         let overdueAt = last.addingTimeInterval(TimeInterval(cadence) * 86_400)
         // Calendar-based day delta to honor DST and timezone boundaries.
         let days = calendar.dateComponents([.day], from: overdueAt, to: clock()).day ?? 0
@@ -442,7 +480,7 @@ public final class ContactDetailViewModel {
     }
 
     public var lastTalkedLabel: String {
-        guard let last = contact?.lastInteractedAt else { return "never" }
+        guard contact != nil, let last = groupLastInteractedAt else { return "never" }
         let rel = Contact.relativeDescription(for: last, from: clock()) ?? "—"
         return "\(rel) · \(Self.shortDateFormatter.string(from: last))"
     }

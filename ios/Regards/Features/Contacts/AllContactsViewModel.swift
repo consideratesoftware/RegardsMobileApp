@@ -10,6 +10,9 @@ final class AllContactsViewModel {
     /// contacts stay usable alongside this — the corrupt row is never
     /// dropped from the database, just excluded from `contacts`.
     private(set) var corruptedContactCount = 0
+    /// Cards that show the "merged" tag: each shares its `contactGroupId`
+    /// with another loaded card (TF-10, §10 item 3). Cards stay individual.
+    private(set) var mergedContactIds: Set<UUID> = []
 
     private let repository: any ContactRepository
     private let clock: () -> Date
@@ -78,6 +81,7 @@ final class AllContactsViewModel {
             guard generation == loadGeneration else { return }
             now = loadedAt
             contacts = loadedContacts
+            mergedContactIds = Self.mergedContactIds(in: loadedContacts)
             corruptedContactCount = report.corrupted.count
             loadState = .loaded
         } catch {
@@ -85,6 +89,7 @@ final class AllContactsViewModel {
             Self.log.error("failed to load contacts: \(error, privacy: .private)")
             now = loadedAt
             contacts = []
+            mergedContactIds = []
             corruptedContactCount = 0
             loadState = .failed
         }
@@ -96,6 +101,20 @@ final class AllContactsViewModel {
     nonisolated static func cadenceSegment(days: Int?) -> String? {
         guard let days, days >= 1 else { return nil }
         return CadenceDescriptor.describe(days: days)
+    }
+
+    /// The ids of cards whose `contactGroupId` another card in `contacts`
+    /// shares. Pass active cards only: a group whose other card is archived
+    /// (the mock Leia group) gets no tag. `nonisolated`: a pure function of
+    /// its argument, so a test can call it on CI's older compiler.
+    nonisolated static func mergedContactIds(in contacts: [Contact]) -> Set<UUID> {
+        var countByGroup: [UUID: Int] = [:]
+        for groupId in contacts.compactMap(\.contactGroupId) {
+            countByGroup[groupId, default: 0] += 1
+        }
+        return Set(contacts.filter { card in
+            card.contactGroupId.map { (countByGroup[$0] ?? 0) > 1 } ?? false
+        }.map(\.id))
     }
 
     private static let log = RegardsLogger.feature("AllContacts")

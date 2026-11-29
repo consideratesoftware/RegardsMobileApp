@@ -114,6 +114,7 @@ extension AppLaunchCoordinator {
             includeDuplicateFixture: environment["REGARDS_UI_TEST_DUPLICATE_FIXTURE"] == "1",
             seedCorruptRow: environment["REGARDS_UI_TEST_SEED_CORRUPT_ROW"] == "1",
             seedZeroCapacityContact: environment["REGARDS_UI_TEST_ZERO_CAPACITY_CONTACT"] == "1",
+            includeMergedFixture: environment["REGARDS_UI_TEST_MERGED_FIXTURE"] == "1",
             notifications: notifications
         )
         return AppLaunchCoordinator(mockRuntime: runtime, notifications: notifications)

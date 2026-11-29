@@ -203,12 +203,18 @@ public final class OverdueViewModel {
             uniquingKeysWith: { max($0, $1) }
         )
         let now = clock()
-        return snapshot.contacts.filter { !removalsInFlight.contains($0.id) }.compactMap {
+        // One row per merged group (TF-10): an absorbed card has no row, and
+        // the face counts from the group's anchor, the same one the pass uses.
+        let grouping = snapshot.grouping
+        return snapshot.contacts.filter {
+            !removalsInFlight.contains($0.id) && !grouping.isAbsorbed($0.id)
+        }.compactMap {
             Self.makeOverdueRow(
                 for: $0,
                 now: now,
                 calendar: calendar,
-                snoozedUntil: snoozedUntilByContact[$0.id]
+                snoozedUntil: snoozedUntilByContact[$0.id],
+                anchor: grouping.anchor(of: $0)
             )
         }
             .filter { $0.overdueDays > 0 }
@@ -420,13 +426,18 @@ public final class OverdueViewModel {
     /// passes, the ordinary `lastInteractedAt` computation decides again.
     /// Upcoming resolves the same stored slot to the same instant, so the two
     /// screens agree on when a snooze lapses.
+    ///
+    /// `anchor` is the date the cycle counts from: a merged group's face
+    /// passes `ContactGrouping.anchor(of:)`. Nil means the contact's own
+    /// `lastInteractedAt ?? createdAt`.
     static func makeOverdueRow(for contact: Contact,
                                now: Date,
                                calendar: Calendar,
-                               snoozedUntil: Date? = nil) -> OverdueRowState? {
+                               snoozedUntil: Date? = nil,
+                               anchor: Date? = nil) -> OverdueRowState? {
         guard contact.isCadenceEligible, let cadenceDays = contact.cadenceDays else { return nil }
         if let snoozedUntil, snoozedUntil > now { return nil }
-        let last = contact.lastInteractedAt ?? contact.createdAt
+        let last = anchor ?? contact.lastInteractedAt ?? contact.createdAt
         let overdueAt = last.addingTimeInterval(TimeInterval(cadenceDays) * 86_400)
 
         // DST-correct day count: Calendar.dateComponents honors calendar

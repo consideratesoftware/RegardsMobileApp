@@ -108,6 +108,28 @@ extension MockStore {
         return contacts
     }
 
+    /// REGARDS_UI_TEST_MERGED_FIXTURE (TF-10): the duplicate Luke card merged
+    /// into Luke's group, Luke the primary. Both cards keep their Contacts
+    /// rows with the "merged" tag, and Contact Detail shows the group.
+    static func withMergedLuke(
+        _ contacts: [UUID: Contact], groups: [UUID: ContactGroup], now: Date
+    ) -> (contacts: [UUID: Contact], groups: [UUID: ContactGroup]) {
+        guard var luke = contacts.values.first(where: { $0.systemContactRef == "sys-luke" }),
+              var duplicate = contacts.values.first(where: { $0.systemContactRef == "ui-test-luke-duplicate" }) else {
+            return (contacts, groups)
+        }
+        let group = ContactGroup(
+            displayName: luke.displayName, primaryContactId: luke.id, createdAt: now, createdBy: .suggestionAccepted
+        )
+        luke.contactGroupId = group.id
+        duplicate.contactGroupId = group.id
+        var (seededContacts, seededGroups) = (contacts, groups)
+        seededContacts[luke.id] = luke
+        seededContacts[duplicate.id] = duplicate
+        seededGroups[group.id] = group
+        return (seededContacts, seededGroups)
+    }
+
     /// REGARDS_UI_TEST_ZERO_CAPACITY_CONTACT fixture. Anakin is the first Contacts row, so the
     /// Contact Detail UI tests open him. His override is valid, but its quiet hours cover its only
     /// allowed range, so it has zero capacity (§9 contract 2). Both window editors refuse to save

@@ -11,7 +11,10 @@ import SwiftUI
 /// fresh install under limited Contacts access, only the shared contacts were
 /// imported, so only they show. After a downgrade from full access, contacts
 /// imported earlier stay active (§7: a limited read never archives) and show
-/// here too, as in All Contacts. Archived contacts are never offered.
+/// here too, as in All Contacts. Archived contacts are never offered. In
+/// Settings, a card merged into another card's group is not offered either
+/// (TF-10): the group follows its primary's tracking, so a toggle on that
+/// card would have no effect.
 ///
 /// **What Save writes.** Only the difference from what was tracked when the
 /// list loaded, one `updateTracking` call per changed contact: a picked
@@ -72,6 +75,8 @@ final class StarterContactsViewModel {
     private(set) var statusIsProblem = false
 
     private let repository: any ContactRepository
+    /// Nil in onboarding, which runs before any group can exist.
+    private let groups: (any ContactGroupRepository)?
     private let entitlement: EntitlementStore?
     private let onSaved: @MainActor ([UUID]) async -> Void
     private let announce: @MainActor (String) -> Void
@@ -93,11 +98,13 @@ final class StarterContactsViewModel {
     /// screen can't finish before it returns. `entitlement` nil gives no lock.
     init(
         contacts: any ContactRepository,
+        groups: (any ContactGroupRepository)? = nil,
         announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() },
         entitlement: EntitlementStore? = nil,
         onSaved: @escaping @MainActor ([UUID]) async -> Void
     ) {
         self.repository = contacts
+        self.groups = groups
         self.announce = announce
         self.entitlement = entitlement
         self.onSaved = onSaved
@@ -310,7 +317,9 @@ final class StarterContactsViewModel {
             // The diagnostics read, so one unreadable row doesn't hide every
             // other contact (R50).
             let report = try await repository.fetchAllWithDiagnostics()
-            let offered = report.contacts.filter(\.isActive).sorted { lhs, rhs in
+            let active = report.contacts.filter(\.isActive)
+            let grouping = ContactGrouping(groups: try await groups?.fetchAll() ?? [], cards: active)
+            let offered = active.filter { !grouping.isAbsorbed($0.id) }.sorted { lhs, rhs in
                 let order = lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName)
                 if order != .orderedSame { return order == .orderedAscending }
                 return lhs.id.uuidString < rhs.id.uuidString

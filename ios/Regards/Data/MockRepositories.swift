@@ -16,14 +16,16 @@ public struct MockRepositories: Sendable {
         window: ReminderWindow = MockRepositories.defaultWindow,
         includeDuplicateFixture: Bool = false,
         seedCorruptRow: Bool = false,
-        seedZeroCapacityContact: Bool = false
+        seedZeroCapacityContact: Bool = false,
+        includeMergedFixture: Bool = false
     ) {
         let store = MockStore(
             now: now,
             window: window,
             includeDuplicateFixture: includeDuplicateFixture,
             seedCorruptRow: seedCorruptRow,
-            seedZeroCapacityContact: seedZeroCapacityContact
+            seedZeroCapacityContact: seedZeroCapacityContact,
+            includeMergedFixture: includeMergedFixture
         )
         self.contacts = MockContactRepository(store: store)
         self.groups = MockContactGroupRepository(store: store)
@@ -147,13 +149,14 @@ actor MockStore {
     private var lastSchedule: ScheduleSnapshot?
 
     init(now: Date, window: ReminderWindow, includeDuplicateFixture: Bool,
-         seedCorruptRow: Bool = false, seedZeroCapacityContact: Bool = false) {
+         seedCorruptRow: Bool = false, seedZeroCapacityContact: Bool = false, includeMergedFixture: Bool = false) {
         self.window = window
         self.profile = UserProfile(onboardingCompletedAt: now.addingTimeInterval(-86_400 * 30),
                                    entitlementTier: .trial,
                                    entitlementRefreshedAt: now)
 
-        for contact in Self.seedCast(now: now, includeDuplicateFixture: includeDuplicateFixture) {
+        let seeded = Self.seedCast(now: now, includeDuplicateFixture: includeDuplicateFixture || includeMergedFixture)
+        for contact in seeded {
             self.contacts[contact.id] = contact
         }
 
@@ -169,6 +172,9 @@ actor MockStore {
         }
         if seedZeroCapacityContact {
             contacts = Self.withZeroCapacityAnakin(contacts, timezoneIdentifier: window.timezoneIdentifier)
+        }
+        if includeMergedFixture {
+            (contacts, groups) = Self.withMergedLuke(contacts, groups: groups, now: now)
         }
     }
 
