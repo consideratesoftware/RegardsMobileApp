@@ -74,9 +74,10 @@ public protocol CalendarSource: Sendable {
 
 /// Default `CalendarSource` backed by one `EKEventStore`.
 ///
-/// `@unchecked Sendable` invariant: `store` is read only inside `lock`
-/// (`readBirthdays`) or through `requestFullAccessToEvents()`, which EventKit
-/// documents as callable from any thread. No `EKEvent` leaves `readBirthdays`.
+/// `@unchecked Sendable` invariant: our code touches `store` only inside
+/// `lock`: the reads in `readBirthdays` and the call that starts
+/// `requestAccess`. `EKEventStore.authorizationStatus(for:)` is a class
+/// method and reads no instance. No `EKEvent` leaves `readBirthdays`.
 public struct EKCalendarSource: CalendarSource, @unchecked Sendable {
     private let store: EKEventStore
     private let lock = NSLock()
@@ -89,8 +90,20 @@ public struct EKCalendarSource: CalendarSource, @unchecked Sendable {
         Self.translate(EKEventStore.authorizationStatus(for: .event))
     }
 
+    /// The request starts inside `lock` on a GCD queue, so a cooperative
+    /// thread never waits on a read that holds the lock (R25). The lock covers
+    /// only the call that starts the request; the wait for the prompt is
+    /// outside it.
     public func requestAccess() async throws -> CalendarAuthorizationStatus {
-        _ = try await store.requestFullAccessToEvents()
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            DispatchQueue.global(qos: .userInitiated).async { [self] in
+                lock.withLock {
+                    store.requestFullAccessToEvents { _, error in
+                        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                    }
+                }
+            }
+        }
         return Self.translate(EKEventStore.authorizationStatus(for: .event))
     }
 
