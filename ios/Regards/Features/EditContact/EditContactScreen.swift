@@ -32,6 +32,7 @@ public struct EditContactScreen: View {
                 if viewModel.isDirty {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Cancel") { showsDiscardAlert = true }
+                            .disabled(viewModel.isSaving)
                             .accessibilityIdentifier("edit-contact.cancel")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
@@ -43,7 +44,12 @@ public struct EditContactScreen: View {
                 }
             }
             .alert("Discard your changes?", isPresented: $showsDiscardAlert) {
-                Button("Discard", role: .destructive) { dismiss() }
+                // A save that started after the alert opened can't be
+                // stopped, so Discard leaves it to finish and dismiss.
+                Button("Discard", role: .destructive) {
+                    guard !viewModel.isSaving else { return }
+                    dismiss()
+                }
                 Button("Keep editing", role: .cancel) {}
             }
             .task { await viewModel.load() }
