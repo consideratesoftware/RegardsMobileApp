@@ -240,7 +240,10 @@ public final class EditContactViewModel {
 
     /// Writes the card the store kept into the local mirror with the
     /// reconciler's refresh rule, field-scoped so a concurrent write to the
-    /// row (Caught up, a pass) isn't reverted (R51).
+    /// row (Caught up, a pass) isn't reverted (R51). The channel is computed
+    /// from `existing`, so it moves only by compare-and-set against that read:
+    /// a pick on Contact Detail's channel sheet that lands in between is kept
+    /// with its chosen mark (R58).
     private func refreshMirror(from card: ContactCard) async {
         do {
             guard let existing = try await contacts.fetch(id: contactId) else { return }
@@ -272,14 +275,15 @@ public final class EditContactViewModel {
                     phoneNumbers: updated.phoneNumbers,
                     emailAddresses: updated.emailAddresses,
                     preferredChannelValue: updated.preferredChannelValue,
-                    archivedAt: updated.archivedAt
+                    archivedAt: updated.archivedAt,
+                    channelChange: PreferredChannelChange(
+                        from: existing,
+                        channel: newChannel?.channel ?? existing.preferredChannel,
+                        value: newChannel?.value ?? updated.preferredChannelValue,
+                        chosen: newChannel == nil && existing.preferredChannelIsChosen
+                    )
                 )
             )
-            if let newChannel {
-                try await contacts.choosePreferredChannel(
-                    id: contactId, channel: newChannel.channel, value: newChannel.value, chosen: false
-                )
-            }
         } catch {
             Self.log.error("mirror write after save failed: \(String(describing: type(of: error)), privacy: .public)")
         }

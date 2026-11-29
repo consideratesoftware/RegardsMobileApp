@@ -167,28 +167,28 @@ public struct ContactFetchReport: Sendable, Equatable {
 }
 
 /// The exact column set `ContactRepository.updateReconciledFields` may touch
-/// — see that method's doc comment. A struct rather than five loose
-/// parameters keeps the call site under the lint parameter-count limit and
-/// makes "these five, no others" a type a caller can't accidentally widen.
+/// — see that method's doc comment. A struct keeps the call site under the
+/// lint parameter-count limit. With `channelChange` set (Edit Contact's
+/// save), `preferredChannelValue` is ignored and the channel columns move
+/// only through that compare-and-set (`PreferredChannelChange`).
 public struct ReconciledContactFields: Sendable, Equatable {
     public let displayName: String
     public let phoneNumbers: [String]
     public let emailAddresses: [String]
     public let preferredChannelValue: String
     public let archivedAt: Date?
+    public let channelChange: PreferredChannelChange?
 
     public init(
-        displayName: String,
-        phoneNumbers: [String],
-        emailAddresses: [String],
-        preferredChannelValue: String,
-        archivedAt: Date?
+        displayName: String, phoneNumbers: [String], emailAddresses: [String],
+        preferredChannelValue: String, archivedAt: Date?, channelChange: PreferredChannelChange? = nil
     ) {
         self.displayName = displayName
         self.phoneNumbers = phoneNumbers
         self.emailAddresses = emailAddresses
         self.preferredChannelValue = preferredChannelValue
         self.archivedAt = archivedAt
+        self.channelChange = channelChange
     }
 }
 
@@ -224,7 +224,7 @@ public extension ContactRepository {
         contact.displayName = fields.displayName
         contact.phoneNumbers = fields.phoneNumbers
         contact.emailAddresses = fields.emailAddresses
-        contact.preferredChannelValue = fields.preferredChannelValue
+        fields.applyChannel(to: &contact)
         contact.archivedAt = fields.archivedAt
         try await upsert(contact)
     }
