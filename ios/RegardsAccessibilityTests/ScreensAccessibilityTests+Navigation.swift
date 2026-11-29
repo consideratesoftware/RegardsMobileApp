@@ -82,8 +82,11 @@ extension ScreensAccessibilityTests {
     }
 
     @MainActor
-    func launchToContactDetailFromContacts(dynamicTypeSize: String? = nil) -> XCUIApplication {
-        let app = launchToOverdue(dynamicTypeSize: dynamicTypeSize)
+    func launchToContactDetailFromContacts(
+        dynamicTypeSize: String? = nil,
+        extraLaunchEnvironment: [String: String] = [:]
+    ) -> XCUIApplication {
+        let app = launchToOverdue(dynamicTypeSize: dynamicTypeSize, extraLaunchEnvironment: extraLaunchEnvironment)
         navigateToTab(
             named: "Contacts",
             from: "screen.overdue",

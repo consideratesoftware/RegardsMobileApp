@@ -15,13 +15,15 @@ public struct MockRepositories: Sendable {
         now: Date = MockRepositories.defaultNow,
         window: ReminderWindow = MockRepositories.defaultWindow,
         includeDuplicateFixture: Bool = false,
-        seedCorruptRow: Bool = false
+        seedCorruptRow: Bool = false,
+        seedZeroCapacityContact: Bool = false
     ) {
         let store = MockStore(
             now: now,
             window: window,
             includeDuplicateFixture: includeDuplicateFixture,
-            seedCorruptRow: seedCorruptRow
+            seedCorruptRow: seedCorruptRow,
+            seedZeroCapacityContact: seedZeroCapacityContact
         )
         self.contacts = MockContactRepository(store: store)
         self.groups = MockContactGroupRepository(store: store)
@@ -142,16 +144,14 @@ actor MockStore {
     private var scheduleObservers: [UUID: AsyncStream<ScheduleSnapshot>.Continuation] = [:]
     private var lastSchedule: ScheduleSnapshot?
 
-    init(now: Date, window: ReminderWindow, includeDuplicateFixture: Bool, seedCorruptRow: Bool = false) {
+    init(now: Date, window: ReminderWindow, includeDuplicateFixture: Bool,
+         seedCorruptRow: Bool = false, seedZeroCapacityContact: Bool = false) {
         self.window = window
         self.profile = UserProfile(onboardingCompletedAt: now.addingTimeInterval(-86_400 * 30),
                                    entitlementTier: .trial,
                                    entitlementRefreshedAt: now)
 
-        for contact in Self.seedCast(
-            now: now,
-            includeDuplicateFixture: includeDuplicateFixture
-        ) {
+        for contact in Self.seedCast(now: now, includeDuplicateFixture: includeDuplicateFixture) {
             self.contacts[contact.id] = contact
         }
 
@@ -168,6 +168,9 @@ actor MockStore {
                     reason: "REGARDS_UI_TEST_SEED_CORRUPT_ROW fixture: simulates an undecodable stored row"
                 ),
             ]
+        }
+        if seedZeroCapacityContact {
+            contacts = Self.withZeroCapacityAnakin(contacts, timezoneIdentifier: window.timezoneIdentifier)
         }
     }
 
