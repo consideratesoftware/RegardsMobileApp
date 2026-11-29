@@ -117,8 +117,12 @@ public struct EditContactScreen: View {
             Section {
                 field("First name", text: $viewModel.givenName, identifier: "edit-contact.field-first")
                     .textContentType(.givenName)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
                 field("Last name", text: $viewModel.familyName, identifier: "edit-contact.field-last")
                     .textContentType(.familyName)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
                 if let nameMessage = viewModel.nameMessage {
                     Text(nameMessage)
                         .font(.footnote)

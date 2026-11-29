@@ -218,7 +218,7 @@ final class ScreensAccessibilityTests: XCTestCase {
         // Return ends editing, so the keyboard no longer covers the tab bar.
         lastName.typeText("zz\n")
         let typed = lastName.value as? String ?? ""
-        XCTAssertTrue(typed.hasSuffix("zz"), "The last-name field should hold the typed text.")
+        XCTAssertTrue(typed.hasSuffix("zz"), "The last-name field should hold the typed text. Value: '\(typed)'")
         navigateToTab(named: "Overdue", from: "screen.edit-contact", to: "screen.overdue", in: app)
         navigateToTab(named: "Contacts", from: "screen.overdue", to: "screen.edit-contact", in: app)
         XCUIDevice.shared.press(.home)
