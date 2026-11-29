@@ -6,7 +6,7 @@ import Testing
 /// guard on `lastInteractedAt` alone, reporting "on track" for a tracked,
 /// never-contacted contact — a third, disagreeing implementation of the
 /// never-contacted anchor (decision #29 / R8) that `OverdueViewModel
-/// .makeOverdueRow` and `UpcomingViewModel.buildRows` already got right
+/// .makeOverdueRow` and the pass rows Upcoming shows already got right
 /// (`lastInteractedAt ?? createdAt`). This pins all three surfaces against
 /// the *same* never-contacted fixture, so a future regression in any one of
 /// them shows up here even if that surface's own suite doesn't happen to
@@ -76,7 +76,7 @@ struct NeverContactedAnchorParityTests {
         #expect(contactDetailVM.overdueSummary.isOverdue)
         #expect(contactDetailVM.overdueSummary.days == overdueRow.overdueDays)
 
-        // Upcoming: the contact must appear, anchored on createdAt — an
+        // Upcoming: the pass's row must appear, anchored on createdAt — an
         // anchor silently falling back to `now` would compute the next due
         // date as `now + 14d`, not resolve to "already due" at all.
         let window = ReminderWindow(
@@ -84,22 +84,9 @@ struct NeverContactedAnchorParityTests {
             allowedTimeRanges: [TimeRange(start: TimeOfDay(hour: 8), end: TimeOfDay.endOfDay)],
             timezoneIdentifier: "UTC"
         )
-        let reminders = StubReminderRepository()
-        let upcomingVM = UpcomingViewModel(
-            contacts: contacts,
-            reminders: reminders,
-            scheduler: SchedulingPass(
-                reminders: reminders,
-                contacts: contacts,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { Self.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: window,
-            clock: { Self.now }
-        )
+        let harness = await UpcomingHarness(contacts: contacts, window: window, clock: { Self.now })
+        try await harness.scheduler.runFull()
+        let upcomingVM = harness.viewModel
         await upcomingVM.load()
         let upcomingRow = try #require(upcomingVM.groups.flatMap(\.rows).first { $0.contactId == contact.id })
         // 86 days overdue is already far past due, so the resolved slot is

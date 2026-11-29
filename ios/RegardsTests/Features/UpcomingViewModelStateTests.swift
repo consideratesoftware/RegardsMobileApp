@@ -13,102 +13,84 @@ struct UpcomingViewModelStateTests {
 
     // MARK: - Failure
 
-    @Test("A failing contact fetch clears rows and reports failure")
-    func failedContactFetchReportsFailure() async throws {
-        let contacts = StubContactRepository.failing()
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository(),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository(),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .defaultV1(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+    /// One snapshot read serves every row, so a failed read has no partial
+    /// result to show: the screen reports the failure and offers Retry. The
+    /// old code read contacts and pending rows apart and still showed the
+    /// computed cadence row when only the pending read failed.
+    @Test("A failing schedule read clears rows and reports failure")
+    func failedScheduleReadReportsFailure() async throws {
+        let contact = UpcomingFixtures.contact(systemRef: "reminder-failure", cadenceDays: 7)
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
+            failure: RepositoryFakeFailure(),
+            window: .allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        #expect(viewModel.loadState == .failed)
-        #expect(viewModel.groups.isEmpty)
-        #expect(viewModel.totalCount == 0)
+        #expect(harness.viewModel.loadState == .failed)
+        #expect(harness.viewModel.groups.isEmpty)
+        #expect(harness.viewModel.totalCount == 0)
     }
 
-    /// Consistency fix (staged review round 6): this used to propagate a
-    /// failed `reminders.fetchAllPending()` straight out of `performLoad()`'s
-    /// `do` block, blanking the entire screen even though
-    /// `contacts.fetchTracked()` had already succeeded — the same shape of
-    /// bug `OverdueViewModel.performLoadDegradesWhenPendingRemindersReadFails`
-    /// pins, and the two screens disagreeing about it (one blanked, one
-    /// degraded) for the identical error was the actual defect. A cadence
-    /// contact — not the default `cadenceDays: nil` fixture — so a real row
-    /// surviving the failure discriminates "degraded" from "coincidentally
-    /// empty either way."
-    @Test("A failing pending-reminder fetch degrades to no known snoozes/occasions, not a blanked screen")
-    func failedReminderFetchDegradesInsteadOfBlanking() async throws {
-        let contact = UpcomingFixtures.contact(systemRef: "reminder-failure", cadenceDays: 7)
+    /// Pin. A stream that finishes keeps the rows on screen, and a later
+    /// `load()` subscribes again (the `Repositories.swift` stream-error note).
+    @Test("A finished schedule stream keeps the rows and the next load re-subscribes")
+    func finishedStreamKeepsRowsAndNextLoadResubscribes() async throws {
+        let contact = UpcomingFixtures.contact(systemRef: "stream-ends", cadenceDays: 7)
+        let window = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc)
         let contacts = StubContactRepository([contact])
+        let stub = StubReminderRepository(
+            [UpcomingFixtures.cadenceRow(for: contact, at: UpcomingFixtures.now.addingTimeInterval(2 * 86_400))],
+            schedule: contacts, window: window)
+        let counter = CallCounter()
+        let reminders = FinishedStreamReminderRepository(wrapped: stub, subscriptions: counter)
         let viewModel = UpcomingViewModel(
             contacts: contacts,
-            reminders: StubReminderRepository.failing(),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository.failing(),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
+            reminders: reminders,
+            scheduler: SchedulingPass(
+                reminders: reminders, contacts: contacts, interactions: StubInteractionRepository(),
+                window: FixedReminderWindowRepository(), occasions: { _ in [] },
+                clock: { UpcomingFixtures.now }),
+            window: window,
             clock: { UpcomingFixtures.now }
         )
 
         await viewModel.load()
+        // The ended stream clears the token on a spawned task; a later load
+        // can subscribe again once it has.
+        var resubscribed = false
+        for _ in 0..<1_000 where !resubscribed {
+            await viewModel.load()
+            resubscribed = await counter.value() >= 2
+            await Task.yield()
+        }
 
-        // The contact's own data loaded fine — its cadence row belongs on
-        // screen, snooze/occasion state or not.
+        #expect(resubscribed)
         #expect(viewModel.loadState == .loaded)
         #expect(viewModel.totalCount == 1)
-        #expect(viewModel.groups.flatMap(\.rows).map(\.contactId) == [contact.id])
     }
 
     @Test("A failure after a successful load discards the stale rows")
     func failureAfterSuccessDiscardsRows() async throws {
         let contact = UpcomingFixtures.contact(systemRef: "loaded-then-failed", cadenceDays: 1)
-        let loadedContacts = StubContactRepository([contact])
-        let loaded = UpcomingViewModel(
-            contacts: loadedContacts,
-            reminders: StubReminderRepository(),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository(),
-                contacts: loadedContacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let loaded = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
+            window: .allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
-        await loaded.load()
-        #expect(loaded.loadState == .loaded)
-        #expect(loaded.totalCount > 0)
+        try await loaded.scheduler.runFull()
+        await loaded.viewModel.load()
+        #expect(loaded.viewModel.loadState == .loaded)
+        #expect(loaded.viewModel.totalCount > 0)
 
-        let failingContacts = StubContactRepository.failing()
-        let failing = UpcomingViewModel(
-            contacts: failingContacts,
-            reminders: StubReminderRepository(),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository(),
-                contacts: failingContacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let failing = await UpcomingHarness(
+            contacts: StubContactRepository.failing(),
+            window: .allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
-        await failing.load()
+        await failing.viewModel.load()
 
-        #expect(failing.loadState == .failed)
-        #expect(failing.totalCount == 0)
+        #expect(failing.viewModel.loadState == .failed)
+        #expect(failing.viewModel.totalCount == 0)
     }
 
     // MARK: - Spoken label
@@ -123,23 +105,15 @@ struct UpcomingViewModelStateTests {
             scheduledFor: UpcomingFixtures.now.addingTimeInterval(3_600),
             osNotificationId: "spoken-occasion"
         )
-        let contacts = StubContactRepository([contact])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository([reminder]),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository([reminder]),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .defaultV1(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
+            reminders: [reminder],
+            window: .defaultV1(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let row = try #require(viewModel.groups.flatMap(\.rows).first)
+        let row = try #require(harness.rows.first)
         let label = row.accessibilityLabel
         #expect(label == "Leia Organa, Jedi Order anniversary at \(row.timeOfDayText)")
         #expect(!label.contains("customOccasion"))
@@ -157,23 +131,15 @@ struct UpcomingViewModelStateTests {
             displayName: "Han Solo",
             cadenceDays: 14
         )
-        let contacts = StubContactRepository([contact])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository(),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository(),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
+            window: .allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
+        try await harness.scheduler.runFull()
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let row = try #require(viewModel.groups.flatMap(\.rows).first)
+        let row = try #require(harness.rows.first)
         let cadenceText = try #require(row.cadenceText, "still computed, just unread by the label")
         #expect(row.accessibilityLabel == "Han Solo at \(row.timeOfDayText)")
         #expect(!row.accessibilityLabel.contains(cadenceText))
@@ -204,46 +170,37 @@ struct UpcomingViewModelStateTests {
     @Test("A zero-capacity window drops cadence rows but keeps occasion rows")
     func zeroCapacityWindowKeepsOccasions() async throws {
         // R4: `nextAllowedSlot` returns nil for a window with no capacity, so
-        // every cadence row is skipped. Occasions are persisted, not computed
-        // from the window, so they must still populate Upcoming rather than
-        // leaving the screen falsely empty.
+        // the pass writes no cadence row. Occasions ignore capacity, so their
+        // rows must still populate Upcoming rather than leaving the screen
+        // falsely empty.
         let contact = UpcomingFixtures.contact(systemRef: "zero-capacity", cadenceDays: 1)
-        let reminder = ScheduledReminder(
-            contactId: contact.id,
-            kind: .birthday,
-            scheduledFor: UpcomingFixtures.now.addingTimeInterval(3_600),
-            osNotificationId: "zero-capacity-occasion"
-        )
-        let contacts = StubContactRepository([contact])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository([reminder]),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository([reminder]),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
+        let monthDay = try #require(UpcomingFixtures.monthDay(daysAfterNow: 1))
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
             window: ReminderWindow(
                 allowedDays: [],
                 allowedTimeRanges: [],
                 timezoneIdentifier: UpcomingFixtures.utc.identifier
             ),
-            clock: { UpcomingFixtures.now }
+            occasions: { contacts in
+                contacts.map { ContactOccasion(contactId: $0.id, kind: .birthday, monthDay: monthDay, label: nil) }
+            }
         )
+        try await harness.scheduler.runFull()
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let rows = viewModel.groups.flatMap(\.rows)
-        #expect(viewModel.loadState == .loaded)
-        #expect(rows.map(\.id.reminderId) == [reminder.id])
-        #expect(!rows.contains { $0.kind == .cadence })
+        #expect(harness.viewModel.loadState == .loaded)
+        #expect(harness.rows.map(\.kind) == [.birthday])
     }
 
     // MARK: - Reminder state
 
-    @Test("Only pending reminders reach Upcoming", arguments: ReminderState.allCases)
-    func onlyPendingRemindersReachUpcoming(state: ReminderState) async throws {
+    /// Pending and fired rows show (a row that notified today stays until
+    /// its day ends, §9 contract 4); cancelled and caught-up rows never do.
+    /// The old code read `fetchAllPending()` and dropped the fired row.
+    @Test("Only pending and fired rows reach Upcoming", arguments: ReminderState.allCases)
+    func onlyPendingAndFiredRowsReachUpcoming(state: ReminderState) async throws {
         let contact = UpcomingFixtures.contact(systemRef: "state-\(state.rawValue)")
         var reminder = ScheduledReminder(
             contactId: contact.id,
@@ -252,26 +209,17 @@ struct UpcomingViewModelStateTests {
             osNotificationId: "state-\(state.rawValue)"
         )
         reminder.state = state
-        let contacts = StubContactRepository([contact])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository([reminder]),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository([reminder]),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .defaultV1(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
+            reminders: [reminder],
+            window: .defaultV1(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let reminderIDs = viewModel.groups.flatMap(\.rows).compactMap(\.id.reminderId)
-        // Both production repositories filter on state == .pending; a fired,
-        // cancelled, or caught-up reminder must not keep a row.
-        #expect(reminderIDs == (state == .pending ? [reminder.id] : []))
+        let reminderIDs = harness.rows.compactMap(\.id.reminderId)
+        let shown = state == .pending || state == .fired
+        #expect(reminderIDs == (shown ? [reminder.id] : []))
     }
 
     // MARK: - Zero cadence
@@ -280,24 +228,31 @@ struct UpcomingViewModelStateTests {
     func zeroCadenceContactProducesNoCadenceRow() async throws {
         let zeroCadence = UpcomingFixtures.contact(systemRef: "zero-cadence", cadenceDays: 0)
         let weekly = UpcomingFixtures.contact(systemRef: "weekly", displayName: "Weekly Contact", cadenceDays: 7)
-        let contacts = StubContactRepository([zeroCadence, weekly])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository(),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository(),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        // A stray persisted cadence row for the 0-day contact must not show.
+        let stray = ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: zeroCadence.id, kind: .cadence),
+            contactId: zeroCadence.id,
+            kind: .cadence,
+            scheduledFor: UpcomingFixtures.now.addingTimeInterval(3_600),
+            osNotificationId: "zero-cadence"
         )
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([zeroCadence, weekly]),
+            reminders: [stray],
+            window: .allDayEveryDay(timezone: UpcomingFixtures.utc)
+        )
+        let weeklyRow = ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: weekly.id, kind: .cadence),
+            contactId: weekly.id,
+            kind: .cadence,
+            scheduledFor: UpcomingFixtures.now.addingTimeInterval(7_200),
+            osNotificationId: "weekly"
+        )
+        try await harness.reminders.upsert(weeklyRow)
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let rows = viewModel.groups.flatMap(\.rows)
-        #expect(rows.map(\.contactId) == [weekly.id])
+        #expect(harness.rows.map(\.contactId) == [weekly.id])
     }
 
     // MARK: - Archived contacts
@@ -320,24 +275,22 @@ struct UpcomingViewModelStateTests {
             scheduledFor: UpcomingFixtures.now.addingTimeInterval(3_600),
             osNotificationId: "archived-occasion"
         )
-        let contacts = StubContactRepository([archived])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository([occasion]),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository([occasion]),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let cadence = ScheduledReminder(
+            contactId: archived.id,
+            kind: .cadence,
+            scheduledFor: UpcomingFixtures.now.addingTimeInterval(3_600),
+            osNotificationId: "archived-cadence"
+        )
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([archived]),
+            reminders: [occasion, cadence],
+            window: .allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        #expect(viewModel.groups.isEmpty)
-        #expect(viewModel.totalCount == 0)
+        #expect(harness.viewModel.groups.isEmpty)
+        #expect(harness.viewModel.totalCount == 0)
     }
 
     // MARK: - Untracked contacts
@@ -362,24 +315,15 @@ struct UpcomingViewModelStateTests {
             scheduledFor: UpcomingFixtures.now.addingTimeInterval(3_600),
             osNotificationId: "untracked-occasion"
         )
-        let contacts = StubContactRepository([tracked, untracked])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository([visible, orphaned]),
-            scheduler: makeScheduler(
-                reminders: StubReminderRepository([visible, orphaned]),
-                contacts: contacts,
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .defaultV1(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([tracked, untracked]),
+            reminders: [visible, orphaned],
+            window: .defaultV1(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let rows = viewModel.groups.flatMap(\.rows)
-        #expect(rows.compactMap(\.id.reminderId) == [visible.id])
-        #expect(!rows.contains { $0.contactId == untracked.id })
+        #expect(harness.rows.compactMap(\.id.reminderId) == [visible.id])
+        #expect(!harness.rows.contains { $0.contactId == untracked.id })
     }
 }

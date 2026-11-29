@@ -252,7 +252,9 @@ struct ReminderWindowsViewModelOverrideTests {
     }
 
     /// The contact's row moves as soon as the override is saved, with no
-    /// reload by the caller: Upcoming follows `observeTracked()`.
+    /// reload by the caller: the save's pass run (`run(for:)`, as
+    /// `RegardsTabRoot.makeContactReminderWindowsViewModel` wires it) rewrites
+    /// the row, and Upcoming follows `observeSchedule()`.
     @Test("Saving an override moves that contact's Upcoming row live")
     func overrideSaveMovesUpcomingRowLive() async throws {
         let global = ReminderWindow(
@@ -265,18 +267,25 @@ struct ReminderWindowsViewModelOverrideTests {
         let world = try await Fixtures.makeWorld(global: global)
         let environment = world.environment
         let now = Fixtures.now // a local, so the Sendable clocks below capture a value, not a main-actor static
+        // Due tonight, so its row is still pending: a row that already fired
+        // today stays put (§9 "Notification fired"), and only a pending one
+        // can move.
+        var target = world.target
+        target.lastInteractedAt = now.addingTimeInterval(-7 * 86_400 + 12 * 3_600)
+        try await environment.contacts.upsert(target)
+        let scheduler = SchedulingPass(
+            reminders: environment.reminders,
+            contacts: environment.contacts,
+            interactions: environment.interactions,
+            window: environment.window,
+            occasions: { _ in [] },
+            clock: { now }
+        )
+        try await scheduler.runFull()
         let upcoming = UpcomingViewModel(
             contacts: environment.contacts,
             reminders: environment.reminders,
-            scheduler: SchedulingPass(
-                reminders: environment.reminders,
-                contacts: environment.contacts,
-                interactions: environment.interactions,
-                window: environment.window,
-                occasions: { _ in [] },
-                clock: { now }
-            ),
-            interactions: environment.interactions,
+            scheduler: scheduler,
             window: global,
             clock: { now }
         )
@@ -284,11 +293,27 @@ struct ReminderWindowsViewModelOverrideTests {
         func targetRow() -> UpcomingRowState? {
             upcoming.groups.flatMap(\.rows).first { $0.contactId == world.target.id && $0.kind == .cadence }
         }
-        // Overdue in an all-day window: the slot that contains now starts at midnight.
-        #expect(targetRow()?.scheduledFor == ISO8601DateFormatter().date(from: "2027-01-15T00:00:00Z"))
+        // Due at 20:00 in a midnight-anchored all-day window: the next slot
+        // start is the following midnight.
+        #expect(targetRow()?.scheduledFor == ISO8601DateFormatter().date(from: "2027-01-16T00:00:00Z"))
         let bystanderBefore = try await world.snapshot().bystander
         let recorder = Fixtures.SaveRecorder()
-        let editor = Fixtures.editor(.contact(world.target.id), world: world, recorder: recorder)
+        let targetId = world.target.id
+        let editor = ReminderWindowsViewModel(
+            target: .contact(targetId),
+            window: environment.window,
+            contacts: environment.contacts,
+            clock: { now },
+            onSaved: { window in
+                _ = recorder.record(window)
+                do {
+                    try await scheduler.run(for: targetId)
+                    return true
+                } catch {
+                    return false
+                }
+            }
+        )
         await editor.load()
         editor.draft.allowedDays = .saturday
         editor.draft.allowedTimeRanges = [TimeRange(start: TimeOfDay(hour: 10), end: TimeOfDay(hour: 12))]

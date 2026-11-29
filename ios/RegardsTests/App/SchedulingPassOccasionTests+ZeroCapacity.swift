@@ -3,7 +3,8 @@ import Testing
 @testable import Regards
 
 /// Occasion rows for a contact whose window has no cadence capacity (R4, §9 contracts 2 and 4), and the
-/// fired row of an occasion that never notifies. In an extension only to keep `SchedulingPassOccasionTests`
+/// fired row of an occasion that never notifies, and the zero-capacity record after a run that throws (TF-07g).
+/// In an extension only to keep `SchedulingPassOccasionTests`
 /// under `type_body_length`; it shares that suite's `birthdays` provider and `quietEvenings`.
 extension SchedulingPassOccasionTests {
 
@@ -83,5 +84,65 @@ extension SchedulingPassOccasionTests {
 
         #expect(try await fixture.row(id) == written, "The fired row does not chase the clock.")
         #expect(await fixture.reminders.writeCount == writes)
+    }
+
+    // MARK: - Zero-capacity record across a throwing run (TF-07g)
+
+    /// Every upsert for contact 2 throws. The snapshot lists contacts by id, so a run reaches 1, then 2, then 3;
+    /// each test checks that order before its throwing run.
+    private static func throwingFixture(_ backend: RepositoryContractBackend) async throws -> PassFixture {
+        try await PassFixture(backend: backend, failUpsertsForContact: try contractUUID(7_002))
+    }
+
+    private static func setOverride(
+        _ fixture: PassFixture, _ contact: Contact, _ window: ReminderWindow?
+    ) async throws {
+        _ = try await fixture.repositories.contacts.updateReminderWindowOverride(id: contact.id, window: window)
+    }
+
+    /// A (contact 1) is checked before B (contact 2) throws, so A's entry follows A's window on every run,
+    /// throwing or not. Old code assigned the set only after all writes, so the throwing run kept run 1's set.
+    @Test(
+        "The zero-capacity record follows each contact a throwing run reached",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func zeroCapacityRecordFollowsEachContactTheRunReached(backend: RepositoryContractBackend) async throws {
+        let fixture = try await Self.throwingFixture(backend)
+        let zero = Self.zeroCapacityShapes[0].window
+        let first = try await fixture.addContact(1, override: zero)
+        try await fixture.pass.runFull()
+        #expect(await fixture.pass.zeroCapacityContactIds == [first.id])
+
+        try await Self.setOverride(fixture, first, nil)
+        _ = try await fixture.addContact(2)
+        let order = try await fixture.repositories.reminders.fetchSchedule().contacts.map(\.id)
+        #expect(try #require(order.firstIndex(of: first.id)) < #require(order.firstIndex(of: contractUUID(7_002))))
+        await #expect(throws: RepositoryFakeFailure.self) { try await fixture.pass.runFull() }
+        #expect(await fixture.pass.zeroCapacityContactIds.contains(first.id) == false)
+
+        try await Self.setOverride(fixture, first, zero)
+        await #expect(throws: RepositoryFakeFailure.self) { try await fixture.pass.runFull() }
+        #expect(await fixture.pass.zeroCapacityContactIds.contains(first.id))
+    }
+
+    /// C (contact 3) comes after B, so a run that throws at B never checks C. C keeps its last entry, which
+    /// was true for its window then. Clearing the set at the start of a run would drop it.
+    @Test(
+        "The zero-capacity record keeps a contact a throwing run did not reach",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func zeroCapacityRecordKeepsAContactTheRunDidNotReach(backend: RepositoryContractBackend) async throws {
+        let fixture = try await Self.throwingFixture(backend)
+        let third = try await fixture.addContact(3, override: Self.zeroCapacityShapes[0].window)
+        try await fixture.pass.runFull()
+        #expect(await fixture.pass.zeroCapacityContactIds == [third.id])
+
+        try await Self.setOverride(fixture, third, nil)
+        _ = try await fixture.addContact(2)
+        let order = try await fixture.repositories.reminders.fetchSchedule().contacts.map(\.id)
+        let failingIndex = try #require(order.firstIndex(of: contractUUID(7_002)))
+        #expect(failingIndex < (try #require(order.firstIndex(of: third.id))))
+        await #expect(throws: RepositoryFakeFailure.self) { try await fixture.pass.runFull() }
+        #expect(await fixture.pass.zeroCapacityContactIds == [third.id])
     }
 }

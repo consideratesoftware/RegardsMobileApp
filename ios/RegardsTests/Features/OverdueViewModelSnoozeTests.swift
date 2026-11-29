@@ -23,7 +23,7 @@ struct OverdueViewModelSnoozeTests {
     private static func viewModel(
         contacts: StubContactRepository,
         interactions: any InteractionRepository = StubInteractionRepository(),
-        reminders: StubReminderRepository = StubReminderRepository(),
+        reminders: StubReminderRepository? = nil,
         clock: @escaping @Sendable () -> Date = { Self.now }
     ) -> OverdueViewModel {
         OverdueViewModelActionTests.viewModel(
@@ -36,7 +36,7 @@ struct OverdueViewModelSnoozeTests {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository([contact])
         let interactions = StubInteractionRepository()
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let viewModel = Self.viewModel(contacts: contacts, interactions: interactions, reminders: reminders)
         await viewModel.load()
         #expect(viewModel.rows.map(\.contactId) == [contact.id])
@@ -57,11 +57,10 @@ struct OverdueViewModelSnoozeTests {
     func snoozedRowReturnsAfterSevenDays() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let clock = MutableClock(Self.now)
         let viewModel = OverdueViewModel(
             contacts: contacts,
-            interactions: StubInteractionRepository(),
             reminders: reminders,
             scheduler: SchedulingPass(
                 reminders: reminders,
@@ -95,11 +94,10 @@ struct OverdueViewModelSnoozeTests {
     func secondSnoozeRePushesFromNow() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let clock = MutableClock(Self.now)
         let viewModel = OverdueViewModel(
             contacts: contacts,
-            interactions: StubInteractionRepository(),
             reminders: reminders,
             scheduler: SchedulingPass(
                 reminders: reminders,
@@ -132,11 +130,10 @@ struct OverdueViewModelSnoozeTests {
     func caughtUpAfterSnoozeReappearsAtFreshCadence() async throws {
         let contact = Self.overdueContact(cadenceDays: 3, lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let clock = MutableClock(Self.now)
         let viewModel = OverdueViewModel(
             contacts: contacts,
-            interactions: StubInteractionRepository(),
             reminders: reminders,
             scheduler: SchedulingPass(
                 reminders: reminders,
@@ -167,7 +164,7 @@ struct OverdueViewModelSnoozeTests {
         // call goes through `scheduler.recordInteraction` to
         // `InteractionLogging`, whose `contacts.updateLastInteractedAt`
         // broadcasts. That broadcast can still have a background
-        // `observeTracked()`-driven reload in flight from earlier in this
+        // `observeSchedule()` emission in flight from earlier in this
         // test. The transition inside `recordInteraction` runs first
         // specifically so the broadcast always fires *after* the snooze is
         // cleared, but the broadcast's own reload is still a separate,
@@ -189,11 +186,10 @@ struct OverdueViewModelSnoozeTests {
     func snoozedRowReturnsAtExactSevenDayBoundary() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let clock = MutableClock(Self.now)
         let viewModel = OverdueViewModel(
             contacts: contacts,
-            interactions: StubInteractionRepository(),
             reminders: reminders,
             scheduler: SchedulingPass(
                 reminders: reminders,
@@ -221,10 +217,10 @@ struct OverdueViewModelSnoozeTests {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository([contact])
         // `.failingUpsert()`, not `.failing()`: the restore path below reads
-        // through this same `reminders` reference (for the snoozed-until
-        // lookup), so making every call fail would fail that read too, not
-        // just the write this test is about.
-        let reminders = StubReminderRepository.failingUpsert()
+        // the snapshot through this same `reminders` reference, so making
+        // every call fail would fail that read too, not just the write this
+        // test is about.
+        let reminders = StubReminderRepository.failingUpsert(schedule: contacts)
         let viewModel = Self.viewModel(contacts: contacts, reminders: reminders)
         await viewModel.load()
         #expect(viewModel.rows.map(\.contactId) == [contact.id])
@@ -242,7 +238,7 @@ struct OverdueViewModelSnoozeTests {
     /// the identical fix Contact Detail's own `snooze` already got in round
     /// 7): a row on screen reflects the *last* `load()`, so a contact a
     /// concurrent `ContactsReconciler` pass archived after that load can
-    /// still reach this method before its own `observeTracked()` broadcast
+    /// still reach this method before its own snapshot emission
     /// arrives. Without the `contact.isActive` guard, `SchedulingPass.snooze`
     /// has no precondition of its own (R54) and would still write a pending
     /// cadence row no `fetchTracked()`-backed screen will ever surface.
@@ -251,7 +247,7 @@ struct OverdueViewModelSnoozeTests {
         var contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         contact.archivedAt = Self.now.addingTimeInterval(-3_600)
         let contacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let viewModel = Self.viewModel(contacts: contacts, reminders: reminders)
         await viewModel.load()
         #expect(viewModel.rows.isEmpty) // `fetchTracked()` already excludes it
@@ -273,17 +269,16 @@ struct OverdueViewModelSnoozeTests {
     @Test("A load() in flight when snooze fires does not overwrite the optimistic removal")
     func snoozeSurvivesConcurrentInFlightLoad() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
-        let baseContacts = StubContactRepository([contact])
+        let contacts = StubContactRepository([contact])
         let gate = AsyncGate()
-        let gatedContacts = GatedFetchTrackedContactRepository(wrapped: baseContacts, gate: gate)
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
+        let gatedSchedule = GatedFetchScheduleReminderRepository(wrapped: reminders, gate: gate)
         let viewModel = OverdueViewModel(
-            contacts: gatedContacts,
-            interactions: StubInteractionRepository(),
-            reminders: reminders,
+            contacts: contacts,
+            reminders: gatedSchedule,
             scheduler: SchedulingPass(
                 reminders: reminders,
-                contacts: gatedContacts,
+                contacts: contacts,
                 interactions: StubInteractionRepository(),
                 window: FixedReminderWindowRepository(),
                 occasions: { _ in [] },
@@ -336,12 +331,11 @@ struct OverdueViewModelSnoozeTests {
     func snoozeReloadCorrectsLoadStartedAfterGenerationBump() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let baseContacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: baseContacts)
         let writeGate = AsyncGate()
         let gatedReminders = GatedUpsertReminderRepository(wrapped: reminders, gate: writeGate)
         let viewModel = OverdueViewModel(
             contacts: baseContacts,
-            interactions: StubInteractionRepository(),
             reminders: reminders,
             scheduler: SchedulingPass(
                 reminders: gatedReminders,
@@ -362,17 +356,17 @@ struct OverdueViewModelSnoozeTests {
         await writeGate.waitUntilArrived()
         #expect(viewModel.rows.isEmpty)
 
-        // A reload starting now — after the bump, before the write lands. It
-        // legitimately sees the contact as still overdue and restores the row.
+        // A reload starting now, after the bump and before the write lands.
+        // Its snapshot still computes the contact as overdue, and the
+        // in-flight set keeps it hidden. This used to pin the row coming
+        // back, as `markCaughtUpReloadCorrectsLoadStartedAfterGenerationBump`
+        // once did.
         await viewModel.load()
-        #expect(viewModel.rows.map(\.contactId) == [contact.id],
-                "precondition: a post-bump load legitimately re-adds the row")
+        #expect(viewModel.rows.isEmpty, "a load during the write must not put the row back")
 
-        // The write commits and snooze's trailing reload runs — the only
-        // thing that can clear the row the post-bump load restored.
         await writeGate.open()
         _ = await action.value
-        #expect(viewModel.rows.isEmpty, "snooze's trailing reload must clear the restored row")
+        #expect(viewModel.rows.isEmpty, "snooze's trailing reload must keep the row out")
     }
 
     /// The pass writes a pending cadence row for every overdue contact, due at
@@ -388,9 +382,10 @@ struct OverdueViewModelSnoozeTests {
             scheduledFor: Self.now.addingTimeInterval(3 * 3_600),
             osNotificationId: "contact-\(contact.id.uuidString)-cadence"
         )
+        let contacts = StubContactRepository([contact])
         let viewModel = Self.viewModel(
-            contacts: StubContactRepository([contact]),
-            reminders: StubReminderRepository([passRow]))
+            contacts: contacts,
+            reminders: StubReminderRepository([passRow], schedule: contacts))
 
         await viewModel.load()
 
@@ -407,9 +402,10 @@ struct OverdueViewModelSnoozeTests {
             osNotificationId: "contact-\(contact.id.uuidString)-cadence",
             snoozedUntil: Self.now.addingTimeInterval(7 * 86_400)
         )
+        let contacts = StubContactRepository([contact])
         let viewModel = Self.viewModel(
-            contacts: StubContactRepository([contact]),
-            reminders: StubReminderRepository([snooze]))
+            contacts: contacts,
+            reminders: StubReminderRepository([snooze], schedule: contacts))
 
         await viewModel.load()
 

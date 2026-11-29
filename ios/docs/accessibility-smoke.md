@@ -267,9 +267,9 @@ Reminder window row.
       "Use default window" fit without clipping and stay tappable.
 - [ ] Open the editor for a contact on the default window, change nothing, and
       activate Save. The editor closes, and the row still reads "Default window".
-- [ ] Contact Detail has no "Next reminder" row.
-- [ ] Overdue shows no digest time and no footer sentence. The lead reads
-      "Send your regards".
+- [ ] Contact Detail's Next reminder row reads a day and time, or is absent.
+- [ ] Overdue's lead reads "Send your regards". Its footer reads "Next
+      reminder:" and a day and time, or is absent.
 
 ## Reporting
 

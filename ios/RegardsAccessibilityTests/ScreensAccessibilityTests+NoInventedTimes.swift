@@ -1,9 +1,10 @@
 import XCTest
 
-/// Screens must not show times the app never computed. Three placeholders were
-/// removed: Overdue's "next digest at 6:00 pm" and "Quiet until 6:00 pm", and
-/// Contact Detail's "Next reminder: Today, 6:30 pm". These assert the texts
-/// stay gone.
+/// Screens must not show times the app never computed. Two Overdue
+/// placeholders were removed: "next digest at 6:00 pm" and "Quiet until
+/// 6:00 pm". This asserts their copy stays gone. Overdue's footer and Contact
+/// Detail's Next reminder row now show the persisted slot (TF-07g), so a real
+/// time such as 6:00 pm can appear and is not checked here.
 extension ScreensAccessibilityTests {
 
     @MainActor
@@ -17,14 +18,5 @@ extension ScreensAccessibilityTests {
 
         XCTAssertEqual(labels(containing: "next digest at", in: app), 0)
         XCTAssertEqual(labels(containing: "Quiet until", in: app), 0)
-        XCTAssertEqual(labels(containing: "6:00 pm", in: app), 0)
-    }
-
-    @MainActor
-    func testContactDetailShowsNoInventedNextReminder() throws {
-        let app = launchToContactDetailFromContacts()
-
-        XCTAssertEqual(labels(containing: "Next reminder", in: app), 0)
-        XCTAssertEqual(labels(containing: "6:30 pm", in: app), 0)
     }
 }

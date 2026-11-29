@@ -222,8 +222,8 @@ struct PassFixture {
         try await repositories.reminders.fetchPending(forContact: contact.id).first { $0.kind == kind }
     }
 
-    /// A pending or fired row by id, as the pass sees it (`fetchSchedule`).
-    /// `fetchPending` cannot return a fired row.
+    /// A row by id as the pass sees it (`fetchSchedule`): pending, fired, or a
+    /// cancelled occasion row. `fetchPending` cannot return a fired row.
     func row(_ id: UUID) async throws -> ScheduledReminder? {
         try await repositories.reminders.fetchSchedule().reminders.first { $0.id == id }
     }

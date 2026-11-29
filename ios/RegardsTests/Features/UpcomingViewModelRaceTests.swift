@@ -16,6 +16,13 @@ struct UpcomingViewModelRaceTests {
         UpcomingViewModelActionTests.contact(lastInteractedAt: lastInteractedAt)
     }
 
+    /// All day in Los Angeles with a 5-day horizon. `now` (08:00 UTC) is
+    /// midnight there, so the overdue row's slot is `now` and a snooze lands
+    /// at exactly now + 7d, outside the horizon.
+    private static let window = ReminderWindow.allDayEveryDay(
+        timezone: FixedReminderWindowRepository.defaultTimeZone, digestHorizonDays: 5
+    )
+
     /// The partial-failure shape `markCaughtUp`'s doc comment added a reload
     /// for. One `scheduler.recordInteraction` span clears the snooze, then
     /// logs, so "only the last write fails" means `InteractionLogging`'s own
@@ -37,33 +44,19 @@ struct UpcomingViewModelRaceTests {
         let contact = Self.contact(lastInteractedAt: Self.now.addingTimeInterval(-10 * 86_400))
         let contacts = StubContactRepository.failingUpsert([contact])
         let interactions = StubInteractionRepository()
-        let reminders = StubReminderRepository()
-        let scheduler = SchedulingPass(
-            reminders: reminders,
-            contacts: contacts,
-            interactions: interactions,
-            window: FixedReminderWindowRepository(),
-            occasions: { _ in [] },
-            clock: { Self.now }
+        let harness = await UpcomingHarness(
+            contacts: contacts, interactions: interactions, window: Self.window, clock: { Self.now }
         )
-        let window = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 5)
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: reminders,
-            scheduler: scheduler,
-            interactions: interactions,
-            window: window,
-            clock: { Self.now }
-        )
+        let (reminders, viewModel) = (harness.reminders, harness.viewModel)
+        try await harness.scheduler.runFull()
         await viewModel.load()
         #expect(viewModel.totalCount == 1)
-        try await scheduler.snooze(contactId: contact.id) // a real pending cadence row to restore
+        try await harness.scheduler.snooze(contactId: contact.id) // a real pending cadence row to restore
 
         await viewModel.markCaughtUp(contactId: contact.id)
 
         // The reminder-state write ran, then was reverted by the catch
-        // block: the same pending cadence row is back, same id, same date —
-        // not a freshly computed `now + 7d`.
+        // block: the same pending cadence row is back, same id, same date.
         let pending = try await reminders.fetchPending(forContact: contact.id)
         #expect(pending.count == 1)
         #expect(pending[0].kind == .cadence)
@@ -92,43 +85,30 @@ struct UpcomingViewModelRaceTests {
     /// doc comment for the full shape. `recordInteraction` clears a real
     /// snooze, `InteractionLogging` then fails, and the compensating restore
     /// (inside the same lock span) also fails — the method must
-    /// still return cleanly, and the reload must show the truthfully
-    /// still-overdue contact, not a state the failed restore only wished for.
+    /// still return cleanly, and the next pass must bring back the truthfully
+    /// still-overdue contact's row.
     @Test("A caught-up write whose own restore also fails does not crash and still reports failure")
     func markCaughtUpDoubleFailureOnRestoreStillReportsFailure() async throws {
         let contact = Self.contact(lastInteractedAt: Self.now.addingTimeInterval(-10 * 86_400))
         let contacts = StubContactRepository.failingUpsert([contact])
-        let interactions = StubInteractionRepository()
-        let reminders = StubReminderRepository()
-        let scheduler = SchedulingPass(
-            reminders: reminders,
-            contacts: contacts,
-            interactions: interactions,
-            window: FixedReminderWindowRepository(),
-            occasions: { _ in [] },
-            clock: { Self.now }
-        )
-        let window = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 5)
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: reminders,
-            scheduler: scheduler,
-            interactions: interactions,
-            window: window,
-            clock: { Self.now }
-        )
+        let harness = await UpcomingHarness(contacts: contacts, window: Self.window, clock: { Self.now })
+        let (reminders, viewModel) = (harness.reminders, harness.viewModel)
+        try await harness.scheduler.runFull()
         await viewModel.load()
         #expect(viewModel.totalCount == 1)
-        try await scheduler.snooze(contactId: contact.id) // a real row for `recordInteraction` to clear
+        try await harness.scheduler.snooze(contactId: contact.id) // a real row for `recordInteraction` to clear
         await reminders.armTransitionFailure(from: .userCaughtUp)
 
         let succeeded = await viewModel.markCaughtUp(contactId: contact.id)
 
         #expect(succeeded == false)
         #expect(try await reminders.fetchPending(forContact: contact.id).isEmpty)
-        // `lastInteractedAt` never moved and no pending snooze survives to
-        // suppress the row, so the reload correctly shows the contact still
-        // due — 3 days overdue on a 7-day cadence, well inside the horizon.
+        // The cadence row is stuck caught up, so Upcoming shows no row for it.
+        // `lastInteractedAt` never moved, so the next pass writes the still
+        // overdue contact's row again, inside the horizon.
+        #expect(viewModel.totalCount == 0)
+        try await harness.scheduler.runFull()
+        await viewModel.load()
         #expect(viewModel.totalCount == 1)
     }
 
@@ -151,37 +131,40 @@ struct UpcomingViewModelRaceTests {
     @Test("A load() in flight when markCaughtUp fires does not overwrite the removal before its own reload lands")
     func markCaughtUpSurvivesConcurrentInFlightLoad() async throws {
         let contact = Self.contact(lastInteractedAt: Self.now.addingTimeInterval(-10 * 86_400))
-        let baseContacts = StubContactRepository([contact])
-        let contactsGate = AsyncGate()
-        let gatedContacts = GatedFetchTrackedContactRepository(wrapped: baseContacts, gate: contactsGate)
-        let reminders = StubReminderRepository()
+        let contacts = StubContactRepository([contact])
+        let window = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 5)
+        let reminders = StubReminderRepository(
+            [UpcomingFixtures.cadenceRow(for: contact, at: Self.now, state: .fired)],
+            schedule: contacts,
+            window: window
+        )
+        let loadGate = AsyncGate()
+        let gatedSchedule = GatedFetchScheduleReminderRepository(wrapped: reminders, gate: loadGate)
         let schedulerGate = AsyncGate()
         let gatedReminders = GatedTransitionStateReminderRepository(wrapped: reminders, gate: schedulerGate)
-        let window = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 5)
         let viewModel = UpcomingViewModel(
-            contacts: gatedContacts,
-            reminders: reminders,
+            contacts: contacts,
+            reminders: gatedSchedule,
             scheduler: SchedulingPass(
                 reminders: gatedReminders,
-                contacts: gatedContacts,
+                contacts: contacts,
                 interactions: StubInteractionRepository(),
                 window: FixedReminderWindowRepository(),
                 occasions: { _ in [] },
                 clock: { Self.now }
             ),
-            interactions: StubInteractionRepository(),
             window: window,
             clock: { Self.now }
         )
-        await contactsGate.open()
+        await loadGate.open()
         await viewModel.load() // populates the initial row; gate open, so this doesn't block
         #expect(viewModel.totalCount == 1)
 
-        // A second load, held open at fetchTracked() — simulates a reload
+        // A second load, held open at fetchSchedule() — simulates a reload
         // that started just before the user tapped Caught up.
-        await contactsGate.close()
+        await loadGate.close()
         let staleLoad = Task { await viewModel.load() }
-        await contactsGate.waitUntilArrived()
+        await loadGate.waitUntilArrived()
 
         // markCaughtUp: its optimistic mutation runs immediately, then it
         // blocks inside `scheduler.recordInteraction` before it can reach its own
@@ -196,7 +179,7 @@ struct UpcomingViewModelRaceTests {
         // returns, so the check below needs no sleep or yield-count guess.
         // If the generation bump didn't happen, this is where the contact
         // flashes back into view.
-        await contactsGate.open()
+        await loadGate.open()
         await staleLoad.value
         #expect(viewModel.totalCount == 0, "the stale load must not resurrect the row before markCaughtUp's own reload")
 
@@ -210,42 +193,40 @@ struct UpcomingViewModelRaceTests {
     /// Guards stale data through the generation check, not a stale window:
     /// `performLoad()` reads `self.window` after its awaits, so once
     /// `updateWindow` has set it no load builds rows from the old window.
-    /// What a parked load can still carry is the contact snapshot it read
-    /// before `updateWindow` ran. Here that snapshot has the contact due in
-    /// 3 days (a row under the 7-day horizon too); the store has since moved
-    /// it to 10 days (a row only under the 14-day horizon). The parked load
-    /// is released after `updateWindow` returns, so without the
+    /// What a parked load can still carry is the snapshot it read before
+    /// `updateWindow` ran. Here that snapshot has the contact's row in 3 days
+    /// (a row under the 7-day horizon too); the store has since moved it to
+    /// 10 days (a row only under the 14-day horizon). The parked load is
+    /// released after `updateWindow` returns, so without the
     /// `generation == loadGeneration` guard it would resurrect a row the new
     /// window drops.
     @Test("A load() in flight when updateWindow runs does not overwrite the new window's rows")
     func updateWindowSurvivesConcurrentInFlightLoad() async throws {
-        let stale = UpcomingFixtures.contact(
+        let contact = UpcomingFixtures.contact(
             systemRef: "update-window-race", cadenceDays: 14,
-            lastInteractedAt: Self.now.addingTimeInterval(-11 * 86_400)
+            lastInteractedAt: Self.now.addingTimeInterval(-4 * 86_400)
         )
-        var current = stale
-        current.lastInteractedAt = Self.now.addingTimeInterval(-4 * 86_400)
+        let wide = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 14)
+        let contacts = StubContactRepository([contact])
+        let reminders = StubReminderRepository(
+            [UpcomingFixtures.cadenceRow(for: contact, at: Self.now.addingTimeInterval(10 * 86_400))],
+            schedule: contacts,
+            window: wide
+        )
+        let staleSnapshot = ScheduleSnapshot(
+            contacts: [contact],
+            reminders: [UpcomingFixtures.cadenceRow(for: contact, at: Self.now.addingTimeInterval(3 * 86_400))],
+            window: wide
+        )
         let gate = AsyncGate()
-        let contacts = ParkFirstFetchTrackedContactRepository(
-            wrapped: StubContactRepository([current]),
-            gate: gate,
-            counter: CallCounter(),
-            staleSnapshot: [stale]
+        let parked = ParkFirstFetchScheduleReminderRepository(
+            wrapped: reminders, gate: gate, counter: CallCounter(), staleSnapshot: staleSnapshot
         )
-        let reminders = StubReminderRepository()
         let viewModel = UpcomingViewModel(
             contacts: contacts,
-            reminders: reminders,
-            scheduler: SchedulingPass(
-                reminders: reminders,
-                contacts: contacts,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { Self.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 14),
+            reminders: parked,
+            scheduler: makeScheduler(reminders: reminders, contacts: contacts, clock: { Self.now }),
+            window: wide,
             clock: { Self.now }
         )
         let staleLoad = Task { await viewModel.load() }
@@ -264,44 +245,95 @@ struct UpcomingViewModelRaceTests {
     }
 }
 
-/// Parks only the **first** `fetchTracked()` until `gate` opens, then returns
-/// `staleSnapshot` (what that read saw before later writes); every later call
-/// passes straight through. `GatedFetchTrackedContactRepository` is binary, so
-/// a second load would park behind the first and the test could not let
-/// `updateWindow` finish while the stale load is still held.
-private struct ParkFirstFetchTrackedContactRepository: ContactRepository {
-    let wrapped: any ContactRepository
+/// Upcoming's Caught up against a snapshot from some other write (a pass
+/// run, a notification action) that lands while the Caught up write is
+/// still held behind SchedulingPass's lock.
+@MainActor
+struct UpcomingViewModelCaughtUpEmissionTests {
+
+    nonisolated private static let now = UpcomingViewModelActionTests.now
+
+    /// The old code removed the row but did not hide it, so the foreign
+    /// snapshot, which still has the cadence row, put it back.
+    @Test("Caught up keeps the row hidden through a foreign emission and restores it when the write fails")
+    func markCaughtUpKeepsRowHiddenUntilWriteFails() async throws {
+        let contact = UpcomingViewModelActionTests.contact(lastInteractedAt: Self.now.addingTimeInterval(-10 * 86_400))
+        let bystander = UpcomingViewModelActionTests.contact(lastInteractedAt: Self.now)
+        let contacts = StubContactRepository([contact, bystander])
+        let window = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 5)
+        let reminders = StubReminderRepository(
+            [UpcomingFixtures.cadenceRow(for: contact, at: Self.now, state: .fired)],
+            schedule: contacts,
+            window: window
+        )
+        let gate = AsyncGate()
+        let gated = GatedTransitionStateReminderRepository(wrapped: reminders, gate: gate, fails: true)
+        let viewModel = UpcomingViewModel(
+            contacts: contacts,
+            reminders: reminders,
+            scheduler: SchedulingPass(
+                reminders: gated,
+                contacts: contacts,
+                interactions: StubInteractionRepository(),
+                window: FixedReminderWindowRepository(),
+                occasions: { _ in [] },
+                clock: { Self.now }
+            ),
+            window: window,
+            clock: { Self.now }
+        )
+        await viewModel.load()
+        #expect(viewModel.totalCount == 1)
+
+        let action = Task { await viewModel.markCaughtUp(contactId: contact.id) }
+        await gate.waitUntilArrived()
+        // A write from elsewhere, straight to the store, so it emits. The
+        // row is past the horizon, so it adds no row of its own.
+        try await reminders.upsert(
+            UpcomingFixtures.cadenceRow(for: bystander, at: Self.now.addingTimeInterval(10 * 86_400)))
+        var reappeared = false
+        for _ in 0..<200 where !reappeared {
+            await Task.yield()
+            reappeared = viewModel.totalCount > 0
+        }
+        #expect(!reappeared, "a foreign snapshot must not put the row back while Caught up runs")
+
+        await gate.open()
+        #expect(await action.value == false)
+        #expect(viewModel.totalCount == 1, "a failed Caught up brings the row back")
+    }
+}
+
+/// Parks only the **first** `fetchSchedule()` until `gate` opens, then
+/// returns `staleSnapshot` (what that read saw before later writes); every
+/// later call passes straight through. `GatedFetchScheduleReminderRepository`
+/// is binary, so a second load would park behind the first and the test could
+/// not let `updateWindow` finish while the stale load is still held.
+private struct ParkFirstFetchScheduleReminderRepository: ReminderRepository {
+    let wrapped: any ReminderRepository
     let gate: AsyncGate
     let counter: CallCounter
-    let staleSnapshot: [Contact]
+    let staleSnapshot: ScheduleSnapshot
 
-    func fetchAll() async throws -> [Contact] { try await wrapped.fetchAll() }
-    func fetchTracked() async throws -> [Contact] {
+    func fetchAllPending() async throws -> [ScheduledReminder] { try await wrapped.fetchAllPending() }
+    func fetchPending(forContact contactId: UUID) async throws -> [ScheduledReminder] {
+        try await wrapped.fetchPending(forContact: contactId)
+    }
+    func upsert(_ reminder: ScheduledReminder) async throws { try await wrapped.upsert(reminder) }
+    func updateState(id: UUID, state: ReminderState) async throws {
+        try await wrapped.updateState(id: id, state: state)
+    }
+    @discardableResult
+    func transitionState(id: UUID, from: ReminderState, to: ReminderState) async throws -> Bool {
+        try await wrapped.transitionState(id: id, from: from, to: to)
+    }
+    func delete(id: UUID) async throws { try await wrapped.delete(id: id) }
+    func observeSchedule() async -> AsyncStream<ScheduleSnapshot> { await wrapped.observeSchedule() }
+    func fetchSchedule() async throws -> ScheduleSnapshot {
         if await counter.next() == 1 {
             await gate.wait()
             return staleSnapshot
         }
-        return try await wrapped.fetchTracked()
-    }
-    func fetch(id: UUID) async throws -> Contact? { try await wrapped.fetch(id: id) }
-    func fetchMembers(ofGroup groupId: UUID) async throws -> [Contact] {
-        try await wrapped.fetchMembers(ofGroup: groupId)
-    }
-    func upsert(_ contact: Contact) async throws { try await wrapped.upsert(contact) }
-    func archive(id: UUID, at: Date) async throws { try await wrapped.archive(id: id, at: at) }
-    func observeTracked() async -> AsyncStream<[Contact]> { await wrapped.observeTracked() }
-    func updateReconciledFields(id: UUID, fields: ReconciledContactFields) async throws {
-        try await wrapped.updateReconciledFields(id: id, fields: fields)
-    }
-    @discardableResult
-    func updateLastInteractedAt(id: UUID, at date: Date) async throws -> Bool {
-        try await wrapped.updateLastInteractedAt(id: id, at: date)
-    }
-    @discardableResult
-    func updateReminderWindowOverride(id: UUID, window: ReminderWindow?) async throws -> Bool {
-        try await wrapped.updateReminderWindowOverride(id: id, window: window)
-    }
-    func fetchAllWithDiagnostics() async throws -> ContactFetchReport {
-        try await wrapped.fetchAllWithDiagnostics()
+        return try await wrapped.fetchSchedule()
     }
 }

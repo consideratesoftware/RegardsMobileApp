@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Regards
 
@@ -89,18 +90,23 @@ struct SchedulingPassOccasionRolloverTests {
         }
     }
 
-    /// Pin. Records the narrowed R69 (§19): TF-07f fixes it. It guards nothing, and it turns red on purpose
-    /// when the residual is fixed. The orphan sweep cancels next year's row
-    /// when the contact is untracked, and the snapshot holds no cancelled row, so the carried fire time is lost
-    /// with it. After the contact returns and the clock is set back to the fired day, the occasion re-arms once.
+    /// R69, the narrowed case (§19, closed by TF-07f). A later run cancels next year's row when the contact is
+    /// untracked or archived, or the occasion leaves its source. The cancelled row keeps its `firedCycle`, and
+    /// the snapshot carries cancelled occasion rows, so the run after the return writes next year's row with
+    /// the fired 09:00, and a clock set back to the fired day can't re-arm it. Before TF-07f the snapshot held no
+    /// cancelled row, and step 3 wrote a pending 2026-06-12 09:00 row.
     @Test(
-        "An occasion whose next-year row was cancelled is re-armed once by a clock set back",
-        arguments: RepositoryContractBackend.allCases
+        "An occasion whose next-year row was cancelled is not re-armed by a clock set back",
+        arguments: RepositoryContractBackend.allCases, OccasionExit.allCases
     )
-    func cancelledNextYearOccasionRowReArmsOnceAfterARollback(backend: RepositoryContractBackend) async throws {
+    func cancelledNextYearOccasionRowDoesNotReArmAfterARollback(
+        backend: RepositoryContractBackend, exit: OccasionExit
+    ) async throws {
         let id = try contractUUID(7_001)
+        let inSource = OSAllocatedUnfairLock(initialState: true)
         let fixture = try await PassFixture(backend: backend, now: "2026-06-12 08:00", occasions: { _ in
-            [ContactOccasion(contactId: id, kind: .birthday, monthDay: MonthDay(month: 6, day: 12))]
+            guard inSource.withLock({ $0 }) else { return [] }
+            return [ContactOccasion(contactId: id, kind: .birthday, monthDay: MonthDay(month: 6, day: 12))]
         })
         let contact = try await fixture.addContact(1, cadenceDays: 30, lastInteracted: "2026-06-11 10:00")
         let birthdayID = SchedulingPass.reminderID(contactId: contact.id, kind: .birthday)
@@ -114,38 +120,50 @@ struct SchedulingPassOccasionRolloverTests {
         try await fixture.pass.runFull()
         #expect(try await fixture.occasionRow(contact, .birthday)?.firedCycle == thisYear)
 
-        // 2. The contact is untracked on 06-14: the sweep cancels next year's row. Tracked again, the next
-        //    run writes a fresh row for next year, with no memory of the fired occurrence.
+        // 2. On 06-14 the contact or the occasion goes away: the run cancels next year's row, which keeps the
+        //    fired 09:00. Then it comes back, and the next run writes next year's row with that fire time.
         fixture.setNow("2026-06-14 10:00")
-        var untracked = contact
-        untracked.tracked = false
-        try await fixture.repositories.contacts.upsert(untracked)
+        switch exit {
+        case .untracked:
+            var untracked = contact
+            untracked.tracked = false
+            try await fixture.repositories.contacts.upsert(untracked)
+        case .archived:
+            var archived = contact
+            archived.archivedAt = PassFixture.at("2026-06-14 09:00")
+            try await fixture.repositories.contacts.upsert(archived)
+        case .leftSource:
+            inSource.withLock { $0 = false }
+        }
         try await fixture.pass.runFull()
         #expect(try await fixture.occasionRow(contact, .birthday) == nil)
-        try await fixture.repositories.contacts.upsert(contact)
+        switch exit {
+        case .untracked, .archived: try await fixture.repositories.contacts.upsert(contact)
+        case .leftSource: inSource.withLock { $0 = true }
+        }
         try await fixture.pass.runFull()
         let returned = try #require(try await fixture.occasionRow(contact, .birthday))
         #expect(returned.scheduledFor == nextYear)
-        #expect(returned.firedCycle == nil)
+        #expect(returned.firedCycle == thisYear)
 
-        // 3. The clock is set back before the fired 09:00: the occasion is pending again, once.
-        fixture.setNow("2026-06-12 08:00")
-        try await fixture.pass.runFull()
-        let rearmed = try #require(try await fixture.occasionRow(contact, .birthday))
-        #expect(rearmed.scheduledFor == thisYear)
-        #expect(rearmed.state == .pending)
-        let writes = await fixture.reminders.writeCount
-        try await fixture.pass.runFull()
-        #expect(try await fixture.occasionRow(contact, .birthday) == rearmed)
-        #expect(await fixture.reminders.writeCount == writes)
+        // 3. The clock is set back before the fired 09:00, moved past it, and forward again: no row for this
+        //    year, next year's row stays, and a second run at each clock writes nothing.
+        for clock in ["2026-06-12 08:00", "2026-06-12 09:01", "2026-06-13 10:00"] {
+            fixture.setNow(clock)
+            try await fixture.pass.runFull()
+            #expect(try await fixture.occasionRow(contact, .birthday) == returned, "at \(clock)")
+            #expect(try await fixture.row(birthdayID) == returned, "at \(clock)")
+            let writes = await fixture.reminders.writeCount
+            try await fixture.pass.runFull()
+            #expect(await fixture.reminders.writeCount == writes, "at \(clock)")
+        }
+    }
 
-        // 4. 09:00 arrives again: the row fires a second time and then holds.
-        fixture.setNow("2026-06-12 09:01")
-        try await fixture.pass.runFull()
-        var refired = rearmed
-        refired.state = .fired
-        #expect(try await fixture.row(birthdayID) == refired)
-        #expect(try await fixture.occasionRow(contact, .birthday) == nil)
+    /// How next year's occasion row gets cancelled before the contact or occasion returns.
+    enum OccasionExit: CaseIterable, Sendable {
+        case untracked
+        case archived
+        case leftSource
     }
 
     // MARK: - The February boundary in 2028 (a leap year) and 2029

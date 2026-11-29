@@ -31,6 +31,19 @@ extension ContactDetailScreen {
                     // untracked, no cadence, or a cadence under 1 day) never
                     // gets a cadence reminder, so a window means nothing.
                     if viewModel.canEditReminderWindow {
+                        // Re-evaluated at the slot, when `nextReminderLabel`
+                        // turns nil, so the row hides itself while the screen
+                        // stays open.
+                        if let date = viewModel.nextReminderDate {
+                            TimelineView(.explicit([date])) { _ in
+                                if let label = viewModel.nextReminderLabel {
+                                    VStack(spacing: 0) {
+                                        Hair(inset: 16)
+                                        detailRow(label: "Next reminder", value: label)
+                                    }
+                                }
+                            }
+                        }
                         Hair(inset: 16)
                         reminderWindowRow(contact: contact)
                     }
@@ -53,18 +66,34 @@ extension ContactDetailScreen {
         .buttonStyle(.plain)
         .accessibilityLabel("Change reminder window")
         .accessibilityIdentifier("contact-detail.window-change")
-        return AccessibilityAdaptiveLayout {
-            HStack(spacing: 12) {
-                detailValue(label: "Reminder window", value: value, isAccent: false, isDanger: false)
-                Spacer()
-                change
+        return VStack(alignment: .leading, spacing: 4) {
+            AccessibilityAdaptiveLayout {
+                HStack(spacing: 12) {
+                    detailValue(label: "Reminder window", value: value, isAccent: false, isDanger: false)
+                    Spacer()
+                    change
+                }
+            } accessibility: {
+                VStack(alignment: .leading, spacing: 8) {
+                    detailValue(label: "Reminder window", value: value, isAccent: false, isDanger: false)
+                    change
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-        } accessibility: {
-            VStack(alignment: .leading, spacing: 8) {
-                detailValue(label: "Reminder window", value: value, isAccent: false, isDanger: false)
-                change
+            // Under both layouts, next to the Change button that fixes it
+            // (§9 contract 2). VoiceOver reads the text; the glyph is decoration.
+            if viewModel.showsWindowNeverOpens {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .accessibilityHidden(true)
+                    Text(ContactDetailViewModel.windowNeverOpensMessage)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("contact-detail.window-never-opens")
+                }
+                .font(.footnote)
+                .foregroundStyle(RegardsDS.danger)
+                .padding(.bottom, 8)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)

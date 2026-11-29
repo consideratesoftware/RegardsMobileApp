@@ -345,6 +345,56 @@ struct ContactDetailViewModelTests {
     }
 }
 
+/// The guard `ContactDetailScreen`'s Open button runs before it announces,
+/// fed with real `openChannel` results. Its own suite because
+/// `ContactDetailViewModelTests` is at SwiftLint's type body limit.
+@MainActor
+struct ContactDetailOpenAnnouncementTests {
+
+    nonisolated static let now = ContactDetailViewModelTests.now
+
+    @Test("The Open button announces a logged open and stays quiet when the open shows an alert")
+    func openAnnouncementFollowsTheAlert() async throws {
+        let contact = ContactDetailViewModelTests.contact(
+            lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400)
+        )
+        let contacts = StubContactRepository([contact])
+        let interactions = StubInteractionRepository()
+        let viewModel = ContactDetailViewModel(
+            contactId: contact.id,
+            contacts: contacts,
+            interactionsRepo: interactions,
+            scheduler: makeScheduler(
+                reminders: StubReminderRepository(), contacts: contacts,
+                interactions: interactions, clock: { Self.now }),
+            clock: { Self.now }
+        )
+        await viewModel.load()
+        let opened = await viewModel.openChannel(contactId: contact.id, using: RecordingDeepLinker().linker)
+        #expect(opened == nil)
+        #expect(ContactDetailScreen.openAnnouncement(alert: opened, contact: contact)
+            == "Opened WhatsApp for Leia Organa. Marked caught up")
+
+        let failing = StubInteractionRepository.failing()
+        let failingViewModel = ContactDetailViewModel(
+            contactId: contact.id,
+            contacts: contacts,
+            interactionsRepo: failing,
+            scheduler: makeScheduler(
+                reminders: StubReminderRepository(), contacts: contacts,
+                interactions: failing, clock: { Self.now }),
+            clock: { Self.now }
+        )
+        let alert = await failingViewModel.openChannel(contactId: contact.id, using: RecordingDeepLinker().linker)
+        #expect(alert?.title == "Couldn't log this")
+        #expect(ContactDetailScreen.openAnnouncement(alert: alert, contact: contact) == nil)
+
+        var call = contact
+        call.preferredChannel = .phoneCall
+        #expect(ContactDetailScreen.openAnnouncement(alert: nil, contact: call) == nil)
+    }
+}
+
 @MainActor
 private final class OpenAnnouncementRecorder {
     var announcements: [String] = []

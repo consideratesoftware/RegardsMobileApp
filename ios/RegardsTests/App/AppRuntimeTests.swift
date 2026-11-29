@@ -9,8 +9,8 @@ struct AppRuntimeTests {
     func mockCompositionSharesClockAndWindow() async throws {
         let runtime = AppRuntime.makeMock()
         let viewModel = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
-        // The seed cast's birthday and anniversary come from the occasion
-        // provider; the pass writes their rows.
+        // The seed cast's occasions come from the occasion provider; the pass
+        // writes their rows, and Life Day's (today, 09:00) fired already.
         try await runtime.scheduler.runFull()
 
         await viewModel.load()
@@ -25,9 +25,10 @@ struct AppRuntimeTests {
         let horizonEnd = try #require(
             calendar.date(byAdding: .day, value: viewModel.horizonDays, to: now)
         )
-        #expect(Set(occasionRows.map(\.kind)) == [.birthday, .anniversary])
+        let startOfToday = calendar.startOfDay(for: now)
+        #expect(Set(occasionRows.map(\.kind)) == [.birthday, .anniversary, .customOccasion])
         #expect(occasionRows.allSatisfy {
-            $0.scheduledFor >= now && $0.scheduledFor < horizonEnd
+            $0.scheduledFor >= startOfToday && $0.scheduledFor < horizonEnd
         })
         #expect(try await runtime.environment.window.fetchGlobal() == runtime.window)
     }
@@ -386,6 +387,95 @@ struct AppRuntimeTests {
             window: window,
             profile: base.profile
         )
+    }
+}
+
+// An extension only to keep the struct body under `type_body_length`.
+extension AppRuntimeTests {
+    enum ScheduleWriteTrigger: String, CaseIterable, Sendable {
+        case snooze, caughtUpFromNotification, opened, otherSMS
+    }
+
+    /// Overdue reads the schedule snapshot stream, so a write from another
+    /// surface (Contact Detail, a notification action, a channel open)
+    /// reaches the list with no second `load()`. Each write goes through the
+    /// runtime's scheduler, not the view model. The old code observed only
+    /// `observeTracked()`, so a Snooze (a reminder-only write) never reached it.
+    @Test(
+        "Overdue follows a schedule write from another surface with no second load",
+        arguments: ScheduleWriteTrigger.allCases
+    )
+    @MainActor
+    func overdueFollowsScheduleWritesWithoutALoad(trigger: ScheduleWriteTrigger) async throws {
+        let runtime = AppRuntime.makeMock()
+        let padme = try #require(
+            try await runtime.environment.contacts.fetchAll().first { $0.systemContactRef == "sys-padme" }
+        )
+        let overdue = RegardsTabRoot.makeOverdueViewModel(runtime: runtime)
+        await overdue.load()
+        #expect(overdue.rows.contains { $0.contactId == padme.id }, "Setup: Padmé is overdue.")
+
+        switch trigger {
+        case .snooze:
+            #expect(try await runtime.scheduler.snooze(contactId: padme.id))
+        case .caughtUpFromNotification:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: padme.id, .caughtUpFromNotification))
+        case .opened:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: padme.id, .opened(.phoneCall)))
+        case .otherSMS:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: padme.id, .other(.sms)))
+        }
+
+        let left = await waitUntil { !overdue.rows.contains { $0.contactId == padme.id } }
+        #expect(left, "Padmé leaves Overdue from the snapshot emission alone.")
+    }
+}
+
+// An extension only to keep each body under `type_body_length`.
+extension AppRuntimeTests {
+    enum UpcomingWriteTrigger: String, CaseIterable, Sendable {
+        case snooze, caughtUpFromNotification, opened, otherSMS, passRun
+    }
+    /// A row write reaches Upcoming with no second `load()`. `.passRun` saves new global hours and runs the pass,
+    /// no `updateWindow`, no contact write. The old code missed `.snooze` and `.passRun` (it computed its own slot).
+    @Test(
+        "Upcoming follows a schedule write from another surface with no second load",
+        arguments: UpcomingWriteTrigger.allCases
+    )
+    @MainActor
+    func upcomingFollowsScheduleWritesWithoutALoad(trigger: UpcomingWriteTrigger) async throws {
+        let runtime = AppRuntime.makeMock()
+        let ref = trigger == .passRun ? "sys-anakin" : "sys-padme"
+        let cast = try await runtime.environment.contacts.fetchAll()
+        let contact = try #require(cast.first { $0.systemContactRef == ref })
+        try await runtime.scheduler.runFull()
+        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
+        await upcoming.load()
+        func cadenceDate() -> Date? {
+            upcoming.groups.flatMap(\.rows).first { $0.contactId == contact.id && $0.kind == .cadence }?.scheduledFor
+        }
+        let before = try #require(cadenceDate(), "Setup: the contact has an Upcoming cadence row.")
+        switch trigger {
+        case .snooze:
+            #expect(try await runtime.scheduler.snooze(contactId: contact.id))
+        case .caughtUpFromNotification:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: contact.id, .caughtUpFromNotification))
+        case .opened:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: contact.id, .opened(.phoneCall)))
+        case .otherSMS:
+            #expect(try await runtime.scheduler.recordInteraction(contactId: contact.id, .other(.sms)))
+        case .passRun:
+            let global = try await runtime.environment.window.fetchGlobal()
+            try await runtime.environment.window.saveGlobal(ReminderWindow(
+                allowedDays: global.allowedDays,
+                allowedTimeRanges: [TimeRange(start: TimeOfDay(hour: 18), end: TimeOfDay(hour: 22))],
+                quietHours: global.quietHours, timezoneIdentifier: global.timezoneIdentifier,
+                occasionTime: global.occasionTime, digestHorizonDays: global.digestHorizonDays))
+            try await runtime.scheduler.runFull()
+        }
+
+        let moved = await waitUntil { cadenceDate() != before }
+        #expect(moved, "The row moves from the snapshot emission alone.")
     }
 }
 

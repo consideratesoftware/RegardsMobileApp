@@ -2,74 +2,51 @@ import Foundation
 import Testing
 @testable import Regards
 
-/// The documented §9 contract-6 deviation and the zoom-transition source it
-/// forced.
+/// §9 contract 6 on screen, and the zoom-transition source for a contact
+/// with more than one row.
 ///
 /// Split out of `UpcomingViewModelStateTests` to keep that suite under the
 /// type-body-length limit. Everything here is about one contact holding more
-/// than one row: that a same-day cadence + occasion pair stays visible with
-/// distinct identities until `SchedulingPass` owns suppression (PR25 / TF-07,
-/// R6), and that exactly one of those rows may declare the zoom source.
+/// than one row: the pass moves a cadence row off an occasion's day, so
+/// Upcoming shows one row per day (R10), and exactly one of a contact's rows
+/// may declare the zoom source.
 @MainActor
 struct UpcomingViewModelDuplicateRowTests {
 
-    @Test("A same-day cadence and occasion pair produces two distinct rows")
-    func sameDayCadenceAndOccasionBothAppear() async throws {
-        // §9 contract 6 says the occasion should suppress the cadence
-        // reminder. `SchedulingPass` owns that rule (PR25 / TF-07, R6) and it
-        // is documented as unenforced here. This test pins the current
-        // behavior so the deviation is visible rather than silent: both rows
-        // appear, and — critically — their IDs do not collide, so the
-        // duplicate cannot corrupt identity, diffing, or ordering while it
-        // lasts. TF-07 will replace this expectation with suppression.
+    /// The pass moves the cadence slot past an occasion day (§9 contract 6)
+    /// and Upcoming shows the persisted rows, so the contact has one row on
+    /// the birthday and the cadence row on a later day. The old code computed
+    /// its own cadence row and showed both on the birthday (the R10 duplicate).
+    @Test("A same-day occasion moves the cadence row off its day")
+    func sameDayOccasionMovesTheCadenceRowOffItsDay() async throws {
+        // Due tomorrow at 08:00 UTC, the birthday's day.
         let contact = UpcomingFixtures.contact(
             systemRef: "same-day-double-up",
             displayName: "Padmé Amidala",
-            cadenceDays: 1
+            cadenceDays: 1,
+            lastInteractedAt: UpcomingFixtures.now
         )
-        let occasion = ScheduledReminder(
-            contactId: contact.id,
-            kind: .birthday,
-            scheduledFor: UpcomingFixtures.now.addingTimeInterval(3_600),
-            osNotificationId: "same-day-double-up-occasion"
-        )
-        let contacts = StubContactRepository([contact])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository([occasion]),
-            scheduler: SchedulingPass(
-                reminders: StubReminderRepository([occasion]),
-                contacts: contacts,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
+        let birthday = try #require(UpcomingFixtures.monthDay(daysAfterNow: 1))
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
             window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+            occasions: { contacts in
+                contacts.map { ContactOccasion(contactId: $0.id, kind: .birthday, monthDay: birthday) }
+            }
         )
+        try await harness.scheduler.runFull()
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let rows = viewModel.groups.flatMap(\.rows)
-        let forContact = rows.filter { $0.contactId == contact.id }
-        #expect(forContact.count == 2)
-        #expect(Set(forContact.map(\.kind)) == [.cadence, .birthday])
-        #expect(Set(forContact.map(\.id)).count == 2)
-
-        // Both land on the same local calendar day, which is what makes this
-        // the contract-6 case rather than two unrelated rows.
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = UpcomingFixtures.utc
-        let days = Set(forContact.map { calendar.startOfDay(for: $0.scheduledFor) })
-        #expect(days.count == 1)
-
-        // Exactly one of the two may declare the zoom-transition source, or
-        // the duplicate contact id is registered twice in one namespace and
-        // the animation resolves against an arbitrary row.
-        let owners = viewModel.transitionSourceRowIDs
-        #expect(forContact.filter { owners.contains($0.id) }.count == 1)
+        let today = calendar.startOfDay(for: UpcomingFixtures.now)
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: today))
+        let dayAfter = try #require(calendar.date(byAdding: .day, value: 2, to: today))
+        let rows = harness.rows
+        #expect(rows.filter { calendar.isDate($0.scheduledFor, inSameDayAs: tomorrow) }.map(\.kind) == [.birthday])
+        let cadence = try #require(rows.first { $0.kind == .cadence })
+        #expect(cadence.scheduledFor >= dayAfter)
     }
 
     @Test("Every contact owns exactly one transition source")
@@ -92,27 +69,17 @@ struct UpcomingViewModelDuplicateRowTests {
                 osNotificationId: "transition-occasion-\(index)"
             )
         }
-        let contacts = StubContactRepository([first, second])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository(occasions),
-            scheduler: SchedulingPass(
-                reminders: StubReminderRepository(occasions),
-                contacts: contacts,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let cadenceRows = [first, second].map { UpcomingFixtures.cadenceRow(for: $0, at: UpcomingFixtures.now) }
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([first, second]),
+            reminders: occasions + cadenceRows,
+            window: .allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let rows = viewModel.groups.flatMap(\.rows)
-        let owners = viewModel.transitionSourceRowIDs
+        let rows = harness.rows
+        let owners = harness.viewModel.transitionSourceRowIDs
         #expect(rows.count > owners.count)
         #expect(owners.count == 2)
         for contactId in [first.id, second.id] {
@@ -137,29 +104,18 @@ struct UpcomingViewModelDuplicateRowTests {
             scheduledFor: UpcomingFixtures.now.addingTimeInterval(4 * 86_400),
             osNotificationId: "cross-day-occasion"
         )
-        let contacts = StubContactRepository([contact])
-        let viewModel = UpcomingViewModel(
-            contacts: contacts,
-            reminders: StubReminderRepository([laterOccasion]),
-            scheduler: SchedulingPass(
-                reminders: StubReminderRepository([laterOccasion]),
-                contacts: contacts,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { UpcomingFixtures.now }
-            ),
-            interactions: StubInteractionRepository(),
-            window: .allDayEveryDay(timezone: UpcomingFixtures.utc),
-            clock: { UpcomingFixtures.now }
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
+            reminders: [laterOccasion, UpcomingFixtures.cadenceRow(for: contact, at: UpcomingFixtures.now)],
+            window: .allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        let rows = viewModel.groups.flatMap(\.rows)
+        let rows = harness.rows
         #expect(rows.count == 2)
-        #expect(viewModel.groups.count == 2)
-        let owners = viewModel.transitionSourceRowIDs
+        #expect(harness.viewModel.groups.count == 2)
+        let owners = harness.viewModel.transitionSourceRowIDs
         #expect(rows.filter { owners.contains($0.id) }.count == 1)
 
         // The non-owning row still carries the contact id, so its tap target

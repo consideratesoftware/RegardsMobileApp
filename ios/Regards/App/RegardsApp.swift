@@ -246,7 +246,6 @@ struct RegardsTabRoot: View {
     static func makeOverdueViewModel(runtime: AppRuntime) -> OverdueViewModel {
         OverdueViewModel(
             contacts: runtime.environment.contacts,
-            interactions: runtime.environment.interactions,
             reminders: runtime.environment.reminders,
             scheduler: runtime.scheduler,
             clock: runtime.clock,
@@ -260,7 +259,6 @@ struct RegardsTabRoot: View {
             contacts: runtime.environment.contacts,
             reminders: runtime.environment.reminders,
             scheduler: runtime.scheduler,
-            interactions: runtime.environment.interactions,
             window: runtime.window,
             clock: runtime.clock
         )

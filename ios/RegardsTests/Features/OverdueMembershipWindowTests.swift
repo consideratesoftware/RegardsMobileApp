@@ -26,12 +26,11 @@ struct OverdueMembershipWindowTests {
             lastInteractedAt: wednesday.addingTimeInterval(-30 * 86_400)
         )
         let contacts = StubContactRepository([overridden, plain])
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
         let viewModel = OverdueViewModel(
             contacts: contacts,
-            interactions: StubInteractionRepository(),
             reminders: reminders,
             scheduler: SchedulingPass(
                 reminders: reminders,

@@ -5,7 +5,7 @@ import Testing
 /// "Caught up" persistence and cross-screen live updates for
 /// `OverdueViewModel` (ARCHITECTURE.md §14 PR22). `OverdueViewModelTests`
 /// owns the pure `makeOverdueRow` day-math suite; this file owns the async
-/// action and `observeTracked()` behavior.
+/// action and `observeSchedule()` behavior.
 @MainActor
 struct OverdueViewModelActionTests {
 
@@ -29,18 +29,19 @@ struct OverdueViewModelActionTests {
         )
     }
 
-    /// A fresh `OverdueViewModel` with independent `StubReminderRepository`/
-    /// `SchedulingPass` instances (tests that need to observe a snooze's
-    /// write-through construct their own `reminders` and pass it to both).
+    /// A fresh `OverdueViewModel` and `SchedulingPass` over one
+    /// `StubReminderRepository` that serves the snapshot from `contacts`
+    /// (tests that need to observe a snooze's write-through construct their
+    /// own `reminders` with `schedule: contacts` and pass it in).
     static func viewModel(
         contacts: StubContactRepository,
         interactions: any InteractionRepository = StubInteractionRepository(),
-        reminders: StubReminderRepository = StubReminderRepository(),
+        reminders: StubReminderRepository? = nil,
         clock: @escaping @Sendable () -> Date = { Self.now }
     ) -> OverdueViewModel {
-        OverdueViewModel(
+        let reminders = reminders ?? StubReminderRepository(schedule: contacts)
+        return OverdueViewModel(
             contacts: contacts,
-            interactions: interactions,
             reminders: reminders,
             scheduler: SchedulingPass(
                 reminders: reminders,
@@ -54,28 +55,21 @@ struct OverdueViewModelActionTests {
         )
     }
 
-    /// Correctness fix (staged review): `performLoad()` used to propagate a
-    /// failed `reminders.fetchAllPending()` straight out of its `do` block,
-    /// blanking the entire screen (`rows = []`, `loadState = .failed`) even
-    /// though `contacts.fetchTracked()` had already succeeded — losing every
-    /// overdue row over a problem scoped to one lookup (which contacts are
-    /// snoozed). `.failing()` on `reminders` alone, `contacts` untouched, so
-    /// this discriminates "degrades the snooze lookup only" from "fails the
-    /// whole load": if the fix regressed, `rows` would be empty and
-    /// `loadState` would be `.failed` here instead.
-    @Test("A failing pending-reminders read degrades to no known snoozes, not a blanked screen")
-    func performLoadDegradesWhenPendingRemindersReadFails() async throws {
+    /// One snapshot read serves every row, so a failed read has no partial
+    /// result to show: the screen reports the failure and offers Retry. The
+    /// old code read contacts and pending rows apart and showed the rows when
+    /// only the pending read failed.
+    @Test("A failing schedule read reports failure and shows no rows")
+    func failedScheduleReadReportsFailure() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository([contact])
-        let reminders = StubReminderRepository.failing()
+        let reminders = StubReminderRepository.failing(schedule: contacts)
         let viewModel = Self.viewModel(contacts: contacts, reminders: reminders)
 
         await viewModel.load()
 
-        // The contact is genuinely overdue and nothing about its own data
-        // failed to load — the row belongs on screen, snooze state or not.
-        #expect(viewModel.rows.map(\.contactId) == [contact.id])
-        #expect(viewModel.loadState == .loaded)
+        #expect(viewModel.rows.isEmpty)
+        #expect(viewModel.loadState == .failed)
     }
 
     @Test("Caught up removes the row instantly and persists the interaction")
@@ -139,7 +133,7 @@ struct OverdueViewModelActionTests {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository.failingUpsert([contact])
         let interactions = StubInteractionRepository()
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let scheduler = SchedulingPass(
             reminders: reminders,
             contacts: contacts,
@@ -150,7 +144,6 @@ struct OverdueViewModelActionTests {
         )
         let viewModel = OverdueViewModel(
             contacts: contacts,
-            interactions: interactions,
             reminders: reminders,
             scheduler: scheduler,
             clock: { Self.now }
@@ -198,7 +191,7 @@ struct OverdueViewModelActionTests {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository.failingUpsert([contact])
         let interactions = StubInteractionRepository()
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
         let scheduler = SchedulingPass(
             reminders: reminders,
             contacts: contacts,
@@ -209,7 +202,6 @@ struct OverdueViewModelActionTests {
         )
         let viewModel = OverdueViewModel(
             contacts: contacts,
-            interactions: interactions,
             reminders: reminders,
             scheduler: scheduler,
             clock: { Self.now }
@@ -241,34 +233,33 @@ struct OverdueViewModelActionTests {
     /// already in flight when the action fired would still pass its own
     /// `guard generation == loadGeneration` after finishing and overwrite
     /// the optimistic removal with its own pre-action row set — the contact
-    /// reappears. `GatedFetchTrackedContactRepository` makes this
+    /// reappears. `GatedFetchScheduleReminderRepository` makes this
     /// deterministic instead of hoping a real race reproduces: it holds
-    /// `fetchTracked()` open until the test releases it, so the stale
+    /// `fetchSchedule()` open until the test releases it, so the stale
     /// `load()` genuinely straddles the action instead of merely racing it.
     @Test("A load() in flight when markCaughtUp fires does not overwrite the optimistic removal")
     func markCaughtUpSurvivesConcurrentInFlightLoad() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
-        let baseContacts = StubContactRepository([contact])
+        let contacts = StubContactRepository([contact])
         let gate = AsyncGate()
-        let gatedContacts = GatedFetchTrackedContactRepository(wrapped: baseContacts, gate: gate)
         let interactions = StubInteractionRepository()
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
+        let gatedSchedule = GatedFetchScheduleReminderRepository(wrapped: reminders, gate: gate)
         // Second gate, on the scheduler write — the same shape
         // `UpcomingViewModelRaceTests` already uses. Needed since round 19
         // gave `markCaughtUp` a trailing `performLoad()` on success: the
         // action can no longer be awaited inline, because its own reload
-        // parks at the contacts gate below. Holding it here gives the test a
+        // parks at the schedule gate below. Holding it here gives the test a
         // deterministic point where the optimistic removal has applied but
         // that reload has not yet run.
         let schedulerGate = AsyncGate()
         let gatedReminders = GatedTransitionStateReminderRepository(wrapped: reminders, gate: schedulerGate)
         let viewModel = OverdueViewModel(
-            contacts: gatedContacts,
-            interactions: interactions,
-            reminders: reminders,
+            contacts: contacts,
+            reminders: gatedSchedule,
             scheduler: SchedulingPass(
                 reminders: gatedReminders,
-                contacts: gatedContacts,
+                contacts: contacts,
                 interactions: interactions,
                 window: FixedReminderWindowRepository(),
                 occasions: { _ in [] },
@@ -280,9 +271,9 @@ struct OverdueViewModelActionTests {
         await viewModel.load() // populates the initial row; gate open, so this doesn't block
         #expect(viewModel.rows.map(\.contactId) == [contact.id])
 
-        // A second load, held open at fetchTracked() — simulates a reload
-        // (pull-to-refresh, a cross-screen observeTracked() broadcast) that
-        // started just before the user tapped Caught up.
+        // A second load, held open at fetchSchedule(): a reload
+        // (pull-to-refresh, a retry) that started just before the user
+        // tapped Caught up.
         await gate.close()
         let staleLoad = Task { await viewModel.load() }
         await gate.waitUntilArrived()
@@ -330,24 +321,25 @@ struct OverdueViewModelActionTests {
         let logging = InteractionLogging(contacts: contacts, interactions: StubInteractionRepository())
         try await logging.markCaughtUp(contactId: contact.id, at: Self.now)
 
-        // The write reaches Overdue through `observeTracked()`'s subscriber
+        // The write reaches Overdue through `observeSchedule()`'s subscriber
         // Task, not a call this test itself awaits — `waitUntil` yields
         // cooperatively until it drains rather than sleeping a fixed delay.
         let sawEmpty = await waitUntil { viewModel.rows.isEmpty }
         #expect(sawEmpty)
     }
 
-    @Test("Two concurrent load() calls subscribe to observeTracked() exactly once")
+    @Test("Two concurrent load() calls subscribe to observeSchedule() exactly once")
     func concurrentLoadSubscribesOnce() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
         let contacts = StubContactRepository([contact])
-        let viewModel = Self.viewModel(contacts: contacts)
+        let reminders = StubReminderRepository(schedule: contacts)
+        let viewModel = Self.viewModel(contacts: contacts, reminders: reminders)
 
         async let firstLoad: () = viewModel.load()
         async let secondLoad: () = viewModel.load()
         _ = await (firstLoad, secondLoad)
 
-        #expect(await contacts.subscriptionCount() == 1)
+        #expect(await reminders.scheduleSubscriptionCount() == 1)
         // The subscription still works after the race: a write from another
         // reference is still picked up.
         var updated = contact
@@ -372,19 +364,18 @@ struct OverdueViewModelActionTests {
     @Test("A load() starting after the generation bump cannot strand the row in Overdue")
     func markCaughtUpReloadCorrectsLoadStartedAfterGenerationBump() async throws {
         let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
-        let baseContacts = StubContactRepository([contact])
+        let contacts = StubContactRepository([contact])
         let gate = AsyncGate()
-        let gatedContacts = GatedFetchTrackedContactRepository(wrapped: baseContacts, gate: gate)
-        let reminders = StubReminderRepository()
+        let reminders = StubReminderRepository(schedule: contacts)
+        let gatedSchedule = GatedFetchScheduleReminderRepository(wrapped: reminders, gate: gate)
         let schedulerGate = AsyncGate()
         let gatedReminders = GatedTransitionStateReminderRepository(wrapped: reminders, gate: schedulerGate)
         let viewModel = OverdueViewModel(
-            contacts: gatedContacts,
-            interactions: StubInteractionRepository(),
-            reminders: reminders,
+            contacts: contacts,
+            reminders: gatedSchedule,
             scheduler: SchedulingPass(
                 reminders: gatedReminders,
-                contacts: gatedContacts,
+                contacts: contacts,
                 interactions: StubInteractionRepository(),
                 window: FixedReminderWindowRepository(),
                 occasions: { _ in [] },
@@ -402,16 +393,72 @@ struct OverdueViewModelActionTests {
         await schedulerGate.waitUntilArrived()
         #expect(viewModel.rows.isEmpty)
 
-        // A reload starting *now* — after the bump, before the write. It
-        // reads the contact as still overdue and puts the row back.
+        // A reload starting *now*, after the bump and before the write. It
+        // reads the contact as still overdue, but the in-flight Caught up
+        // keeps the row hidden (it used to put the row back).
         await viewModel.load()
-        #expect(viewModel.rows.map(\.contactId) == [contact.id],
-                "precondition: a post-bump load legitimately re-adds the row")
+        #expect(viewModel.rows.isEmpty, "a load during the write must not put the row back")
 
-        // The action's write then commits and its trailing reload runs,
-        // which is the only thing that can correct the row set now.
+        // The action's write then commits and its trailing reload runs.
         await schedulerGate.open()
         _ = await action.value
-        #expect(viewModel.rows.isEmpty, "the trailing reload must clear the row the post-bump load restored")
+        #expect(viewModel.rows.isEmpty, "the trailing reload must keep the row out")
+    }
+
+    /// A fired row keeps its old `snoozedUntil`. Only a pending cadence row is a
+    /// snooze, so the contact stays in Overdue.
+    @Test("A fired cadence row with a leftover snooze floor does not hide the contact")
+    func firedRowWithLeftoverSnoozeDoesNotHideTheContact() async throws {
+        let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
+        let fired = ScheduledReminder(
+            contactId: contact.id,
+            kind: .cadence,
+            scheduledFor: Self.now.addingTimeInterval(-3_600),
+            osNotificationId: "contact-\(contact.id.uuidString)-cadence",
+            state: .fired,
+            snoozedUntil: Self.now.addingTimeInterval(7 * 86_400)
+        )
+        let contacts = StubContactRepository([contact])
+        let viewModel = Self.viewModel(
+            contacts: contacts,
+            reminders: StubReminderRepository([fired], schedule: contacts))
+
+        await viewModel.load()
+
+        #expect(viewModel.rows.map(\.contactId) == [contact.id])
+    }
+
+    /// Pin. A stream that finishes keeps the rows on screen, and the next
+    /// `load()` subscribes again; passed with the first TF-07f commit and
+    /// guards the "TF-07f decides" note in `Repositories.swift`.
+    @Test("A finished schedule stream keeps the rows and the next load re-subscribes")
+    func finishedStreamKeepsRowsAndNextLoadResubscribes() async throws {
+        let contact = Self.overdueContact(lastInteractedAt: Self.now.addingTimeInterval(-30 * 86_400))
+        let contacts = StubContactRepository([contact])
+        let counter = CallCounter()
+        let reminders = FinishedStreamReminderRepository(
+            wrapped: StubReminderRepository(schedule: contacts), subscriptions: counter)
+        let viewModel = OverdueViewModel(
+            contacts: contacts,
+            reminders: reminders,
+            scheduler: SchedulingPass(
+                reminders: reminders, contacts: contacts, interactions: StubInteractionRepository(),
+                window: FixedReminderWindowRepository(), occasions: { _ in [] }, clock: { Self.now }),
+            clock: { Self.now }
+        )
+
+        await viewModel.load()
+        // The ended stream clears the token on a spawned task; a later load
+        // can subscribe again once it has.
+        var resubscribed = false
+        for _ in 0..<1_000 where !resubscribed {
+            await viewModel.load()
+            resubscribed = await counter.value() >= 2
+            await Task.yield()
+        }
+
+        #expect(resubscribed)
+        #expect(viewModel.rows.map(\.contactId) == [contact.id])
+        #expect(viewModel.loadState == .loaded)
     }
 }

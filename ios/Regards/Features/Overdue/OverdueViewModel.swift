@@ -41,16 +41,26 @@ public struct OverdueRowState: Sendable, Identifiable, Equatable {
 public final class OverdueViewModel {
 
     public private(set) var rows: [OverdueRowState] = []
+    /// Each contact's earliest pending cadence `scheduledFor`, from the same
+    /// snapshot as `rows`. `nextDigestDate` reads it against `rows`, so a
+    /// row removed on Caught up or Snooze drops its time at once.
+    private var pendingCadenceSlots: [UUID: Date] = [:]
     private(set) var loadState: RegardsLoadState = .loading
 
     private let contacts: any ContactRepository
-    // Unused since TF-07d (the pass logs interactions); TF-07f removes it.
-    private let interactions: any InteractionRepository
     private let reminders: any ReminderRepository
     private let scheduler: SchedulingPass
     private let clock: () -> Date
     private let calendar: Calendar
     private var loadGeneration = 0
+    /// Contacts whose Caught up or Snooze write is still running. Until it
+    /// commits, any snapshot (the action's own first write, or another pass
+    /// run or notification action while the write waits on SchedulingPass's
+    /// lock) still computes the contact as overdue. Hiding these ids keeps
+    /// that snapshot from putting the row back (§14 PR22, "moves the contact
+    /// out of Overdue instantly"). Each action clears its id before its
+    /// closing reload, so a failed write brings the row back.
+    private var removalsInFlight: Set<UUID> = []
     // `ObservationSubscriptionToken`, not a plain `Task<Void, Never>?`
     // stored property (staged review round 10 coverage gap; see that
     // type's own doc comment for the full reasoning): a `deinit` directly
@@ -71,13 +81,11 @@ public final class OverdueViewModel {
     /// `ReminderEngine`. Intentional: the overdue label describes the
     /// user's perception right now, not the scheduling clock.
     public init(contacts: any ContactRepository,
-                interactions: any InteractionRepository,
                 reminders: any ReminderRepository,
                 scheduler: SchedulingPass,
                 clock: @escaping () -> Date = { Date() },
                 calendar: Calendar = .current) {
         self.contacts = contacts
-        self.interactions = interactions
         self.reminders = reminders
         self.scheduler = scheduler
         self.clock = clock
@@ -89,18 +97,18 @@ public final class OverdueViewModel {
         await performLoad()
     }
 
-    /// Subscribes once to `contacts.observeTracked()` so this screen reflects
-    /// an action taken elsewhere — Contact Detail's Caught up / Log other —
-    /// without the user having to leave and return (ARCHITECTURE.md §14
-    /// PR22: "live lists update"). `load()` can be called again afterward
-    /// (pull-to-refresh, retry) without re-subscribing.
+    /// Subscribes once to `reminders.observeSchedule()` so this screen
+    /// reflects an action taken elsewhere (Contact Detail's Caught up, Log
+    /// other or Snooze, a notification action, a pass run) without the user
+    /// having to leave and return (ARCHITECTURE.md §14 PR22: "live lists
+    /// update"). Each emission is shown directly. `load()` can be called
+    /// again afterward (pull-to-refresh, retry) without re-subscribing.
     ///
-    /// Awaits `observeTracked()` itself (registering the subscription)
+    /// Awaits `observeSchedule()` itself (registering the subscription)
     /// before spawning the Task that consumes it. Doing the subscribe inside
     /// the spawned Task instead would race: `Task { ... }` only *schedules*
     /// its body, so a write happening right after `load()` returns could run
-    /// before that body ever reaches its `for await`, and the never-replayed
-    /// stream (see `ContactRepository.observeTracked()`) would silently miss
+    /// before that body ever subscribes, and the stream would never deliver
     /// it. Subscribing here first, synchronously relative to `load()`'s
     /// caller, means every write after `load()` returns is guaranteed seen.
     ///
@@ -114,18 +122,23 @@ public final class OverdueViewModel {
         // below: the guard above and this assignment run back-to-back with
         // no `await` between them, so no second concurrent `load()` can slip
         // between "saw nil" and "set it" the way it could when the
-        // assignment waited for `observeTracked()` to return. Without this,
+        // assignment waited for `observeSchedule()` to return. Without this,
         // two `load()` calls racing at launch (or a fast pull-to-refresh
         // right after) could both see `nil`, both subscribe, and leave one
         // subscription's `Task` orphaned in the token's overwrite — never
         // cancelled, running for the screen's entire lifetime.
         observationTaskToken.task = Task {}
-        let updates = await contacts.observeTracked()
+        let updates = await reminders.observeSchedule()
         observationTaskToken.task = Task { [weak self] in
-            for await _ in updates {
+            for await snapshot in updates {
                 if Task.isCancelled { return }
                 guard let self else { return }
-                await self.performLoad()
+                // A bump, so a load still in flight can't overwrite this
+                // newer state with what it read before.
+                self.loadGeneration += 1
+                self.rows = self.overdueRows(from: snapshot)
+                self.pendingCadenceSlots = Self.pendingCadenceSlots(in: snapshot)
+                self.loadState = .loaded
             }
             // The stream ended on its own — GRDB's `onError` finished it, or
             // the mock's subscription was torn down — without this Task
@@ -147,71 +160,52 @@ public final class OverdueViewModel {
             loadState = .loading
         }
         do {
-            let all = try await contacts.fetchTracked()
-            // Building this here, once per load, keeps `makeOverdueRow` a
-            // pure function of its inputs.
-            //
-            // A failed `fetchAllPending()` degrades to "no snoozes known"
-            // instead of propagating and blanking the whole screen: `all`
-            // above already succeeded, so the only thing actually missing is
-            // which contacts are snoozed, and losing that temporarily is far
-            // less harmful than losing every row (R50 reasoning — same
-            // per-row/per-field tolerance as `observeTracked()`'s
-            // `compactMap` fix, applied here to a read scoped to one lookup
-            // rather than the whole load).
-            let pendingReminders: [ScheduledReminder]
-            do {
-                pendingReminders = try await reminders.fetchAllPending()
-            } catch {
-                Self.log.error("failed to load pending reminders for snooze lookup: \(error, privacy: .private)")
-                pendingReminders = []
-            }
-            // A snoozed contact's pending cadence reminder's `scheduledFor`
-            // (the floor resolved into the window, §9), keyed by contact id.
-            // Only a row with a floor is a snooze: SchedulingPass also writes
-            // a plain pending row for every eligible contact, and that one
-            // must not hide an overdue contact. Inlined rather than a shared
-            // `PendingSnoozeLookup` helper: two call sites, below §17's
-            // abstraction floor of three. `UpcomingViewModel.buildRows` has its
-            // own identical copy.
-            let snoozedUntilByContact = Dictionary(
-                pendingReminders
-                    .filter { $0.kind == .cadence && $0.snoozedUntil != nil }
-                    .map { ($0.contactId, $0.scheduledFor) },
-                // `max($0, $1)`, not "whichever comes last in the array": two
-                // pending cadence rows for one contact shouldn't happen (the
-                // deterministic `SchedulingPass.reminderID(contactId:kind:)`
-                // write path keeps it to one), but if it ever did, picking by
-                // array order would make the winner depend on fetch ordering
-                // rather than on which row is actually later — `max` is
-                // correct regardless of order.
-                uniquingKeysWith: { max($0, $1) }
-            )
-            let now = clock()
-            let loadedRows = all.compactMap {
-                Self.makeOverdueRow(
-                    for: $0,
-                    now: now,
-                    calendar: calendar,
-                    snoozedUntil: snoozedUntilByContact[$0.id]
-                )
-            }
-                .filter { $0.overdueDays > 0 }
-                .sorted {
-                    if $0.priority.rawValue != $1.priority.rawValue {
-                        return $0.priority.rawValue < $1.priority.rawValue
-                    }
-                    return $0.overdueDays > $1.overdueDays
-                }
+            let snapshot = try await reminders.fetchSchedule()
             guard generation == loadGeneration else { return }
-            rows = loadedRows
+            rows = overdueRows(from: snapshot)
+            pendingCadenceSlots = Self.pendingCadenceSlots(in: snapshot)
             loadState = .loaded
         } catch {
             guard generation == loadGeneration else { return }
-            Self.log.error("failed to load tracked contacts: \(error, privacy: .private)")
+            let errorType = String(describing: type(of: error))
+            Self.log.error("failed to load the schedule: \(errorType, privacy: .public)")
             rows = []
+            pendingCadenceSlots = [:]
             loadState = .failed
         }
+    }
+
+    /// Every row comes from one snapshot, so a row never shows for a contact
+    /// the snapshot lacks, and an undecodable row hides nothing else.
+    private func overdueRows(from snapshot: ScheduleSnapshot) -> [OverdueRowState] {
+        // A snoozed contact's pending cadence row's `scheduledFor` (the floor
+        // resolved into the window, §9), keyed by contact id. Only a row with
+        // a floor is a snooze: SchedulingPass also writes a plain pending row
+        // for every eligible contact, and that one must not hide an overdue
+        // contact. `.pending` too: a fired row keeps its old `snoozedUntil`.
+        let snoozedUntilByContact = Dictionary(
+            snapshot.reminders
+                .filter { $0.state == .pending && $0.kind == .cadence && $0.snoozedUntil != nil }
+                .map { ($0.contactId, $0.scheduledFor) },
+            // `max`, so a stray second row can't win by array order.
+            uniquingKeysWith: { max($0, $1) }
+        )
+        let now = clock()
+        return snapshot.contacts.filter { !removalsInFlight.contains($0.id) }.compactMap {
+            Self.makeOverdueRow(
+                for: $0,
+                now: now,
+                calendar: calendar,
+                snoozedUntil: snoozedUntilByContact[$0.id]
+            )
+        }
+            .filter { $0.overdueDays > 0 }
+            .sorted {
+                if $0.priority.rawValue != $1.priority.rawValue {
+                    return $0.priority.rawValue < $1.priority.rawValue
+                }
+                return $0.overdueDays > $1.overdueDays
+            }
     }
 
     /// Opens the contact's preferred channel from a row tap. The contact is
@@ -256,9 +250,12 @@ public final class OverdueViewModel {
         // invalidates that in-flight load the same way a genuine
         // `performLoad()` call would.
         loadGeneration += 1
+        removalsInFlight.insert(contactId)
         rows.removeAll { $0.contactId == contactId }
         do {
             try await scheduler.recordInteraction(contactId: contactId, .caughtUp)
+            // Every write has landed, so the reload below shows the truth.
+            removalsInFlight.remove(contactId)
             // Reload on success too, matching `UpcomingViewModel
             // .markCaughtUp` — which already did, and is why this bug was
             // only ever reachable here (staged review round 19). The
@@ -272,9 +269,10 @@ public final class OverdueViewModel {
             await performLoad()
             return true
         } catch {
-            Self.log.error(
-                "failed to mark caught up for \(contactId, privacy: .private): \(error, privacy: .private)"
-            )
+            let errorType = String(describing: type(of: error))
+            Self.log.error("failed to mark caught up: \(errorType, privacy: .public)")
+            // Before the reload, so a failed write brings the row back.
+            removalsInFlight.remove(contactId)
             await performLoad()
             return false
         }
@@ -303,7 +301,7 @@ public final class OverdueViewModel {
     /// the identical race): a row on screen reflects the *last* `load()`,
     /// not this instant, so a contact a concurrent `ContactsReconciler` pass
     /// archived after that load can still be tapped here before its own
-    /// `observeTracked()` broadcast reaches this screen.
+    /// snapshot emission reaches this screen.
     /// `SchedulingPass.snooze` now carries its own tracked/cadence
     /// precondition (R54, closed at the write — see that type's own doc
     /// comment) — this `isActive` guard stays because it catches something
@@ -320,11 +318,13 @@ public final class OverdueViewModel {
         do {
             contact = try await contacts.fetch(id: contactId)
         } catch {
-            Self.log.error("failed to verify \(contactId, privacy: .private) is active: \(error, privacy: .private)")
+            let errorType = String(describing: type(of: error))
+            Self.log.error("failed to verify the contact is active: \(errorType, privacy: .public)")
             contact = nil
         }
         guard let contact, contact.isActive else { return false }
         loadGeneration += 1
+        removalsInFlight.insert(contactId)
         rows.removeAll { $0.contactId == contactId }
         do {
             // `wrote` should always be `true` here today — this screen only
@@ -334,8 +334,10 @@ public final class OverdueViewModel {
             // optimistic removal above needs undoing either way, not just
             // on a genuine write error.
             let wrote = try await scheduler.snooze(contactId: contactId)
+            // Before the reload, so a rejected snooze brings the row back.
+            removalsInFlight.remove(contactId)
             if !wrote {
-                Self.log.error("snooze rejected for \(contactId, privacy: .private): contact not eligible")
+                Self.log.error("snooze rejected: contact not eligible")
             }
             // Unconditional, where this used to reload only on rejection:
             // the success path has the same staleness hole (staged review
@@ -346,9 +348,10 @@ public final class OverdueViewModel {
             await performLoad()
             return wrote
         } catch {
-            Self.log.error(
-                "failed to snooze \(contactId, privacy: .private): \(error, privacy: .private)"
-            )
+            let errorType = String(describing: type(of: error))
+            Self.log.error("failed to snooze: \(errorType, privacy: .public)")
+            // Before the reload, so a failed write brings the row back.
+            removalsInFlight.remove(contactId)
             await performLoad()
             return false
         }
@@ -361,6 +364,35 @@ public final class OverdueViewModel {
     }
 
     public var overdueCount: Int { rows.count }
+
+    /// When the next reminder for a listed contact fires (§10 item 1, R11):
+    /// the earliest pending cadence slot still ahead of `clock()`. Nil when
+    /// no listed contact has one, for example once the digest has fired.
+    public var nextDigestDate: Date? {
+        upcomingDigestDates.first
+    }
+
+    /// Every pending cadence slot still ahead of `clock()` for a listed
+    /// contact, earliest first. Overdue's footer re-renders at each one, so
+    /// it moves past a second slot when the screen stays open.
+    public var upcomingDigestDates: [Date] {
+        let now = clock()
+        return rows.compactMap { pendingCadenceSlots[$0.contactId] }.filter { $0 > now }.sorted()
+    }
+
+    /// `nextDigestDate` in Contact Detail's Next reminder format.
+    public var nextDigestLabel: String? {
+        nextDigestDate.map { ContactDetailViewModel.nextReminderText(for: $0, now: clock(), calendar: calendar) }
+    }
+
+    private static func pendingCadenceSlots(in snapshot: ScheduleSnapshot) -> [UUID: Date] {
+        Dictionary(
+            snapshot.reminders
+                .filter { $0.state == .pending && $0.kind == .cadence }
+                .map { ($0.contactId, $0.scheduledFor) },
+            uniquingKeysWith: { min($0, $1) }
+        )
+    }
 
     static let log = RegardsLogger.feature("Overdue")
 

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Regards
 
-/// `SchedulingPass.pendingSnoozeDate` coverage, split out of
+/// `SchedulingPass.pendingSnoozeDate` and `nextReminderDate` coverage, split out of
 /// `SchedulingPassTests` when that struct crossed SwiftLint's 300-line type
 /// body limit (staged review round 12) — the same reason
 /// `SchedulingPassCaughtUpTests` split out before it. Shares that file's
@@ -98,5 +98,72 @@ struct SchedulingPassPendingSnoozeDateTests {
         let resolved = try await scheduler.pendingSnoozeDate(contactId: contact.id)
 
         #expect(resolved == nil)
+    }
+
+    // MARK: - nextReminderDate (TF-07g)
+
+    /// A contact caught up 1 day ago on a 14-day cadence: the run writes the canonical pending row at the
+    /// first 18:00 slot on or after the overdue time, and the read returns that row's time.
+    @Test("nextReminderDate is the pending cadence row's slot", arguments: RepositoryContractBackend.allCases)
+    func nextReminderDateIsThePendingCadenceSlot(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend)
+        let contact = try await fixture.addContact(1, cadenceDays: 14, lastInteracted: "2026-06-09 10:00")
+
+        try await fixture.pass.runFull()
+
+        let row = try #require(try await fixture.row(fixture.cadenceID(contact)))
+        #expect(row.state == .pending)
+        #expect(row.scheduledFor == PassFixture.at("2026-06-23 18:00"))
+        #expect(try await fixture.pass.nextReminderDate(contactId: contact.id) == row.scheduledFor)
+    }
+
+    /// Snooze floors the row at now + 7 days (10:00) and the row lands on that day's 18:00 slot. The read
+    /// returns the slot, not the raw floor.
+    @Test("nextReminderDate is a snoozed row's slot, not its floor", arguments: RepositoryContractBackend.allCases)
+    func nextReminderDateIsTheSnoozedSlot(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend)
+        let contact = try await fixture.addContact(1)
+
+        #expect(try await fixture.pass.snooze(contactId: contact.id))
+
+        let row = try #require(try await fixture.row(fixture.cadenceID(contact)))
+        #expect(row.snoozedUntil == PassFixture.at("2026-06-17 10:00"))
+        #expect(row.scheduledFor == PassFixture.at("2026-06-17 18:00"))
+        #expect(try await fixture.pass.nextReminderDate(contactId: contact.id) == row.scheduledFor)
+    }
+
+    /// A run after the snoozed slot marks the row fired; the row keeps its floor and its slot. The clock
+    /// is then set back before the slot with no run, so only the pending filter keeps the fired row out.
+    @Test("nextReminderDate ignores a spent snooze's fired row", arguments: RepositoryContractBackend.allCases)
+    func nextReminderDateIgnoresASpentSnooze(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend)
+        let contact = try await fixture.addContact(1)
+        #expect(try await fixture.pass.snooze(contactId: contact.id))
+        fixture.setNow("2026-06-17 18:30")
+
+        try await fixture.pass.runFull()
+
+        let row = try #require(try await fixture.row(fixture.cadenceID(contact)))
+        #expect(row.state == .fired)
+        #expect(row.scheduledFor == PassFixture.at("2026-06-17 18:00"))
+        #expect(try await fixture.pass.nextReminderDate(contactId: contact.id) == nil)
+        fixture.setNow("2026-06-17 12:00")
+        #expect(try await fixture.pass.nextReminderDate(contactId: contact.id) == nil)
+    }
+
+    /// At the slot's instant the row is due but still pending, because no run has marked it. The read
+    /// treats it as spent.
+    @Test(
+        "nextReminderDate ignores a due row the run has not marked yet",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func nextReminderDateIgnoresADueRowBeforeTheRunMarksIt(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend)
+        let contact = try await fixture.addContact(1)
+        #expect(try await fixture.pass.snooze(contactId: contact.id))
+        fixture.setNow("2026-06-17 18:00")
+
+        #expect(try await fixture.row(fixture.cadenceID(contact))?.state == .pending)
+        #expect(try await fixture.pass.nextReminderDate(contactId: contact.id) == nil)
     }
 }

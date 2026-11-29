@@ -146,4 +146,50 @@ struct SchedulingPassCorruptRowTests {
         #expect(pending.map(\.id) == [cadenceID])
         #expect(pending.first?.scheduledFor == PassFixture.at("2026-06-10 18:00"))
     }
+
+    /// The screens read the snapshot, which drops only the undecodable row
+    /// (§9a "Corrupt rows"). A stays snoozed off Overdue and keeps its
+    /// snoozed row in Upcoming, and B's birthday still shows. GRDB only: the
+    /// mock can't hold an undecodable row. The old code read
+    /// `fetchAllPending()`, which throws over any undecodable pending row, so
+    /// Overdue lost every snooze (A listed) and Upcoming lost every occasion.
+    @Test("An undecodable pending row keeps every other snooze and occasion on screen")
+    @MainActor
+    func corruptPendingRowKeepsOtherSnoozesAndOccasions() async throws {
+        let world = try await World()
+        let snoozed = try await world.addContact(1)
+        let withBirthday = try await world.addContact(2)
+        let snoozeSlot = PassFixture.at("2026-06-17 18:00")
+        try await world.repositories.reminders.upsert(ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: snoozed.id, kind: .cadence),
+            contactId: snoozed.id, kind: .cadence, scheduledFor: snoozeSlot,
+            osNotificationId: "contact-\(snoozed.id.uuidString)-cadence",
+            snoozedUntil: snoozeSlot))
+        let birthday = ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: withBirthday.id, kind: .birthday),
+            contactId: withBirthday.id, kind: .birthday, scheduledFor: PassFixture.at("2026-06-12 09:00"),
+            osNotificationId: "contact-\(withBirthday.id.uuidString)-birthday")
+        try await world.repositories.reminders.upsert(birthday)
+        try await world.insertUndecodableRow(for: withBirthday, id: try contractUUID(7_192))
+        let now = world.clock.now()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: PassFixture.zone) ?? .gmt
+
+        let overdue = OverdueViewModel(
+            contacts: world.repositories.contacts, reminders: world.repositories.reminders,
+            scheduler: world.pass, clock: { now }, calendar: calendar)
+        await overdue.load()
+        let upcoming = UpcomingViewModel(
+            contacts: world.repositories.contacts, reminders: world.repositories.reminders,
+            scheduler: world.pass, window: PassFixture.eveningWindow(), clock: { now })
+        await upcoming.load()
+
+        #expect(overdue.loadState == .loaded)
+        #expect(!overdue.rows.contains { $0.contactId == snoozed.id })
+        #expect(overdue.rows.contains { $0.contactId == withBirthday.id })
+        let rows = upcoming.groups.flatMap(\.rows)
+        #expect(upcoming.loadState == .loaded)
+        #expect(rows.contains { $0.id.reminderId == birthday.id })
+        #expect(rows.first { $0.contactId == snoozed.id }?.scheduledFor == snoozeSlot)
+    }
 }

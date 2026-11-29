@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import Regards
 
-/// TF-05 slice 2: Upcoming reads the live global window and each contact's own
-/// override (ARCHITECTURE.md §9, R9b). The override is resolved for
-/// `nextAllowedSlot` only; horizon, time zone and day headers stay global.
+/// TF-05 slice 2: Upcoming follows the live global window and each contact's
+/// own override (ARCHITECTURE.md §9, R9b). Since TF-07f the pass resolves the
+/// override into the persisted row, and Upcoming shows that row; horizon,
+/// time zone and day headers stay global. Each test runs the pass first.
 /// Every instant is written as an ISO-8601 UTC string so the expectations do
 /// not depend on the calendar code under test.
 ///
@@ -29,33 +30,25 @@ struct UpcomingViewModelWindowTests {
         timezoneIdentifier: "Etc/UTC"
     )
 
-    private static func viewModel(
+    /// A harness whose pass has already run once at `now`.
+    private static func harness(
         contacts: [Contact],
         reminders: [ScheduledReminder] = [],
         window: ReminderWindow,
         now: Date = UpcomingViewModelWindowTests.now
-    ) -> UpcomingViewModel {
-        let contactsRepository = StubContactRepository(contacts)
-        let remindersRepository = StubReminderRepository(reminders)
-        return UpcomingViewModel(
-            contacts: contactsRepository,
-            reminders: remindersRepository,
-            scheduler: SchedulingPass(
-                reminders: remindersRepository,
-                contacts: contactsRepository,
-                interactions: StubInteractionRepository(),
-                window: FixedReminderWindowRepository(),
-                occasions: { _ in [] },
-                clock: { now }
-            ),
-            interactions: StubInteractionRepository(),
+    ) async throws -> UpcomingHarness {
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository(contacts),
+            reminders: reminders,
             window: window,
             clock: { now }
         )
+        try await harness.scheduler.runFull()
+        return harness
     }
 
-    private static func cadenceRow(for contact: Contact, in viewModel: UpcomingViewModel) -> UpcomingRowState? {
-        viewModel.groups.flatMap(\.rows).first { $0.contactId == contact.id && $0.kind == .cadence }
+    private static func cadenceRow(for contact: Contact, in harness: UpcomingHarness) -> UpcomingRowState? {
+        harness.rows.first { $0.contactId == contact.id && $0.kind == .cadence }
     }
 
     @Test("A contact's own window decides its overdue row; a contact without one follows the global window")
@@ -70,12 +63,12 @@ struct UpcomingViewModelWindowTests {
             reminderWindowOverride: saturdayMorning
         )
         let plain = UpcomingFixtures.contact(systemRef: "override-b", displayName: "Default", cadenceDays: 7)
-        let viewModel = Self.viewModel(contacts: [overridden, plain], window: Self.weekdayEvenings)
+        let harness = try await Self.harness(contacts: [overridden, plain], window: Self.weekdayEvenings)
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        #expect(Self.cadenceRow(for: overridden, in: viewModel)?.scheduledFor == (try Self.utc("2027-01-16T10:00:00Z")))
-        #expect(Self.cadenceRow(for: plain, in: viewModel)?.scheduledFor == (try Self.utc("2027-01-15T18:00:00Z")))
+        #expect(Self.cadenceRow(for: overridden, in: harness)?.scheduledFor == (try Self.utc("2027-01-16T10:00:00Z")))
+        #expect(Self.cadenceRow(for: plain, in: harness)?.scheduledFor == (try Self.utc("2027-01-15T18:00:00Z")))
     }
 
     @Test("Replacing the window drops rows outside the new horizon and shortens horizonDays")
@@ -87,16 +80,16 @@ struct UpcomingViewModelWindowTests {
         )
         let wide = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 14)
         let narrow = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 7)
-        let viewModel = Self.viewModel(contacts: [contact], window: wide)
-        await viewModel.load()
-        #expect(viewModel.totalCount == 1)
-        #expect(viewModel.horizonDays == 14)
+        let harness = try await Self.harness(contacts: [contact], window: wide)
+        await harness.viewModel.load()
+        #expect(harness.viewModel.totalCount == 1)
+        #expect(harness.viewModel.horizonDays == 14)
 
-        await viewModel.updateWindow(narrow)
+        await harness.viewModel.updateWindow(narrow)
 
-        #expect(viewModel.totalCount == 0)
-        #expect(viewModel.horizonDays == 7)
-        #expect(viewModel.window == narrow)
+        #expect(harness.viewModel.totalCount == 0)
+        #expect(harness.viewModel.horizonDays == 7)
+        #expect(harness.viewModel.window == narrow)
     }
 
     @Test("A stored override with no capacity skips only that contact's cadence row")
@@ -119,15 +112,15 @@ struct UpcomingViewModelWindowTests {
             UpcomingFixtures.contact(systemRef: "zero-other-1", displayName: "Other One", cadenceDays: 7),
             UpcomingFixtures.contact(systemRef: "zero-other-2", displayName: "Other Two", cadenceDays: 7),
         ]
-        let viewModel = Self.viewModel(
+        let harness = try await Self.harness(
             contacts: [stuck] + others,
             window: ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        #expect(viewModel.loadState == .loaded)
-        let rowContactIDs = Set(viewModel.groups.flatMap(\.rows).map(\.contactId))
+        #expect(harness.viewModel.loadState == .loaded)
+        let rowContactIDs = Set(harness.viewModel.groups.flatMap(\.rows).map(\.contactId))
         #expect(rowContactIDs == Set(others.map(\.id)))
     }
 
@@ -174,16 +167,16 @@ struct UpcomingViewModelWindowTests {
         ))
         #expect(tenDaysSlot > Self.now.addingTimeInterval(8 * 86_400))
         #expect(tenDaysSlot < Self.now.addingTimeInterval(30 * 86_400))
-        let viewModel = Self.viewModel(contacts: [tenDaysOut, inside], window: global)
+        let harness = try await Self.harness(contacts: [tenDaysOut, inside], window: global)
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        #expect(Self.cadenceRow(for: tenDaysOut, in: viewModel) == nil)
-        let row = try #require(Self.cadenceRow(for: inside, in: viewModel))
+        #expect(Self.cadenceRow(for: tenDaysOut, in: harness) == nil)
+        let row = try #require(Self.cadenceRow(for: inside, in: harness))
         #expect(row.scheduledFor == (try Self.utc("2027-01-15T11:00:00Z")))
         #expect(row.timeOfDayText == "11:00 am")
         #expect(row.dayHeader == "Today · Fri Jan 15")
-        #expect(viewModel.groups.map(\.header) == ["Today · Fri Jan 15"])
+        #expect(harness.viewModel.groups.map(\.header) == ["Today · Fri Jan 15"])
     }
 
     /// 2026-03-08 is the US spring-forward Sunday: 02:00 EST jumps to 03:00 EDT.
@@ -208,16 +201,15 @@ struct UpcomingViewModelWindowTests {
             reminderWindowOverride: sundayMorning,
             lastInteractedAt: now.addingTimeInterval(-30 * 86_400)
         )
-        let viewModel = Self.viewModel(contacts: [contact], window: global, now: now)
+        let harness = try await Self.harness(contacts: [contact], window: global, now: now)
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        #expect(Self.cadenceRow(for: contact, in: viewModel)?.scheduledFor == (try Self.utc("2026-03-08T11:00:00Z")))
+        #expect(Self.cadenceRow(for: contact, in: harness)?.scheduledFor == (try Self.utc("2026-03-08T11:00:00Z")))
     }
 
-    /// R57 interplay: a pending snooze folds into the same slot search as the
-    /// cadence date, so it must use the contact's own window. This pins the
-    /// override-aware resolution TF-07's fix has to keep.
+    /// R57 interplay: the pass folds a pending snooze into the same slot
+    /// search as the cadence date, so it must use the contact's own window.
     @Test("A pending snooze lands in the contact's override window, not the global one")
     func snoozeFoldUsesOverrideWindow() async throws {
         let weekendMornings = ReminderWindow(
@@ -230,43 +222,39 @@ struct UpcomingViewModelWindowTests {
             reminderWindowOverride: weekendMornings
         )
         let snooze = ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: contact.id, kind: .cadence),
             contactId: contact.id,
             kind: .cadence,
             scheduledFor: try Self.utc("2027-01-19T10:00:00Z"), // Tuesday
             osNotificationId: "snooze-override",
             snoozedUntil: try Self.utc("2027-01-19T10:00:00Z")
         )
-        let viewModel = Self.viewModel(
+        let harness = try await Self.harness(
             contacts: [contact],
             reminders: [snooze],
             window: ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc)
         )
 
-        await viewModel.load()
+        await harness.viewModel.load()
 
-        #expect(Self.cadenceRow(for: contact, in: viewModel)?.scheduledFor == (try Self.utc("2027-01-23T10:00:00Z")))
+        #expect(Self.cadenceRow(for: contact, in: harness)?.scheduledFor == (try Self.utc("2027-01-23T10:00:00Z")))
     }
 
-    /// The pass-written cadence row has no floor, so it is not a snooze and
-    /// must not move Upcoming's own cadence row (TF-07c). Compared with the
-    /// same contact and no reminder rows at all.
-    @Test("A pending cadence row without a snooze floor leaves the Upcoming cadence row where it was")
-    func passRowWithoutFloorIsNotASnooze() async throws {
+    /// A pass-written cadence row with no snooze floor shows at its own
+    /// `scheduledFor`. The old code ignored it and computed 18:00 from the
+    /// contact's cadence.
+    @Test("A plain pass row shows at its slot")
+    func plainPassRowShowsAtItsSlot() async throws {
         let contact = UpcomingFixtures.contact(systemRef: "pass-row", cadenceDays: 7)
-        let passRow = ScheduledReminder(
-            contactId: contact.id,
-            kind: .cadence,
-            scheduledFor: try Self.utc("2027-01-30T19:00:00Z"),
-            osNotificationId: "pass-row"
+        let passRow = UpcomingFixtures.cadenceRow(for: contact, at: try Self.utc("2027-01-15T19:00:00Z"))
+        let harness = await UpcomingHarness(
+            contacts: StubContactRepository([contact]),
+            reminders: [passRow],
+            window: Self.weekdayEvenings
         )
-        let window = Self.weekdayEvenings
-        let withoutRow = Self.viewModel(contacts: [contact], window: window)
-        let withRow = Self.viewModel(contacts: [contact], reminders: [passRow], window: window)
 
-        await withoutRow.load()
-        await withRow.load()
+        await harness.viewModel.load()
 
-        let expected = try #require(Self.cadenceRow(for: contact, in: withoutRow)?.scheduledFor)
-        #expect(Self.cadenceRow(for: contact, in: withRow)?.scheduledFor == expected)
+        #expect(Self.cadenceRow(for: contact, in: harness)?.scheduledFor == passRow.scheduledFor)
     }
 }

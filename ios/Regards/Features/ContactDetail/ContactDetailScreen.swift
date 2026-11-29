@@ -147,6 +147,15 @@ extension ContactDetailScreen {
             annotation: "preferred"
         )
     }
+
+    /// What VoiceOver hears after the Open button. nil when the open showed
+    /// an alert, since the alert says what happened, and nil for a channel
+    /// that records nothing on open. Not `private` so a test can check the
+    /// guard the button runs.
+    static func openAnnouncement(alert: ChannelAlert?, contact: Contact) -> String? {
+        guard alert == nil else { return nil }
+        return ChannelAction.openedAnnouncement(channel: contact.preferredChannel, name: contact.displayName)
+    }
 }
 
 // `internal`, not `private`: the card builders moved to
@@ -184,10 +193,7 @@ extension ContactDetailScreen {
             Task {
                 channelAlert = await viewModel.openChannel(contactId: contact.id, using: deepLinker)
                 isOpeningChannel = false
-                if channelAlert == nil,
-                   let message = ChannelAction.openedAnnouncement(
-                       channel: contact.preferredChannel, name: contact.displayName
-                   ) {
+                if let message = Self.openAnnouncement(alert: channelAlert, contact: contact) {
                     announceRowAction(message)
                 }
             }

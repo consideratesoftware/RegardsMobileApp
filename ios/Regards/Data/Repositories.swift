@@ -304,8 +304,10 @@ public protocol ReminderRepository: Sendable {
     func transitionState(id: UUID, from: ReminderState, to: ReminderState) async throws -> Bool
     func delete(id: UUID) async throws
     /// Live `ScheduleSnapshot` (R10): the current snapshot on subscribe, then
-    /// one per write that changes it; an equal result yields nothing. Treat
-    /// each emission as current state and never count them: the first may
+    /// one per write that changes it; an equal result yields nothing. Its
+    /// rows are pending and fired rows plus cancelled occasion rows (R69), so
+    /// a reader filters by state. Treat each emission as current state and
+    /// never count them: the first may
     /// already hold writes made after subscribing (GRDB starts async, the
     /// mock yields at once). A read error finishes the stream with no value;
     /// TF-07f decides whether the consumer needs the error for a retry

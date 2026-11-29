@@ -25,9 +25,9 @@ import Foundation
 /// `firedCycle` (§7 v4). A fired cadence row stays while that cycle covers
 /// `overdueAt`. Only an interaction, or a longer cadence whose overdue time
 /// is still ahead at the first run after the edit, starts a new cycle. A
-/// fired occasion holds every occurrence up to its day. A clock set back
-/// re-arms neither, with 2 exceptions (§9): an occasion whose next-year row
-/// was cancelled before the rollback (R69), and a cadence lengthened, then
+/// fired occasion holds every occurrence up to its day, and a cancelled
+/// occasion row keeps that hold (the snapshot carries it, R69). A clock set
+/// back re-arms neither, with 1 exception (§9): a cadence lengthened, then
 /// the clock set back before its new overdue time with no run in between.
 ///
 /// **Corrupt rows.** Runs read one `fetchSchedule()` snapshot, which drops
@@ -52,7 +52,8 @@ public actor SchedulingPass {
 
     /// Cadence-eligible contacts whose effective window has zero capacity, as of the last run that
     /// covered them (§9 contract 2, R4). They get no cadence row; occasion rows ignore capacity
-    /// (contract 4). TF-07g shows the Settings badge from this.
+    /// (contract 4). Contact Detail shows the badge from this (TF-07g). A run sets each contact's entry
+    /// when it checks that contact, so a run that throws leaves each contact it did not reach at its last answer.
     public private(set) var zeroCapacityContactIds: Set<UUID> = []
 
     /// One FIFO lock over every mutation (R59). Each mutation suspends
@@ -208,7 +209,10 @@ public actor SchedulingPass {
                 }
             }
 
-            guard contact.isCadenceEligible, let cadenceDays = contact.cadenceDays else { continue }
+            guard contact.isCadenceEligible, let cadenceDays = contact.cadenceDays else {
+                zeroCapacityContactIds.remove(contact.id)
+                continue
+            }
             let id = Self.reminderID(contactId: contact.id, kind: .cadence)
             let existing = existingById[id]
             let anchor = contact.lastInteractedAt ?? contact.createdAt
@@ -228,8 +232,10 @@ public actor SchedulingPass {
                 // (a due one was marked fired at the top), so a snooze doesn't survive a capacity
                 // loss. Accepted: the editors refuse to save a zero-capacity window (§9 contract 2).
                 zeroCapacity.insert(contact.id)
+                zeroCapacityContactIds.insert(contact.id)
                 continue
             }
+            zeroCapacityContactIds.remove(contact.id)
             desiredIds.insert(id)
             // No re-nag: keep a fired row whose stored cycle covers overdueAt, so a clock set back can't re-arm
             // it. `>=` also holds a shorter cadence, by the invariant in `recordInteraction`. Otherwise, once
@@ -298,8 +304,8 @@ public actor SchedulingPass {
         } catch {
             // The fail-closed read failed (an undecodable row, or any other read error), so orphans stay
             // pending. An undecodable pending row fails this read in every `runFull()`, and in `run(for:)`
-            // for its own contact outside the snapshot (SQL filters by contact). Until TF-07f that row hides
-            // every snooze and Upcoming occasion. The type only: an error can carry row or contact values.
+            // for its own contact outside the snapshot (SQL filters by contact). The screens read the snapshot,
+            // which drops only that row (TF-07f). The type only: an error can carry row or contact values.
             let errorType = String(describing: type(of: error))
             Self.log.error("orphan sweep skipped: \(errorType, privacy: .public)")
             return
