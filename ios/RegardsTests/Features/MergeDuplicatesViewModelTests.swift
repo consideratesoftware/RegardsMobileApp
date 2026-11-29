@@ -47,19 +47,24 @@ private actor MergeDuplicatesTestContactRepository: ContactRepository {
     func archive(id: UUID, at: Date) async throws {}
 }
 
-/// A group repository that forwards to a real one, and whose writes throw
-/// while `failsWrites` is on.
+/// A group repository that forwards to a real one, whose writes throw while
+/// `failsWrites` is on, and whose `fetchAll` throws while `failsReads` is on.
 actor ScriptedGroupRepository: ContactGroupRepository {
     private let wrapped: any ContactGroupRepository
     private var failsWrites = false
+    private var failsReads = false
 
     init(_ wrapped: any ContactGroupRepository) {
         self.wrapped = wrapped
     }
 
     func setFailsWrites(_ fails: Bool) { failsWrites = fails }
+    func setFailsReads(_ fails: Bool) { failsReads = fails }
 
-    func fetchAll() async throws -> [ContactGroup] { try await wrapped.fetchAll() }
+    func fetchAll() async throws -> [ContactGroup] {
+        if failsReads { throw RepositoryFakeFailure() }
+        return try await wrapped.fetchAll()
+    }
     func fetch(id: UUID) async throws -> ContactGroup? { try await wrapped.fetch(id: id) }
     func dismissedPairKeys() async throws -> Set<String> { try await wrapped.dismissedPairKeys() }
 

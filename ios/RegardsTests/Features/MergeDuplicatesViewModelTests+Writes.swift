@@ -168,6 +168,27 @@ struct MergeDuplicatesWriteTests {
         #expect(viewModel.loadState == .loaded)
     }
 
+    /// The merge lands, then the screen's read fails. Before the fix Try Again (`load()`) returned at
+    /// once, so the screen stayed on the load error until the user left it.
+    @Test("A failed read after a merge shows the load error, and Try Again reads again")
+    func failedReadAfterAMergeCanBeRetried() async throws {
+        let (world, first, _) = try await Self.pairWorld()
+        let viewModel = world.viewModel()
+        await viewModel.load()
+        let candidate = try #require(viewModel.candidates.first)
+        await world.groups.setFailsReads(true)
+
+        #expect(await viewModel.merge(candidateId: candidate.id))
+
+        #expect(viewModel.loadState == .failed)
+        #expect(try await world.card(first.id)?.contactGroupId != nil, "The merge stands.")
+        await world.groups.setFailsReads(false)
+        await viewModel.load()
+        #expect(viewModel.loadState == .loaded)
+        #expect(viewModel.merged.count == 1)
+        #expect(viewModel.candidates.isEmpty)
+    }
+
     @Test("A failed pass after the merge landed keeps the merge and shows no alert")
     func passFailureAfterAMergeKeepsTheMerge() async throws {
         let primaryId = try MergeWorld.id(1)

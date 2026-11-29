@@ -313,12 +313,14 @@ public final class MergeDuplicatesViewModel {
             guard await mark.landed else {
                 Self.log.error("group write failed: \(errorType, privacy: .public)")
                 alertMessage = failure
-                await reload()
+                if await !reload() { hasLoaded = false }
                 return false
             }
             Self.log.error("reschedule after a group write failed: \(errorType, privacy: .public)")
         }
-        await reload()
+        // The write stands. A failed read shows the load error, and Try Again
+        // has to read again, so `load()` must not take this for a done load.
+        if await !reload() { hasLoaded = false }
         return true
     }
 
