@@ -192,10 +192,10 @@ struct RegardsTabRoot: View {
         self.runtime = runtime
         self.reconciliationGeneration = reconciliationGeneration
         self._overdueVM = State(
-            initialValue: Self.makeOverdueViewModel(runtime: runtime)
+            initialValue: Self.makeOverdueViewModel(runtime: runtime, entitlement: entitlement)
         )
         self._upcomingVM = State(
-            initialValue: Self.makeUpcomingViewModel(runtime: runtime)
+            initialValue: Self.makeUpcomingViewModel(runtime: runtime, entitlement: entitlement)
         )
         self._mergeDuplicatesVM = State(
             initialValue: MergeDuplicatesViewModel(contacts: runtime.environment.contacts)
@@ -231,24 +231,26 @@ struct RegardsTabRoot: View {
     // place instead of two.
 
     @MainActor
-    static func makeOverdueViewModel(runtime: AppRuntime) -> OverdueViewModel {
+    static func makeOverdueViewModel(runtime: AppRuntime, entitlement: EntitlementStore? = nil) -> OverdueViewModel {
         OverdueViewModel(
             contacts: runtime.environment.contacts,
             reminders: runtime.environment.reminders,
             scheduler: runtime.scheduler,
             clock: runtime.clock,
-            calendar: runtime.userCalendar
+            calendar: runtime.userCalendar,
+            entitlement: entitlement
         )
     }
 
     @MainActor
-    static func makeUpcomingViewModel(runtime: AppRuntime) -> UpcomingViewModel {
+    static func makeUpcomingViewModel(runtime: AppRuntime, entitlement: EntitlementStore? = nil) -> UpcomingViewModel {
         UpcomingViewModel(
             contacts: runtime.environment.contacts,
             reminders: runtime.environment.reminders,
             scheduler: runtime.scheduler,
             window: runtime.window,
-            clock: runtime.clock
+            clock: runtime.clock,
+            entitlement: entitlement
         )
     }
 
@@ -263,7 +265,8 @@ struct RegardsTabRoot: View {
     @MainActor
     static func makeContactDetailViewModel(
         contactId: UUID,
-        runtime: AppRuntime
+        runtime: AppRuntime,
+        entitlement: EntitlementStore? = nil
     ) -> ContactDetailViewModel {
         ContactDetailViewModel(
             contactId: contactId,
@@ -271,7 +274,8 @@ struct RegardsTabRoot: View {
             interactionsRepo: runtime.environment.interactions,
             scheduler: runtime.scheduler,
             clock: runtime.clock,
-            calendar: runtime.userCalendar
+            calendar: runtime.userCalendar,
+            entitlement: entitlement
         )
     }
 
@@ -468,7 +472,8 @@ struct RegardsTabRoot: View {
         ContactDetailScreen(
             viewModel: Self.makeContactDetailViewModel(
                 contactId: contactId,
-                runtime: runtime
+                runtime: runtime,
+                entitlement: entitlement
             ),
             accessibilityEffects: .live,
             rowActionAnnouncer: RowActionAnnouncer(),

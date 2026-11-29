@@ -52,6 +52,8 @@ public final class OverdueViewModel {
     private let scheduler: SchedulingPass
     private let clock: () -> Date
     private let calendar: Calendar
+    /// Nil when the launch has no billing, which never locks (TF-14).
+    private let entitlement: EntitlementStore?
     private var loadGeneration = 0
     /// Contacts whose Caught up or Snooze write is still running. Until it
     /// commits, any snapshot (the action's own first write, or another pass
@@ -80,17 +82,27 @@ public final class OverdueViewModel {
     /// day with "fires today" computed against the window's TZ in
     /// `ReminderEngine`. Intentional: the overdue label describes the
     /// user's perception right now, not the scheduling clock.
-    public init(contacts: any ContactRepository,
-                reminders: any ReminderRepository,
-                scheduler: SchedulingPass,
-                clock: @escaping () -> Date = { Date() },
-                calendar: Calendar = .current) {
+    ///
+    /// Internal, not public: `EntitlementStore` is internal.
+    init(contacts: any ContactRepository,
+         reminders: any ReminderRepository,
+         scheduler: SchedulingPass,
+         clock: @escaping () -> Date = { Date() },
+         calendar: Calendar = .current,
+         entitlement: EntitlementStore? = nil) {
         self.contacts = contacts
         self.reminders = reminders
         self.scheduler = scheduler
         self.clock = clock
         self.calendar = calendar
+        self.entitlement = entitlement
     }
+
+    /// True while the trial has ended (TF-14). Labels and hints read it.
+    var isLocked: Bool { entitlement?.isLocked ?? false }
+
+    /// The write gate. False while locked, and then the paywall opens.
+    func allowsChange() -> Bool { entitlement?.allowsChange() ?? true }
 
     public func load() async {
         await startObservingIfNeeded()
@@ -213,9 +225,11 @@ public final class OverdueViewModel {
     /// successful open counts as caught up (`SchedulingPass.Interaction
     /// .opened`), so the list reloads either way. Returns the alert to show
     /// when the open did not happen or was not recorded.
+    /// While locked the app still opens and nothing is logged.
     func openChannel(contactId: UUID, using deepLinker: DeepLinker) async -> ChannelAlert? {
         let alert = await ChannelAction.open(
-            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker
+            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker,
+            recordsInteraction: !isLocked
         )
         await performLoad()
         return alert
@@ -239,6 +253,7 @@ public final class OverdueViewModel {
     /// and the restore on failure.
     @discardableResult
     public func markCaughtUp(contactId: UUID) async -> Bool {
+        guard allowsChange() else { return false }
         // Bumped synchronously with the optimistic mutation below, not left
         // to `performLoad()` alone: a `load()` already in flight when this
         // is called has already captured its own `generation` and is
@@ -314,6 +329,7 @@ public final class OverdueViewModel {
     /// logs.
     @discardableResult
     public func snooze(contactId: UUID) async -> Bool {
+        guard allowsChange() else { return false }
         let contact: Contact?
         do {
             contact = try await contacts.fetch(id: contactId)
