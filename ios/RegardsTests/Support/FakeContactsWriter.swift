@@ -30,6 +30,9 @@ final class FakeContactsWriter: ContactsWriting, @unchecked Sendable {
     /// What the next `requestAccess()` grants.
     func grantOnRequest(_ newStatus: ContactsAuthorizationStatus) { lock.withLock { statusAfterRequest = newStatus } }
 
+    /// Puts a card in the store, as sharing it under Limited access does.
+    func setCard(_ card: ContactCard, for identifier: String) { lock.withLock { cards[identifier] = card } }
+
     /// Nil makes saves succeed again.
     func failSaves(with error: ContactsWriteError?) { lock.withLock { saveError = error } }
 

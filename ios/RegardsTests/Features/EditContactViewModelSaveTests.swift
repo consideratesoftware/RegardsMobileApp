@@ -131,4 +131,27 @@ struct EditContactViewModelSaveTests {
         #expect(await viewModel.save())
         #expect(spoken.lines.count == 3)
     }
+
+    @Test("Coming back to a blocked screen reads the card again; a loaded form is kept")
+    func returnFromSettingsReloadsABlockedScreen() async throws {
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(Self.contact)
+        let writer = FakeContactsWriter(status: .limited, cards: [:])
+        let viewModel = EditContactViewModel(
+            contact: Self.contact, writer: writer, contacts: repositories.contacts, runPass: { _ in }
+        )
+        await viewModel.load()
+        #expect(viewModel.state == .contactNotFound)
+
+        // The user shares the contact in Settings and comes back.
+        writer.setCard(Self.card, for: Self.ref)
+        await viewModel.reloadIfBlocked()
+        #expect(viewModel.state == .form)
+        #expect(viewModel.givenName == "Leia")
+
+        viewModel.givenName = "Ben"
+        writer.setCard(ContactCard(givenName: "Other", familyName: ""), for: Self.ref)
+        await viewModel.reloadIfBlocked()
+        #expect(viewModel.givenName == "Ben")
+    }
 }

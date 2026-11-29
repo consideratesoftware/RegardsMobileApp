@@ -14,6 +14,7 @@ public struct EditContactScreen: View {
     @State private var showsDiscardAlert = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(viewModel: EditContactViewModel, onSaved: @escaping @MainActor () async -> Void) {
         self.viewModel = viewModel
@@ -53,6 +54,11 @@ public struct EditContactScreen: View {
                 Button("Keep editing", role: .cancel) {}
             }
             .task { await viewModel.load() }
+            .onChange(of: scenePhase) { _, phase in
+                // Back from Settings, where the user may have shared this contact.
+                guard phase == .active else { return }
+                Task { await viewModel.reloadIfBlocked() }
+            }
     }
 
     @ViewBuilder

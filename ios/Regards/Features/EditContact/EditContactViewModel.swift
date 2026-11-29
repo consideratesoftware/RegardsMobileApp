@@ -124,6 +124,17 @@ public final class EditContactViewModel {
         }
     }
 
+    /// Reads the card again when the screen is blocked by access or a card
+    /// it couldn't find. Called when the app becomes active, so a contact
+    /// shared in Settings (Limited) shows up on return. A loaded form is
+    /// never reloaded.
+    public func reloadIfBlocked() async {
+        switch state {
+        case .accessOff, .contactNotFound: await load()
+        default: return
+        }
+    }
+
     /// Asks for Contacts access (the system prompt), then reads the card.
     public func allowAccess() async {
         do {
