@@ -8,14 +8,15 @@ extension ScreensAccessibilityTests {
     private func launchToMergedContacts() -> (XCUIApplication, XCUIElementQuery) {
         let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_MERGED_FIXTURE": "1"])
         navigateToTab(named: "Contacts", from: "screen.overdue", to: "screen.contacts", in: app)
-        let contacts = app.descendants(matching: .any)["screen.contacts"]
-        let merged = contacts.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Luke Skywalker", ", merged")
-        )
-        if !waitUntilLiveAndHittable(merged.firstMatch, timeout: 10) {
-            contacts.swipeUp()
-            XCTAssertTrue(waitUntilLiveAndHittable(merged.firstMatch), "A merged Luke row should show.")
+        // Wait on the plain row id, not a label predicate (docs/accessibility.md
+        // flake rule 1). The labels are read after the row shows.
+        let row = app.buttons["contacts.merged-row"]
+        if !row.waitForExistence(timeout: 10) {
+            app.descendants(matching: .any)["screen.contacts"].swipeUp()
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "A merged Luke row should show.")
         }
+        let merged = app.buttons.matching(identifier: "contacts.merged-row")
+        XCTAssertTrue(waitUntilLiveAndHittable(merged.firstMatch))
         return (app, merged)
     }
 
@@ -23,6 +24,10 @@ extension ScreensAccessibilityTests {
     func testMergedContactRowSaysMerged() {
         let (app, merged) = launchToMergedContacts()
         XCTAssertEqual(merged.count, 2, "Both Luke cards keep their own row, each tagged.")
+        for row in merged.allElementsBoundByIndex {
+            XCTAssertTrue(row.label.hasPrefix("Luke Skywalker"))
+            XCTAssertTrue(row.label.contains(", merged"))
+        }
         // The mock Leia group's other card is archived, so Leia has no tag.
         let leia = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Leia Organa")).firstMatch
         XCTAssertTrue(leia.exists)

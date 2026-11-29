@@ -144,6 +144,11 @@ public struct AllContactsScreen: View {
                             contactRow(contact)
                         }
                         .buttonStyle(.plain)
+                        // A plain id for a merged row, so a UI test waits on
+                        // it instead of a label predicate (TF-10).
+                        .accessibilityIdentifier(
+                            viewModel.mergedContactIds.contains(contact.id) ? "contacts.merged-row" : "contacts.row"
+                        )
                         .regardsContactTransitionSource(id: contact.id)
                         if contact.id != visibleContacts.last?.id { Hair(inset: 72) }
                     }
