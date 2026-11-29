@@ -45,7 +45,9 @@ struct SettingsDataSection: View {
                     .accessibilityIdentifier("settings.delete-everything")
                     .accessibilityLabel("Delete everything")
                     .accessibilityValue(viewModel.isDeleting ? "Deleting" : "")
-                    .accessibilityHint("Asks before it removes all data in this app.")
+                    .accessibilityHint(
+                        "Asks first, then removes all data in this app. Contacts and Calendar stay as they are."
+                    )
                 }
             }
         }
