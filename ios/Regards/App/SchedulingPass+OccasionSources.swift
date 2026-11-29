@@ -49,6 +49,22 @@ extension SchedulingPass {
         held[row.contactId]?.contains(row.kind) == true
     }
 
+    /// The days Snooze's cadence slot moves past, read as `deriveRows` reads them, so the next run rewrites
+    /// nothing (R57): the nearest occurrence of each occasion kind `contact` isn't held for, and the day of
+    /// each held pending row in `rows`. Here, not in `snooze`, for `file_length`.
+    func occasionDays(
+        of contact: Contact,
+        rows: [ScheduledReminder],
+        grouping: ContactGrouping?,
+        context: Context
+    ) async -> [Date] {
+        let (all, held) = await occasionsAndHeldKinds(for: [contact], grouping: grouping)
+        let found = Self.occasions(of: contact, from: all, grouping: grouping)
+            .filter { held[contact.id]?.contains($0.kind) != true }
+        return Self.nearestOccurrences(of: found, context: context).map(\.1)
+            + Self.heldDays(of: contact.id, in: rows, held: held)
+    }
+
     /// The `scheduledFor` of each held pending row of `contactId`, so the cadence slot still moves past
     /// a held occasion's day (§9 contract 6).
     static func heldDays(of contactId: UUID, in rows: [ScheduledReminder], held: [UUID: Set<ReminderKind>]) -> [Date] {

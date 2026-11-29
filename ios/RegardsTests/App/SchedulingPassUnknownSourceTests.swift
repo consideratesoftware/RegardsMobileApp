@@ -153,6 +153,37 @@ struct SchedulingPassUnknownSourceTests {
         #expect(try await Group.birthdayDeliveries(fixture, face, member) == [fired])
     }
 
+    /// Contacts is unknown when the user snoozes on 06-10, and the held birthday row fires on 06-17, the floor's
+    /// day. Snooze moves the slot past it to 06-18, as the run does, so the next run rewrites nothing and the
+    /// birthday keeps its request. Fails on old code: Snooze read no held day and put the slot on 06-17 18:00,
+    /// the birthday's day, and the next run moved it to 06-18.
+    @Test(
+        "Snooze while Contacts is unknown moves past the held birthday's day",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func snoozeWhileContactsIsUnknownMovesPastTheHeldBirthday(backend: RepositoryContractBackend) async throws {
+        let contacts = ContactsCache()
+        let fixture = try await Self.fixture(
+            backend: backend, now: "2026-06-10 10:00", contacts: contacts,
+            entries: [.init(number: 1, monthDay: MonthDay(month: 6, day: 17))])
+        let contact = try await fixture.addContact(1)
+        try await fixture.pass.runFull()
+        let birthday = try #require(try await fixture.occasionRow(contact, .birthday))
+        #expect(birthday.scheduledFor == PassFixture.at("2026-06-17 09:00"))
+        let request = PassFixture.requestId(contact, .birthday)
+        let sent = try #require(try await fixture.pendingRequest(request))
+
+        await contacts.setKnown(false)
+        #expect(try await fixture.pass.snooze(contactId: contact.id))
+
+        let snoozed = try #require(try await fixture.cadenceRow(contact))
+        #expect(snoozed.scheduledFor == PassFixture.at("2026-06-18 18:00"))
+        try await fixture.pass.runFull()
+        #expect(try await fixture.cadenceRow(contact) == snoozed)
+        #expect(try await fixture.occasionRow(contact, .birthday) == birthday)
+        #expect(try await fixture.pendingRequest(request) == sent)
+    }
+
     // MARK: - Calendar unknown
 
     /// The next launch's Calendar read throws on every entry until it recovers, while Contacts reads well.

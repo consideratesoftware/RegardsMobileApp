@@ -355,10 +355,11 @@ public actor SchedulingPass {
     public func snooze(contactId: UUID) async throws -> Bool {
         await lockAfterLoadingOccasions()
         defer { unlock() }
-        // `try?` twice. A failed snapshot read falls back to the card alone, as if ungrouped; a
-        // wrong id's row is cancelled by the next run. A failed contact read refuses like an
+        // `try?` twice. A failed snapshot read falls back to the card alone, as if ungrouped, with no held
+        // rows; a wrong id's row is cancelled by the next run. A failed contact read refuses like an
         // ineligible contact, and the caller learns it from the `false` return.
-        let grouping = try? await reminders.fetchSchedule().grouping
+        let snapshot = try? await reminders.fetchSchedule()
+        let grouping = snapshot?.grouping
         let target = grouping?.faceId(of: contactId) ?? contactId
         guard let contact = try? await contacts.fetch(id: target), contact.isCadenceEligible,
               let cadenceDays = contact.cadenceDays else { return false }
@@ -369,17 +370,15 @@ public actor SchedulingPass {
         // Whole seconds, as the row stores it, so the next run resolves the
         // stored floor to the same slot this write does.
         let floor = Date(timeIntervalSince1970: week.timeIntervalSince1970.rounded(.down))
-        let cards = Self.occasionCards(for: [contact], grouping: grouping)
-        let occurrences = Self.nearestOccurrences(
-            of: Self.occasions(of: contact, from: await occasions(cards), grouping: grouping), context: context
-        )
+        let days = await occasionDays(
+            of: contact, rows: snapshot?.reminders ?? [], grouping: grouping, context: context)
         let anchor = grouping?.anchor(of: contact) ?? contact.lastInteractedAt ?? contact.createdAt
         let overdueAt = anchor.addingTimeInterval(TimeInterval(cadenceDays) * 86_400)
         guard let slot = Self.cadenceSlot(
             overdueAt: overdueAt,
             floor: floor,
             window: contact.reminderWindowOverride ?? global,
-            occurrences: occurrences.map(\.1),
+            occurrences: days,
             context: context
         ) else {
             return false
