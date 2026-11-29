@@ -158,13 +158,16 @@ public final class EditContactViewModel {
             return false
         }
         show(saved)
-        state = .form
         await refreshMirror(from: saved)
         do {
             try await runPass(contactId)
         } catch {
             Self.log.error("pass after save failed: \(String(describing: type(of: error)), privacy: .public)")
         }
+        // Still `.saving` until here, so the form stays disabled while the
+        // mirror write and the pass run. Text typed in that window would be
+        // lost when the screen dismisses.
+        state = .form
         return true
     }
 
