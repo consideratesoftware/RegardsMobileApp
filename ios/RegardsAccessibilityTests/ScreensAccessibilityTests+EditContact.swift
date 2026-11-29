@@ -134,8 +134,12 @@ extension ScreensAccessibilityTests {
     func testEditContactAddPhoneAndAddEmailAddRows() throws {
         let app = openEditContact()
         assertEditForm(in: app)
-        let phoneRows = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-contact.field-phone-'"))
-        let emailRows = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-contact.field-email-'"))
+        let phoneRows = app.textFields.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'edit-contact.field-phone-'")
+        )
+        let emailRows = app.textFields.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'edit-contact.field-email-'")
+        )
         let phonesBefore = phoneRows.count
         let emailsBefore = emailRows.count
 
