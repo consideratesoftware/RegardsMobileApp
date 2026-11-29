@@ -105,13 +105,13 @@ private enum MockRepositoryWriteError: Error {
 }
 
 /// GRDB stores timestamps as integer epoch seconds; mock writes match so round trips, filtering, and ordering agree.
-private func mockStoredDate(_ date: Date) -> Date {
+func mockStoredDate(_ date: Date) -> Date {
     Date(timeIntervalSince1970: TimeInterval(Int(date.timeIntervalSince1970)))
 }
 
 private func mockStoredContact(_ contact: Contact) throws -> Contact { try ContactRecord(from: contact).toDomain() }
 
-private func mockStoredGroup(_ group: ContactGroup) throws -> ContactGroup {
+func mockStoredGroup(_ group: ContactGroup) throws -> ContactGroup {
     try ContactGroupRecord(from: group).toDomain()
 }
 
@@ -129,6 +129,8 @@ private func mockStoredProfile(_ profile: UserProfile) -> UserProfile { UserProf
 actor MockStore {
     var contacts: [UUID: Contact] = [:]
     var groups: [UUID: ContactGroup] = [:]
+    /// Skipped duplicate suggestions by pair key (TF-10; `MockStore+Groups.swift`).
+    var dismissedPairs: [String: Date] = [:]
     var reminders: [UUID: ScheduledReminder] = [:]
     var interactions: [UUID: InteractionLog] = [:]
     var window: ReminderWindow
@@ -283,7 +285,7 @@ extension MockStore {
         trackedObservers.removeValue(forKey: token)
     }
 
-    private func broadcastTrackedChange() {
+    func broadcastTrackedChange() {
         let current = tracked()
         for continuation in trackedObservers.values {
             continuation.yield(current)
@@ -310,7 +312,7 @@ extension MockStore {
         scheduleObservers.removeValue(forKey: token)
     }
 
-    private func broadcastScheduleChange() {
+    func broadcastScheduleChange() {
         guard !scheduleObservers.isEmpty else { return }
         let current = scheduleSnapshot()
         guard current != lastSchedule else { return }
@@ -322,7 +324,7 @@ extension MockStore {
 
     /// Same rows and order as `GRDBReminderRepository.readSchedule`: contacts by id string, rows by
     /// `scheduledFor` then id, pending and fired rows plus cancelled occasion rows, and only rows whose
-    /// contact is in the snapshot. `fetchSchedule()` returns it too.
+    /// contact is in the snapshot; groups and active grouped cards by id string. `fetchSchedule()` returns it too.
     func scheduleSnapshot() -> ScheduleSnapshot {
         let contacts = tracked().sorted { $0.id.uuidString < $1.id.uuidString }
         let contactIds = Set(contacts.map(\.id))
@@ -333,7 +335,12 @@ extension MockStore {
                 return carried && contactIds.contains(row.contactId)
             }
             .sorted(by: mockReminderPrecedes)
-        return ScheduleSnapshot(contacts: contacts, reminders: rows, window: window)
+        let members = self.contacts.values.filter { $0.contactGroupId != nil && $0.isActive }
+        return ScheduleSnapshot(
+            contacts: contacts, reminders: rows, window: window,
+            groups: groups.values.sorted { $0.id.uuidString < $1.id.uuidString },
+            groupMembers: members.sorted { $0.id.uuidString < $1.id.uuidString }
+        )
     }
 
     /// Mirrors `GRDBContactRepository.updateReconciledFields`: reads the *current* entry (actor-isolated, so no
@@ -411,25 +418,6 @@ extension MockStore {
         broadcastTrackedChange()
         broadcastScheduleChange()
         return true
-    }
-
-    func allGroups() -> [ContactGroup] { Array(groups.values) }
-    func group(id: UUID) -> ContactGroup? { groups[id] }
-    func upsertGroup(_ g: ContactGroup) throws { groups[g.id] = try mockStoredGroup(g) }
-    func deleteGroup(id: UUID) {
-        groups.removeValue(forKey: id)
-        contacts = contacts.mapValues { contact in
-            var updated = contact
-            if updated.contactGroupId == id { updated.contactGroupId = nil }
-            return updated
-        }
-        // GRDB's real FK `ON DELETE SET NULL` writes every member row, and `observeTracked()`'s region-based
-        // observation fires on any write to the Contact table regardless of whether the *filtered* result changed —
-        // so a subscriber sees a fresh (if content-identical) emission after a group delete there. Without this call
-        // the mock silently drifted from that: a group delete never broadcast here, so a subscriber-driven parity
-        // test comparing the two backends would see GRDB emit and the mock stay silent.
-        broadcastTrackedChange()
-        broadcastScheduleChange()
     }
 
     func pendingReminders() -> [ScheduledReminder] {

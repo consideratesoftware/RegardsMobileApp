@@ -329,6 +329,85 @@ struct ScheduleObservationSnapshotContractTests {
     }
 }
 
+// MARK: - Groups (TF-10)
+
+extension ScheduleObservationSnapshotContractTests {
+    /// An untracked grouped card is in `groupMembers` (its interactions count
+    /// toward the group's anchor), an archived one is not, and both reads
+    /// carry the same groups.
+    @Test(
+        "The schedule snapshot carries groups and their active members, tracked or not",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func scheduleSnapshotCarriesGroupsAndActiveMembers(backend: RepositoryContractBackend) async throws {
+        let repositories = try backend.makeRepositories()
+        let tracked = contractContact(id: try contractUUID(781), suffix: "snapshot-group-tracked", tracked: true)
+        let untracked = contractContact(id: try contractUUID(782), suffix: "snapshot-group-untracked")
+        let archived = contractContact(id: try contractUUID(783), suffix: "snapshot-group-archived")
+        for contact in [tracked, untracked, archived] { try await repositories.contacts.upsert(contact) }
+        let group = ContactGroup(
+            id: try contractUUID(784), displayName: "Snapshot group", primaryContactId: tracked.id,
+            createdAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        try await repositories.groups.merge(group, memberIds: [tracked.id, untracked.id, archived.id])
+        try await repositories.contacts.archive(id: archived.id, at: Date(timeIntervalSince1970: 1_800_000_100))
+
+        let fetched = try await repositories.reminders.fetchSchedule()
+        let stream = await repositories.reminders.observeSchedule()
+        var iterator = stream.makeAsyncIterator()
+        let observed = try #require(await iterator.next())
+
+        for snapshot in [fetched, observed] {
+            #expect(snapshot.groups.contains(group))
+            let memberIds = snapshot.groupMembers.map(\.id)
+            #expect(memberIds.contains(tracked.id))
+            #expect(memberIds.contains(untracked.id))
+            #expect(!memberIds.contains(archived.id))
+            #expect(memberIds == memberIds.sorted { $0.uuidString < $1.uuidString })
+            #expect(snapshot.groups.map(\.id) == snapshot.groups.map(\.id).sorted { $0.uuidString < $1.uuidString })
+            #expect(snapshot.grouping.isAbsorbed(untracked.id))
+            #expect(snapshot.grouping.faceId(of: untracked.id) == tracked.id)
+        }
+        #expect(fetched == observed)
+    }
+
+    /// GRDB re-reads after a write to ContactGroup or Contact; the mock
+    /// broadcasts from its group writes. Either one missing leaves a screen
+    /// on the old grouping.
+    @Test(
+        "observeSchedule emits after a merge and after a group delete",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func observeScheduleEmitsAfterAMergeAndADelete(backend: RepositoryContractBackend) async throws {
+        let repositories = try backend.makeRepositories()
+        let face = contractContact(id: try contractUUID(791), suffix: "snapshot-merge-face", tracked: true)
+        let member = contractContact(id: try contractUUID(792), suffix: "snapshot-merge-member", tracked: true)
+        for contact in [face, member] { try await repositories.contacts.upsert(contact) }
+        let group = ContactGroup(
+            id: try contractUUID(793), displayName: "Merged", primaryContactId: face.id,
+            createdAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        let stream = await repositories.reminders.observeSchedule()
+        var iterator = stream.makeAsyncIterator()
+        let initial = try #require(await iterator.next())
+        #expect(!initial.groups.contains(group))
+
+        try await repositories.groups.merge(group, memberIds: [face.id, member.id])
+
+        let afterMerge = try #require(await iterator.next())
+        #expect(afterMerge.groups.contains(group))
+        #expect(Set(afterMerge.groupMembers.map(\.id)).isSuperset(of: [face.id, member.id]))
+        #expect(afterMerge.grouping.isAbsorbed(member.id))
+
+        try await repositories.groups.delete(id: group.id)
+
+        let afterDelete = try #require(await iterator.next())
+        #expect(!afterDelete.groups.map(\.id).contains(group.id))
+        #expect(afterDelete.groupMembers.allSatisfy { $0.id != face.id && $0.id != member.id })
+        #expect(!afterDelete.grouping.isAbsorbed(member.id))
+    }
+}
+
 /// The field-scoped contact writes `observeScheduleEmitsAfterContactFieldWrite`
 /// replays against each backend.
 enum ContactFieldWrite: String, CaseIterable, Sendable, CustomTestStringConvertible {
