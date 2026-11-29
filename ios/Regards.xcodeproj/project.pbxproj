@@ -877,6 +877,14 @@
 			path = RegardsTests;
 			sourceTree = "<group>";
 		};
+		4DEC2F8F4C6FFE6C8F41DFD3 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				8BABD6AC8BACE046910AFAA2 /* RegardsTabRoot+DefaultChannel.swift ios */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
 		51338311D66A3D5EA1356166 /* Regards */ = {
 			isa = PBXGroup;
 			children = (
@@ -1032,12 +1040,27 @@
 			path = Onboarding;
 			sourceTree = "<group>";
 		};
+		6D89320A1B14D6B8831726AF /* RegardsTests */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = RegardsTests;
+			sourceTree = "<group>";
+		};
 		702520EEA6055277219D446A /* Notifications */ = {
 			isa = PBXGroup;
 			children = (
 				FEBF28C6B21851DD36A0CAE3 /* NotificationScheduling.swift */,
 			);
 			path = Notifications;
+			sourceTree = "<group>";
+		};
+		74A716D117AF4AC1C5E06D93 /* RegardsApp.swift ios */ = {
+			isa = PBXGroup;
+			children = (
+				B39B1815EC76EE4F8D8F098A /* Regards */,
+			);
+			path = "RegardsApp.swift ios";
 			sourceTree = "<group>";
 		};
 		77E5586298AAAC9F341B2B64 /* Contacts */ = {
@@ -1120,6 +1143,14 @@
 				20802BC7F9889673640365A0 /* RegardsTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		8BABD6AC8BACE046910AFAA2 /* RegardsTabRoot+DefaultChannel.swift ios */ = {
+			isa = PBXGroup;
+			children = (
+				6D89320A1B14D6B8831726AF /* RegardsTests */,
+			);
+			path = "RegardsTabRoot+DefaultChannel.swift ios";
 			sourceTree = "<group>";
 		};
 		8CFE1A240947B7B25699E720 /* Features */ = {
@@ -1272,6 +1303,14 @@
 			path = Channels;
 			sourceTree = "<group>";
 		};
+		B39B1815EC76EE4F8D8F098A /* Regards */ = {
+			isa = PBXGroup;
+			children = (
+				4DEC2F8F4C6FFE6C8F41DFD3 /* App */,
+			);
+			path = Regards;
+			sourceTree = "<group>";
+		};
 		C4C0728DCE3C276E9A996439 /* DeepLinks */ = {
 			isa = PBXGroup;
 			children = (
@@ -1301,6 +1340,7 @@
 		C61D7615C2B4D18278ED1133 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				74A716D117AF4AC1C5E06D93 /* RegardsApp.swift ios */,
 				93F66D1A796C1ADC15E58FD9 /* AppEnvironment.swift */,
 				AF37C281EC11771129182D9C /* AppLaunchCoordinator.swift */,
 				A3B9E81A3643CB7480549D8D /* AppLaunchCoordinator+DebugLaunch.swift */,
