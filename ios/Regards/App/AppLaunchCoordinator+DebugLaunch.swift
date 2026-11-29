@@ -224,6 +224,11 @@ actor DebugNotificationScheduling: NotificationScheduling {
         }
     }
 
+    /// The fake keeps no delivered list or badge, so this empties the pending set.
+    func removeAll() async {
+        pending = [:]
+    }
+
     /// Simulates the user changing the permission in iOS Settings.
     func setStatus(_ newStatus: NotificationAuthorizationStatus) {
         status = newStatus

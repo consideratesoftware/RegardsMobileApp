@@ -19,7 +19,8 @@ enum ScriptedRequestStep: Sendable {
 ///   suspend until the test releases each one with the value it should return,
 ///   in any order, so a stale read can finish last;
 /// - the pending set, keyed by identifier like the system's, with a record of
-///   every `schedule` and `cancel` call (`scheduleCalls`, `cancelCalls`);
+///   every `schedule` and `cancel` call (`scheduleCalls`, `cancelCalls`) and
+///   a count of `removeAll()` calls (`removeAllCalls`);
 /// - `delivered`, the requests the fake treats as delivered: fake-only
 ///   bookkeeping for tests;
 /// - `UnreadableRequest`, which `schedule` throws when the adapter can't read
@@ -43,6 +44,7 @@ actor ScriptedNotifications: NotificationScheduling {
     private var pending: [String: ReminderNotificationRequest] = [:]
     private(set) var scheduleCalls: [ReminderNotificationRequest] = []
     private(set) var cancelCalls: [[String]] = []
+    private(set) var removeAllCalls = 0
     /// Fake-only bookkeeping for tests, not a model of the real center's
     /// delivered list.
     /// These are the requests the fake treats as delivered, at once on add or
@@ -178,6 +180,13 @@ actor ScriptedNotifications: NotificationScheduling {
         for identifier in identifiers {
             pending[identifier] = nil
         }
+    }
+
+    /// Delete everything (TF-15): empties pending and delivered, and counts the call.
+    func removeAll() async {
+        removeAllCalls += 1
+        pending = [:]
+        delivered = []
     }
 
     /// Moves every pending request whose time is at or before the clock to

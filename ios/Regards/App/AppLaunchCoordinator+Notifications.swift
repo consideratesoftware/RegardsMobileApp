@@ -147,4 +147,8 @@ struct NotificationGrantPassSeam: NotificationScheduling {
     func cancel(identifiers: [String]) async {
         await base.cancel(identifiers: identifiers)
     }
+
+    func removeAll() async {
+        await base.removeAll()
+    }
 }
