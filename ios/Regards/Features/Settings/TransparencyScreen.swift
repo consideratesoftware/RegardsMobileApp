@@ -1,6 +1,8 @@
 import SwiftUI
 
 public struct TransparencyScreen: View {
+    @Environment(\.openURL) private var openURL
+
     public init() {}
 
     public var body: some View {
@@ -121,15 +123,21 @@ public struct TransparencyScreen: View {
             SectionHeader("Audit yourself")
             RegardsCard {
                 VStack(spacing: 0) {
-                    auditRow("Read the source",
-                             detail: "github.com/consideratesoftware/RegardsMobileApp",
+                    auditRow(id: "transparency.source",
+                             title: "Read the source",
+                             detail: PublicLinks.repositoryLabel,
+                             url: PublicLinks.repository,
                              isAccent: true)
                     Hair(inset: 16)
-                    auditRow("Rebuild the binary",
-                             detail: "reproducible-builds.md · compare SHA-256")
+                    auditRow(id: "transparency.build",
+                             title: "Rebuild the binary",
+                             detail: "ios/README.md · build steps",
+                             url: PublicLinks.buildSteps)
                     Hair(inset: 16)
-                    auditRow("Watch the network",
-                             detail: "Little Snitch / Proxyman walkthrough")
+                    auditRow(id: "transparency.network-check",
+                             title: "Read the network check",
+                             detail: "scripts/check-no-network.sh",
+                             url: PublicLinks.networkCheck)
                 }
             }
         }
@@ -171,24 +179,38 @@ public struct TransparencyScreen: View {
         .padding(.vertical, 14)
     }
 
-    private func auditRow(_ title: String, detail: String, isAccent: Bool = false) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(RegardsDS.ink)
-                Text(detail)
-                    .font(RegardsFont.mono(.caption))
-                    .foregroundStyle(isAccent ? RegardsDS.accentInk : RegardsDS.muted)
+    private func auditRow(
+        id: String,
+        title: String,
+        detail: String,
+        url: URL,
+        isAccent: Bool = false
+    ) -> some View {
+        Button {
+            openURL(url)
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(RegardsDS.ink)
+                    Text(detail)
+                        .font(RegardsFont.mono(.caption))
+                        .foregroundStyle(isAccent ? RegardsDS.accentInk : RegardsDS.muted)
+                }
+                Spacer()
+                Text("Open")
+                    .font(.subheadline)
+                    .foregroundStyle(RegardsDS.accentInk)
             }
-            Spacer()
-            // Stub — Phase 1 wires these to Safari deep links. Muted until
-            // interactive so it doesn't look tap-affordable.
-            Text("Open")
-                .font(.subheadline)
-                .foregroundStyle(RegardsDS.muted)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityLabel(title)
+        .accessibilityHint("Opens in Safari.")
     }
 }

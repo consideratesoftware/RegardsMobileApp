@@ -88,6 +88,12 @@ actor CountingReminderRepository: ReminderRepository {
         try await wrapped.delete(id: id)
     }
 
+    /// Holds the next `upsert` open until `gate` opens, as `upsertGate` does at init,
+    /// so a test can set up rows through the pass first.
+    func holdNextUpsert(on gate: AsyncGate) {
+        upsertGate = gate
+    }
+
     /// The next pending-to-fired `transitionState` finds the row already in `state`.
     func raceNextMark(to state: ReminderState) {
         markRace = state

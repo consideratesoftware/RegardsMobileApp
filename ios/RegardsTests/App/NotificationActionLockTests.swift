@@ -244,7 +244,8 @@ extension NotificationActionLockTests {
             reminders: backendRepositories.reminders,
             interactions: backendRepositories.interactions,
             window: backendRepositories.window,
-            profile: profile ?? backendRepositories.profile
+            profile: profile ?? backendRepositories.profile,
+            data: backendRepositories.data
         )
         try await repositories.window.saveGlobal(ReminderWindow.defaultV1(timezone: zone))
         let environment = AppEnvironment(

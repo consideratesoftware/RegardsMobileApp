@@ -129,18 +129,31 @@ private final class UncheckedSendableBox<Value>: @unchecked Sendable {
 /// `continuation.resume` result feeds back into an already-cancelled
 /// context. `CNContactStore.enumerateContacts`'s block-based API has no
 /// cooperative-cancellation hook to check partway through anyway.
+///
+/// `queue` is where `work` runs. A serial queue runs one caller's work at a
+/// time (`EKCalendarSource`).
 func runOffCooperativePool<T: Sendable>(
-    qos: DispatchQoS.QoSClass = .userInitiated,
+    on queue: DispatchQueue = .global(qos: .userInitiated),
     _ work: @escaping @Sendable () throws -> T
+) async throws -> T {
+    try await runOffCooperativePool(on: queue, starting: { finish in
+        finish(Result { try work() })
+    })
+}
+
+/// The callback form: `start` runs on `queue` and may return before the work
+/// is done. It must call `finish` exactly once, from any thread, with the
+/// result. A second call traps (a checked continuation). The caller awaits
+/// that result, and nothing waits on a cooperative thread. Cancellation is
+/// checked once at entry, as in the form above.
+func runOffCooperativePool<T: Sendable>(
+    on queue: DispatchQueue = .global(qos: .userInitiated),
+    starting start: @escaping @Sendable (_ finish: @escaping @Sendable (Result<T, any Error>) -> Void) -> Void
 ) async throws -> T {
     try Task.checkCancellation()
     return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
-        DispatchQueue.global(qos: qos).async {
-            do {
-                continuation.resume(returning: try work())
-            } catch {
-                continuation.resume(throwing: error)
-            }
+        queue.async {
+            start { result in continuation.resume(with: result) }
         }
     }
 }

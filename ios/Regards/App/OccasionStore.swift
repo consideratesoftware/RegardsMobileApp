@@ -17,7 +17,9 @@ import Foundation
 ///    doesn't count, so a failed first read is tried again by the next entry.
 ///    Until a source's first good read lands, `unknownSources()` names it,
 ///    and the pass leaves every occasion row and request that source could
-///    have written alone, so a failed read never cancels a reminder.
+///    have written alone, so a failed read never cancels a reminder. A
+///    source leaves the unknown set only by a good read, except at an erase
+///    (`reset()`), when no row of it remains to hold.
 /// 2. A source without permission gives nothing. Contacts needs `.authorized`
 ///    or `.limited`; Calendar needs `.fullAccess`. A read that throws keeps
 ///    that source's last good result.
@@ -77,9 +79,23 @@ public actor OccasionStore {
         if !contactsLoaded || !calendarLoaded { await refresh() }
     }
 
+    /// Delete everything (TF-15): forgets both sources, so the next entry reads
+    /// them again. The generation bump makes a refresh already in flight an
+    /// older read (invariant 5), so it can't write its result back.
+    public func reset() {
+        generation += 1
+        contactsGeneration = generation
+        calendarGeneration = generation
+        contactsDates = [:]
+        refsByName = [:]
+        calendarBirthdays = []
+        contactsLoaded = false
+        calendarLoaded = false
+    }
+
     /// The sources with no known result this launch: no good read yet, and the last read failed or is still
-    /// running (invariant 1). A source without permission is known and empty (invariant 2). A source only
-    /// leaves this set, so a pass that reads it before `occasions(for:)` never takes an unknown source for empty.
+    /// running (invariant 1). A source without permission is known and empty (invariant 2). Until `reset()`, a
+    /// source only leaves this set, so a pass that reads it before `occasions(for:)` never takes an unknown source for empty.
     public func unknownSources() -> Set<OccasionSource> {
         var unknown: Set<OccasionSource> = []
         if !contactsLoaded { unknown.insert(.contacts) }

@@ -252,6 +252,25 @@ struct NotificationFakeParityTests {
         #expect(await scheduling.pendingRequests() == [second])
     }
 
+    // MARK: - Remove all
+
+    @Test("Remove all empties the pending set and the delivered record", arguments: Fake.allCases)
+    func removeAllEmptiesPendingAndDelivered(_ fake: Fake) async throws {
+        let now = Self.now
+        let scheduling = fake.make(clock: { now })
+        try await scheduling.schedule(Self.request(id: "future", fireDate: now.addingTimeInterval(3600)))
+        try await scheduling.schedule(Self.request(id: "now", fireDate: now))
+
+        await scheduling.removeAll()
+
+        #expect(await scheduling.pendingRequests().isEmpty)
+        if fake == .scripted {
+            let scripted = try #require(scheduling as? ScriptedNotifications)
+            #expect(await scripted.delivered.isEmpty)
+            #expect(await scripted.removeAllCalls == 1)
+        }
+    }
+
     // MARK: - The mock launch's fake
 
     /// The mock launch builds its `DebugNotificationScheduling` on the runtime's

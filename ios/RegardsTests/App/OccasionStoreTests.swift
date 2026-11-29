@@ -299,4 +299,27 @@ struct OccasionStoreTests {
             ContactOccasion(contactId: card.id, kind: .birthday, monthDay: Self.june20, source: .calendar),
         ])
     }
+
+    /// Delete everything (TF-15). A refresh that started before the reset is an
+    /// older read, so it can't fill the cache or mark a source known again.
+    @Test("Reset forgets both sources, and a refresh started before it writes nothing back")
+    func resetForgetsBothSourcesAndDropsAnOlderRead() async throws {
+        let contacts = MutableContactsSource(status: .authorized, contacts: [Self.person("a", birthday: Self.june12)])
+        let calendar = FakeCalendarSource(birthdays: [Self.calendarBirthday("Leia Organa's birthday")])
+        let store = await Self.loadedStore(contacts, calendar)
+        let card = try Self.card(1, "a")
+        #expect(await store.occasions(for: [card]).count == 1)
+        let gate = AsyncGate()
+        await calendar.holdNextFetch(on: gate)
+        let older = Task { await store.refresh() }
+        await gate.waitUntilArrived()
+
+        await store.reset()
+        #expect(await store.unknownSources() == [.contacts, .calendar])
+        await gate.open()
+        await older.value
+
+        #expect(await store.unknownSources() == [.contacts, .calendar])
+        #expect(await store.occasions(for: [card]).isEmpty)
+    }
 }

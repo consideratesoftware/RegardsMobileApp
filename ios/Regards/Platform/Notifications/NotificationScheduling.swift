@@ -113,6 +113,9 @@ public protocol NotificationScheduling: Sendable {
     func schedule(_ request: ReminderNotificationRequest) async throws
     /// Removes pending requests. Unknown identifiers are ignored.
     func cancel(identifiers: [String]) async
+    /// Removes every pending and every delivered request and sets the badge
+    /// to 0 (Delete everything, TF-15). No default, so no conformer skips it.
+    func removeAll() async
 }
 
 /// Default `NotificationScheduling` backed by the system notification center.
@@ -182,6 +185,14 @@ public final class UserNotificationsAdapter: NSObject, NotificationScheduling, U
 
     public func cancel(identifiers: [String]) async {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
+
+    public func removeAll() async {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        // `try?`: the app never sets a badge, so a refused reset leaves none to clear.
+        try? await center.setBadgeCount(0)
     }
 
     // MARK: - UNUserNotificationCenterDelegate

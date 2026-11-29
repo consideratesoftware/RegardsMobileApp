@@ -108,3 +108,80 @@ struct CalendarSourceTests {
         ])
     }
 }
+
+/// The off-pool helper `EKCalendarSource` runs every store call through (`runOffCooperativePool`), on a
+/// private serial queue as the source does. No test touches a real calendar.
+extension CalendarSourceTests {
+    struct WorkFailed: Error, Equatable {}
+
+    /// Enter and exit marks from work on GCD threads.
+    /// `@unchecked Sendable` invariant: `marks` is read and written only inside `lock`.
+    final class Marks: @unchecked Sendable {
+        private let lock = NSLock()
+        private var marks: [String] = []
+        func add(_ mark: String) { lock.withLock { marks.append(mark) } }
+        var all: [String] { lock.withLock { marks } }
+    }
+
+    @Test("The off-pool helper returns the work's result")
+    func offPoolHelperReturnsTheWorkResult() async throws {
+        let queue = DispatchQueue(label: "calendar-source-test")
+
+        let value = try await runOffCooperativePool(on: queue) { 42 }
+
+        #expect(value == 42)
+    }
+
+    @Test("The off-pool helper rethrows the work's error")
+    func offPoolHelperRethrowsTheWorkError() async {
+        let queue = DispatchQueue(label: "calendar-source-test")
+
+        await #expect(throws: WorkFailed()) {
+            try await runOffCooperativePool(on: queue) { () throws -> Int in throw WorkFailed() }
+        }
+    }
+
+    /// The `requestAccess` shape: the start returns at once, and a callback from another queue 50 ms later
+    /// finishes the call.
+    @Test("Started work resumes with its later callback")
+    func startedWorkResumesWithItsLaterCallback() async throws {
+        let queue = DispatchQueue(label: "calendar-source-test")
+
+        let value: Int = try await runOffCooperativePool(on: queue, starting: { finish in
+            DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(50)) { finish(.success(7)) }
+        })
+
+        #expect(value == 7)
+    }
+
+    /// The `requestAccess` error path: a completion with an error throws that error.
+    @Test("Started work bridges the callback's error")
+    func startedWorkBridgesTheCallbackError() async {
+        let queue = DispatchQueue(label: "calendar-source-test")
+
+        await #expect(throws: WorkFailed()) {
+            let _: Void = try await runOffCooperativePool(on: queue, starting: { finish in
+                finish(.failure(WorkFailed()))
+            })
+        }
+    }
+
+    /// 2 calls at once on one serial queue run one after the other, as `EKCalendarSource`'s store calls do.
+    /// Fails when the queue is concurrent: the marks read enter, enter, exit, exit.
+    @Test("Work on one serial queue never overlaps")
+    func workOnOneSerialQueueNeverOverlaps() async throws {
+        let queue = DispatchQueue(label: "calendar-source-test")
+        let marks = Marks()
+        @Sendable func work() {
+            marks.add("enter")
+            Thread.sleep(forTimeInterval: 0.05)
+            marks.add("exit")
+        }
+
+        async let first: Void = runOffCooperativePool(on: queue) { work() }
+        async let second: Void = runOffCooperativePool(on: queue) { work() }
+        _ = try await (first, second)
+
+        #expect(marks.all == ["enter", "exit", "enter", "exit"])
+    }
+}

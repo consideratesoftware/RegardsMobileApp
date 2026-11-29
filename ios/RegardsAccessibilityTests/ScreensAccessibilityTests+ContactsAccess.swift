@@ -16,10 +16,14 @@ extension ScreensAccessibilityTests {
     /// Settings. At accessibility5 the Continue button can sit below the fold,
     /// so a tap that didn't leave onboarding is repeated once.
     @MainActor
-    private func launchDeniedToSettings(dynamicTypeSize: String? = nil) -> XCUIApplication {
+    func launchDeniedToSettings(
+        dynamicTypeSize: String? = nil,
+        extraLaunchEnvironment: [String: String] = [:]
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments.append("--regards-first-launch-runtime")
         app.launchEnvironment["REGARDS_UI_TEST_CONTACTS_OUTCOME"] = "denied-at-launch"
+        for (key, value) in extraLaunchEnvironment { app.launchEnvironment[key] = value }
         if let dynamicTypeSize {
             app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
         }

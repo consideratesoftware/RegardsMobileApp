@@ -13,17 +13,17 @@ final class AppLaunchCoordinator {
         case failed
     }
 
-    private(set) var phase: Phase
+    var phase: Phase
     private(set) var runtime: AppRuntime?
     private(set) var isImporting = false
-    private(set) var statusMessage: String?
-    private(set) var canContinueWithoutContacts = false
-    private(set) var onboardingCompletionPending = false
+    var statusMessage: String?
+    var canContinueWithoutContacts = false
+    var onboardingCompletionPending = false
     /// TF-11. Derived by `start()` on every launch, never persisted. Not
     /// `private(set)`: AppLaunchCoordinator+Onboarding.swift sets it.
     var onboardingStep: OnboardingStep = .concept
     /// The import that reached `.starter` ran under limited Contacts access.
-    private(set) var starterAccessIsLimited = false
+    var starterAccessIsLimited = false
 
     /// Backing storage for `reconciliationCount`/`reconciliationCoalesceCount`
     /// below. Nested and `private` on purpose, unlike the file-split
@@ -98,8 +98,9 @@ final class AppLaunchCoordinator {
     /// Built for each runtime, so a notification action can read the lock.
     @ObservationIgnored var entitlement: EntitlementStore?
     @ObservationIgnored private var didStart = false
-    @ObservationIgnored private var onboardingActionGeneration = 0
+    @ObservationIgnored var onboardingActionGeneration = 0
     @ObservationIgnored var changeObservationTask: Task<Void, Never>?
+    @ObservationIgnored var isErasing = false // Set only by deleteEverything() (+DeleteEverything).
     /// Non-nil while a reconciliation pass is in flight — the "isReconciling"
     /// gate. A concurrent trigger joins this task instead of starting a
     /// second pass.

@@ -74,13 +74,16 @@ public protocol CalendarSource: Sendable {
 
 /// Default `CalendarSource` backed by one `EKEventStore`.
 ///
-/// `@unchecked Sendable` invariant: our code touches `store` only inside
-/// `lock`: the reads in `readBirthdays` and the call that starts
-/// `requestAccess`. `EKEventStore.authorizationStatus(for:)` is a class
+/// `@unchecked Sendable` invariant: every `EKEventStore` instance call runs on
+/// `queue`, a serial queue, so no 2 of them overlap. They are the reads in
+/// `readBirthdays` and the call that starts `requestAccess`. That request
+/// returns at once and its completion touches no store. The wait for the
+/// prompt is outside the queue, so a read can run while the prompt shows; it
+/// reads as no access. `EKEventStore.authorizationStatus(for:)` is a class
 /// method and reads no instance. No `EKEvent` leaves `readBirthdays`.
 public struct EKCalendarSource: CalendarSource, @unchecked Sendable {
     private let store: EKEventStore
-    private let lock = NSLock()
+    private let queue = DispatchQueue(label: "calendar-source", qos: .userInitiated)
 
     public init(store: EKEventStore = EKEventStore()) {
         self.store = store
@@ -90,27 +93,22 @@ public struct EKCalendarSource: CalendarSource, @unchecked Sendable {
         Self.translate(EKEventStore.authorizationStatus(for: .event))
     }
 
-    /// The request starts inside `lock` on a GCD queue, so a cooperative
-    /// thread never waits on a read that holds the lock (R25). The lock covers
-    /// only the call that starts the request; the wait for the prompt is
-    /// outside it.
+    /// The request starts on `queue`, so a cooperative thread never waits
+    /// behind a read (R25). Its completion finishes the call.
     public func requestAccess() async throws -> CalendarAuthorizationStatus {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async { [self] in
-                lock.withLock {
-                    store.requestFullAccessToEvents { _, error in
-                        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-                    }
-                }
+        typealias Finish = @Sendable (Result<Void, any Error>) -> Void
+        try await runOffCooperativePool(on: queue, starting: { [self] (finish: @escaping Finish) in
+            store.requestFullAccessToEvents { _, error in
+                finish(error.map { .failure($0) } ?? .success(()))
             }
-        }
+        })
         return Self.translate(EKEventStore.authorizationStatus(for: .event))
     }
 
     /// `events(matching:)` blocks while it expands recurrences, so it runs
-    /// off the cooperative pool, as the Contacts enumeration does (R25).
+    /// on `queue`, off the cooperative pool, as the Contacts enumeration does (R25).
     public func fetchBirthdays(from start: Date, to end: Date) async throws -> [CalendarBirthday] {
-        try await runOffCooperativePool { [self] in
+        try await runOffCooperativePool(on: queue) { [self] in
             readBirthdays(from: start, to: end)
         }
     }
@@ -121,33 +119,31 @@ public struct EKCalendarSource: CalendarSource, @unchecked Sendable {
     /// Feb 29 is read on its own when the span lacks it; the caller's span
     /// starts at a day start in the device zone, so that day is read there.
     private func readBirthdays(from start: Date, to end: Date) -> [CalendarBirthday] {
-        lock.withLock {
-            var events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
-            if let leap = CalendarBirthday.leapDay(onOrAfter: start, timeZone: .current), leap.start >= end {
-                events += store.events(matching: store.predicateForEvents(
-                    withStart: leap.start, end: leap.end, calendars: nil))
-            }
-            var occurrences: [SeriesOccurrence] = []
-            var series: [String: (contactIdentifier: String?, title: String)] = [:]
-            for event in events {
-                let inBirthdayCalendar = event.calendar?.type == .birthday
-                let isYearly = event.isAllDay && (event.recurrenceRules ?? []).contains { $0.frequency == .yearly }
-                guard inBirthdayCalendar || isYearly, let eventStart = event.startDate else { continue }
-                let identifier = event.calendarItemIdentifier
-                occurrences.append(SeriesOccurrence(
-                    identifier: identifier, start: eventStart, timeZone: event.timeZone ?? .current))
-                if series[identifier] == nil {
-                    series[identifier] = (event.birthdayContactIdentifier, event.title ?? "")
-                }
-            }
-            return Self.seriesMonthDays(occurrences)
-                .sorted { $0.key < $1.key }
-                .compactMap { identifier, monthDay in
-                    series[identifier].map {
-                        CalendarBirthday(contactIdentifier: $0.contactIdentifier, title: $0.title, monthDay: monthDay)
-                    }
-                }
+        var events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+        if let leap = CalendarBirthday.leapDay(onOrAfter: start, timeZone: .current), leap.start >= end {
+            events += store.events(matching: store.predicateForEvents(
+                withStart: leap.start, end: leap.end, calendars: nil))
         }
+        var occurrences: [SeriesOccurrence] = []
+        var series: [String: (contactIdentifier: String?, title: String)] = [:]
+        for event in events {
+            let inBirthdayCalendar = event.calendar?.type == .birthday
+            let isYearly = event.isAllDay && (event.recurrenceRules ?? []).contains { $0.frequency == .yearly }
+            guard inBirthdayCalendar || isYearly, let eventStart = event.startDate else { continue }
+            let identifier = event.calendarItemIdentifier
+            occurrences.append(SeriesOccurrence(
+                identifier: identifier, start: eventStart, timeZone: event.timeZone ?? .current))
+            if series[identifier] == nil {
+                series[identifier] = (event.birthdayContactIdentifier, event.title ?? "")
+            }
+        }
+        return Self.seriesMonthDays(occurrences)
+            .sorted { $0.key < $1.key }
+            .compactMap { identifier, monthDay in
+                series[identifier].map {
+                    CalendarBirthday(contactIdentifier: $0.contactIdentifier, title: $0.title, monthDay: monthDay)
+                }
+            }
     }
 
     /// One occurrence of a calendar series, as plain values.

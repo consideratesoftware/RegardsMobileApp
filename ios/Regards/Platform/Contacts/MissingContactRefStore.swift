@@ -122,4 +122,14 @@ public struct MissingContactRefStore: Sendable {
         let data = try JSONEncoder().encode(missingRefs)
         try data.write(to: fileURL, options: .atomic)
     }
+
+    /// Delete everything (TF-15): removes this store's one file by its exact
+    /// URL. A missing file is fine.
+    public func clear() throws {
+        do {
+            try FileManager.default.removeItem(at: fileURL)
+        } catch CocoaError.fileNoSuchFile {
+            return
+        }
+    }
 }

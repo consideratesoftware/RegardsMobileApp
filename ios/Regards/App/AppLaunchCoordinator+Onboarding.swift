@@ -4,7 +4,7 @@ import Foundation
 /// `AppLaunchCoordinator.swift` to keep that file under the lint length
 /// limit. The stored state (`onboardingStep`, `starterAccessIsLimited`) and
 /// the completion write (`finishOnboarding()`) stay in the main file: stored
-/// properties can't live in an extension, and the write sets `private(set)`
+/// properties can't live in an extension, and the write sets
 /// launch state.
 ///
 /// Flow: `.concept` → `.contacts` (the existing pre-prompt and import) →

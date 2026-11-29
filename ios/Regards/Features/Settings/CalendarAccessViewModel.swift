@@ -22,6 +22,9 @@ public final class CalendarAccessViewModel {
     /// True after the system request threw, so the tap didn't look dead.
     /// Cleared when a later request succeeds or the status changes.
     public private(set) var requestFailed = false
+    /// True while a system request waits. The ask row shows busy and takes no
+    /// tap, so a request queued behind a long Calendar read doesn't look dead.
+    public private(set) var isRequesting = false
 
     public static let requestFailedMessage = "Couldn't ask for Calendar access. Try again."
     // The ask's copy, shared with the onboarding Calendar step.
@@ -35,7 +38,6 @@ public final class CalendarAccessViewModel {
     /// `handleSceneActivation()`, which refreshes occasions and runs the pass.
     private let onGrant: @MainActor () async -> Void
     private let announce: @MainActor (String) -> Void
-    private var isRequesting = false
     /// Numbers each status read, assigned before its `await`. A read that
     /// arrives after a newer one was applied is dropped.
     private var latestReadNumber = 0
