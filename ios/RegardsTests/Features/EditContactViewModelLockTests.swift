@@ -95,4 +95,67 @@ struct EditContactViewModelLockTests {
         #expect(writer.receivedEdits.isEmpty)
         #expect(store.isPaywallPresented == false)
     }
+
+    // MARK: With TF-09's Close while saving
+
+    @Test("A locked Save starts no save, so the form keeps Cancel and Close never counts")
+    func lockedSaveStartsNoSave() async throws {
+        let (viewModel, writer, store) = try await loadedViewModel(.ended)
+        viewModel.givenName = "Ben"
+
+        #expect(await viewModel.save() == false)
+
+        // As for any dirty form: Cancel (and its Discard alert) replaces
+        // Back, and Close, which shows only while saving, stays hidden.
+        #expect(!viewModel.isSaving)
+        #expect(viewModel.isDirty)
+        #expect(viewModel.replacesBack)
+        viewModel.leaveDuringSave()
+        #expect(!viewModel.leftDuringSave)
+        #expect(writer.receivedEdits.isEmpty)
+        #expect(store.isPaywallPresented)
+    }
+
+    @Test("Unlock, then Save, then leave during the held save: it saves once and Close counts")
+    func unlockThenSaveThenLeaveDuringTheSave() async throws {
+        let (store, _) = await lockedStore(.ended, now: Self.now)
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(Self.contact)
+        let writer = FakeContactsWriter(cards: [Self.ref: Self.card])
+        let gate = AsyncGate()
+        let passes = EditContactViewModelRaceTests.Spoken()
+        let viewModel = EditContactViewModel(
+            contact: Self.contact, writer: writer, contacts: repositories.contacts,
+            profile: repositories.profile,
+            runPass: { _ in
+                passes.lines.append("pass")
+                await gate.wait()
+            },
+            announce: { _ in }, entitlement: store
+        )
+        await viewModel.load()
+        viewModel.givenName = "Ben"
+        #expect(await viewModel.save() == false)
+
+        #expect(await store.purchase(BillingProductID.lifetime) == .purchased)
+        #expect(!viewModel.isLocked)
+        #expect(viewModel.givenName == "Ben", "The typing survives the paywall.")
+
+        let saving = Task { await viewModel.save() }
+        await gate.waitUntilArrived()
+        // The card came back, so the form is clean, but the save still runs.
+        #expect(viewModel.isSaving)
+        #expect(viewModel.replacesBack, "Close stays up until the save ends.")
+        viewModel.leaveDuringSave()
+        #expect(viewModel.leftDuringSave)
+        #expect(await viewModel.save() == false, "A second save while one runs writes nothing.")
+
+        await gate.open()
+        #expect(await saving.value)
+        #expect(writer.receivedEdits.count == 1)
+        #expect(passes.lines.count == 1)
+        #expect(!viewModel.replacesBack)
+        let stored = try #require(try await repositories.contacts.fetch(id: Self.contact.id))
+        #expect(stored.displayName == "Ben Organa")
+    }
 }
