@@ -1,15 +1,5 @@
 import SwiftUI
 
-extension RegardsTabRoot {
-    /// Nil billing gives no store, so the tab root and Settings show today's
-    /// UI. The store reads the trial start from the runtime's profile and
-    /// uses the runtime's clock, the same clock every screen uses.
-    @MainActor
-    static func makeEntitlementStore(billing: (any Billing)?, runtime: AppRuntime) -> EntitlementStore? {
-        billing.map { EntitlementStore(billing: $0, profile: runtime.environment.profile, clock: runtime.clock) }
-    }
-}
-
 /// The tab root's entitlement wiring: the trial-ended banner above every tab
 /// while the tier is free, the paywall sheet, the first read and update
 /// listener, a refresh on every foreground, and a refresh when a trial day

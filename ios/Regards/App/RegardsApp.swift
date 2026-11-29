@@ -3,11 +3,12 @@ import SwiftUI
 
 @main @MainActor
 struct RegardsApp: App {
-    @State private var launch = AppLaunchCoordinator.configuredForCurrentProcess()
-    private let billing: (any Billing)?
+    @State private var launch: AppLaunchCoordinator
 
     init() {
-        billing = BillingConfiguration.forCurrentProcess()
+        let launch = AppLaunchCoordinator.configuredForCurrentProcess()
+        launch.attach(billing: BillingConfiguration.forCurrentProcess())
+        _launch = State(initialValue: launch)
         // Before launch finishes: an action that launched the app is
         // delivered to the adapter's delegate, so the delegate must be set.
         UserNotificationsAdapter.shared.install()
@@ -15,7 +16,7 @@ struct RegardsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(launch: launch, billing: billing)
+            RootView(launch: launch)
                 .modifier(UITestDynamicTypeOverride())
         }
     }
@@ -26,8 +27,6 @@ struct RegardsApp: App {
 /// or the tab root is next.
 struct RootView: View {
     @State var launch: AppLaunchCoordinator
-    /// Nil for a launch with no App Store seam (see `BillingConfiguration`).
-    var billing: (any Billing)?
     @State private var showsTransparency = false
     @State private var launchFailureEffectGeneration = 0
     /// Latch for the scenePhase gate below. Foregrounding always routes
@@ -58,7 +57,7 @@ struct RootView: View {
                         notifications: launch.notifications,
                         contactsAccess: launch.makeContactsAccessViewModel(),
                         waitForReconciliation: { await launch.waitForReconciliation() },
-                        billing: billing
+                        entitlement: launch.entitlement
                     )
                     .transition(.opacity)
                 } else {
@@ -175,6 +174,7 @@ struct RegardsTabRoot: View {
     @State private var contactsAccessVM: ContactsAccessViewModel?
     @State private var defaultChannelVM: DefaultChannelViewModel
     /// Nil when the launch has no billing, which hides the purchase cards.
+    /// `AppLaunchCoordinator` owns it (+Entitlement).
     @State private var entitlement: EntitlementStore?
     @State private var intentRouter = RegardsIntentRouter.shared
     @Namespace private var overdueContactTransition
@@ -187,7 +187,7 @@ struct RegardsTabRoot: View {
         notifications: (any NotificationScheduling)? = nil,
         contactsAccess: ContactsAccessViewModel? = nil,
         waitForReconciliation: @escaping @MainActor () async -> Bool = { false },
-        billing: (any Billing)? = nil
+        entitlement: EntitlementStore? = nil
     ) {
         self.runtime = runtime
         self.reconciliationGeneration = reconciliationGeneration
@@ -212,7 +212,7 @@ struct RegardsTabRoot: View {
                 waitForReconciliation: waitForReconciliation
             )
         )
-        self._entitlement = State(initialValue: Self.makeEntitlementStore(billing: billing, runtime: runtime))
+        self._entitlement = State(initialValue: entitlement)
     }
 
     // MARK: - View model composition

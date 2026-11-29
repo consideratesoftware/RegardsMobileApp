@@ -65,6 +65,8 @@ extension AppLaunchCoordinator {
             Self.notificationLog.info("dropped a notification action: the app isn't ready")
             return
         }
+        // While locked, Caught up and Snooze route like a tap and write nothing.
+        let action = await lockedActionOpensInstead(action)
         switch action {
         case .opened(let contactId):
             // Routing only; a tap writes nothing. An archived or missing

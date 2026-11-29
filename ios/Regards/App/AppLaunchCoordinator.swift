@@ -120,13 +120,8 @@ final class AppLaunchCoordinator {
     /// change sitting unaddressed until some unrelated later trigger.
     @ObservationIgnored var pendingStoreChangeReplay = false
 
-    // Not `private`: AppLaunchCoordinator+Reconciliation.swift reads/writes
-    // these across the file split (see that file's header comment). Still
-    // `internal`, i.e. module-scoped like everything else in this app
-    // target — never exposed outside `AppLaunchCoordinator` itself in
-    // practice, just not enforced by the compiler across the split. Unlike
-    // the counters above, nothing outside the coordinator reads these, so
-    // there's no external write-protection guarantee to restore.
+    // Not `private`: the file splits read and write these (see their headers).
+    // Nothing outside the coordinator reads them, so there's no write guard.
     @ObservationIgnored let dependencies: Dependencies?
     /// `dependencies.notifications`, or the DEBUG mock launch's fake, which
     /// has no `Dependencies`. Read through `notifications` (+Notifications).
@@ -134,6 +129,10 @@ final class AppLaunchCoordinator {
     /// The single consumer of `notifications.actions`, started once per
     /// process (AppLaunchCoordinator+Notifications.swift).
     @ObservationIgnored var notificationActionTask: Task<Void, Never>?
+    /// Set once by `attach(billing:)`. Nil means no store (+Entitlement).
+    @ObservationIgnored var billing: (any Billing)?
+    /// Built for each runtime, so a notification action can read the lock.
+    @ObservationIgnored var entitlement: EntitlementStore?
     @ObservationIgnored private var didStart = false
     @ObservationIgnored private var onboardingActionGeneration = 0
     @ObservationIgnored var changeObservationTask: Task<Void, Never>?
@@ -274,6 +273,7 @@ final class AppLaunchCoordinator {
             }
 
             self.runtime = runtime
+            makeEntitlementStore(for: runtime)
             // A store-change notification arriving while `runtime` was `nil`
             // (see `pendingStoreChangeReplay`'s doc comment) gets exactly one
             // catch-up pass now that there's a runtime to run it against.
@@ -392,10 +392,7 @@ final class AppLaunchCoordinator {
         }
     }
 
-    private func completeOnboarding(
-        runtime: AppRuntime,
-        clock: @Sendable () -> Date
-    ) async throws {
+    private func completeOnboarding(runtime: AppRuntime, clock: @Sendable () -> Date) async throws {
         var profile = try await runtime.environment.profile.fetch()
         profile.onboardingCompletedAt = clock()
         try await runtime.environment.profile.save(profile)
