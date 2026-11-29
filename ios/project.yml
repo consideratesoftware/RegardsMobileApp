@@ -150,7 +150,11 @@ schemes:
       config: Debug
       # Local StoreKit for manual Simulator runs. Tests open their own
       # SKTestSession, and Release builds use the App Store.
+      # REGARDS_BILLING turns on StoreKit for a Debug run from this scheme; a
+      # Debug build launched any other way has no billing and never locks.
       storeKitConfiguration: RegardsTests/StoreKit/Products.storekit
+      environmentVariables:
+        REGARDS_BILLING: storekit
     test:
       config: Debug
       parallelizable: true
