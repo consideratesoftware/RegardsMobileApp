@@ -4,28 +4,48 @@ import Foundation
 /// A `CalendarSource` whose status and birthdays a test sets. It never raises
 /// a system prompt. `fetchGate`, when set, holds the next fetch open after it
 /// has taken its snapshot of the birthdays, so a test can land a newer read
-/// first. `setFetchFails(true)` makes every fetch throw.
+/// first. `setFetchFails(true)` makes every fetch throw. A request from
+/// `.notDetermined` follows `requestOutcome`: grant (full access), deny, or
+/// throw and leave the status undecided.
 actor FakeCalendarSource: CalendarSource {
     struct FetchFailed: Error {}
+    struct RequestFailed: Error {}
+
+    enum RequestOutcome: Sendable {
+        case grant
+        case deny
+        case fail
+    }
 
     private var status: CalendarAuthorizationStatus
     private var birthdays: [CalendarBirthday]
     private var fetchFails = false
+    private var requestOutcome: RequestOutcome
     private var fetchGate: AsyncGate?
     private(set) var fetchCount = 0
     private(set) var requestCount = 0
     private(set) var lastRange: (start: Date, end: Date)?
 
-    init(status: CalendarAuthorizationStatus = .fullAccess, birthdays: [CalendarBirthday] = []) {
+    init(
+        status: CalendarAuthorizationStatus = .fullAccess,
+        birthdays: [CalendarBirthday] = [],
+        requestOutcome: RequestOutcome = .grant
+    ) {
         self.status = status
         self.birthdays = birthdays
+        self.requestOutcome = requestOutcome
     }
 
     func currentAuthorization() async -> CalendarAuthorizationStatus { status }
 
     func requestAccess() async throws -> CalendarAuthorizationStatus {
         requestCount += 1
-        if status == .notDetermined { status = .fullAccess }
+        guard status == .notDetermined else { return status }
+        switch requestOutcome {
+        case .grant: status = .fullAccess
+        case .deny: status = .denied
+        case .fail: throw RequestFailed()
+        }
         return status
     }
 

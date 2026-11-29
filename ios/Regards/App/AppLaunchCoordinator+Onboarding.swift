@@ -9,10 +9,12 @@ import Foundation
 ///
 /// Flow: `.concept` → `.contacts` (the existing pre-prompt and import) →
 /// `.starter` (pick up to 3 people) → `.notifications` (only when someone is
-/// tracked and notification permission is undecided) → `onboardingCompletedAt`,
-/// written last.
+/// tracked and notification permission is undecided) → `.calendar` (only when
+/// a Calendar source exists and its permission is undecided) →
+/// `onboardingCompletedAt`, written last.
 /// Denying Contacts, or continuing after a failed import, completes from
-/// `.contacts` and skips the starter step, since there is no one to pick.
+/// `.contacts` and skips the starter and Calendar steps, since there is no one
+/// to pick and no contact a Calendar birthday could match.
 extension AppLaunchCoordinator {
     enum OnboardingStep: Equatable {
         /// "Who have you been meaning to call?" A fresh install starts here.
@@ -24,11 +26,13 @@ extension AppLaunchCoordinator {
         /// The ask for notification permission, named after the starters.
         /// Names are sorted display names.
         case notifications(starterNames: [String])
+        /// The Calendar pre-prompt (§10 item 8, §14 PR30).
+        case calendar
 
         /// The steps that end onboarding with the completion write.
         var completesOnboarding: Bool {
             switch self {
-            case .starter, .notifications: return true
+            case .starter, .notifications, .calendar: return true
             case .concept, .contacts: return false
             }
         }
@@ -55,14 +59,18 @@ extension AppLaunchCoordinator {
     }
 
     /// The starter step's Done and Skip. Shows the notification step when
-    /// `notificationStepStarterNames()` says so, else completes onboarding.
+    /// `notificationStepStarterNames()` says so, else the Calendar step when
+    /// `calendarStepShows()` says so, else completes onboarding.
     func finishStarterStep() async {
         guard phase == .onboarding, onboardingStep == .starter, !isImporting else { return }
         let names = await notificationStepStarterNames()
-        // The user or a second call may have moved on during the read.
+        let showsCalendar = names == nil ? await calendarStepShows() : false
+        // The user or a second call may have moved on during the reads.
         guard phase == .onboarding, onboardingStep == .starter, !isImporting else { return }
         if let names {
             onboardingStep = .notifications(starterNames: names)
+        } else if showsCalendar {
+            onboardingStep = .calendar
         } else {
             await finishOnboarding()
         }
@@ -73,7 +81,8 @@ extension AppLaunchCoordinator {
     /// turning on raises the iOS prompt, once. The ask goes through the
     /// grant-pass seam, whose pass needs `.ready`, so a grant here runs no
     /// pass: completion's `runFull()` is the one pass that schedules the
-    /// starters, after the user answers.
+    /// starters, after the user answers. The Calendar step comes next when
+    /// `calendarStepShows()` says so.
     func answerNotificationStep(turnOn: Bool) async {
         guard phase == .onboarding, case .notifications = onboardingStep, !isImporting else { return }
         if turnOn, let notifications {
@@ -86,7 +95,36 @@ extension AppLaunchCoordinator {
                 )
             }
         }
+        if await calendarStepShows() {
+            guard phase == .onboarding, case .notifications = onboardingStep else { return }
+            onboardingStep = .calendar
+        } else {
+            await finishOnboarding()
+        }
+    }
+
+    /// "Add birthdays from Calendar" or "Not now". Every outcome completes
+    /// onboarding, as the notification step does: a grant, a denial, a failed
+    /// request and Not now. Only the first raises the iOS prompt. Completion's
+    /// pass refreshes occasions first, so a grant's birthdays show at once.
+    func answerCalendarStep(turnOn: Bool) async {
+        guard phase == .onboarding, onboardingStep == .calendar, !isImporting else { return }
+        if turnOn, let source = dependencies?.calendarSource {
+            do {
+                _ = try await source.requestAccess()
+            } catch {
+                let errorType = String(describing: type(of: error))
+                Self.notificationStepLog.error("calendar request failed: \(errorType, privacy: .public)")
+            }
+        }
         await finishOnboarding()
+    }
+
+    /// True when the Calendar step should show: a Calendar source exists and
+    /// its permission is undecided. The prompt is the only thing it offers.
+    func calendarStepShows() async -> Bool {
+        guard let source = dependencies?.calendarSource else { return false }
+        return await source.currentAuthorization() == .notDetermined
     }
 
     /// The sorted first names of the tracked contacts when the notification
@@ -109,6 +147,16 @@ extension AppLaunchCoordinator {
     func makeContactsAccessViewModel() -> ContactsAccessViewModel? {
         guard let source = dependencies?.contactsSource else { return nil }
         return ContactsAccessViewModel(source: source, reconcile: { [weak self] in
+            await self?.handleSceneActivation()
+        })
+    }
+
+    /// State for the Settings Calendar row. Nil without a Calendar source,
+    /// which hides the row. After a grant the row runs the foreground path,
+    /// which refreshes occasions and then runs the pass.
+    func makeCalendarAccessViewModel() -> CalendarAccessViewModel? {
+        guard let source = dependencies?.calendarSource else { return nil }
+        return CalendarAccessViewModel(source: source, onGrant: { [weak self] in
             await self?.handleSceneActivation()
         })
     }

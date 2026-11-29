@@ -14,6 +14,9 @@ public struct SettingsScreen: View {
     /// Nil hides the Contacts access row: a launch with no Contacts source
     /// (the DEBUG mock runtime) has nothing to show.
     private let contactsAccess: ContactsAccessViewModel?
+    /// Nil hides the Calendar row: a launch with no Calendar source has
+    /// nothing to show.
+    private let calendarAccess: CalendarAccessViewModel?
     /// Nil hides the Channels section (previews and tests that don't compose
     /// the store).
     private let defaultChannel: DefaultChannelViewModel?
@@ -25,6 +28,7 @@ public struct SettingsScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var notificationRowFocused: Bool
     @AccessibilityFocusState private var contactsRowFocused: Bool
+    @AccessibilityFocusState private var calendarRowFocused: Bool
     /// Whether this screen is showing. The status can change while a pushed
     /// screen covers it, and focus must not move on a screen the user isn't on.
     @State private var isOnScreen = false
@@ -32,11 +36,13 @@ public struct SettingsScreen: View {
     init(
         notifications: NotificationPermissionViewModel?,
         contactsAccess: ContactsAccessViewModel? = nil,
+        calendarAccess: CalendarAccessViewModel? = nil,
         defaultChannel: DefaultChannelViewModel? = nil,
         entitlement: EntitlementStore? = nil
     ) {
         self.notifications = notifications
         self.contactsAccess = contactsAccess
+        self.calendarAccess = calendarAccess
         self.defaultChannel = defaultChannel
         self.entitlement = entitlement
     }
@@ -80,6 +86,9 @@ public struct SettingsScreen: View {
                     VStack(spacing: 0) {
                         if let contactsAccess {
                             ContactsAccessRow(viewModel: contactsAccess, isFocused: $contactsRowFocused)
+                        }
+                        if let calendarAccess {
+                            CalendarAccessRow(viewModel: calendarAccess, isFocused: $calendarRowFocused)
                         }
                         if let entitlement, entitlement.isLocked {
                             lockedRow(
@@ -236,11 +245,13 @@ public struct SettingsScreen: View {
         .onDisappear { isOnScreen = false }
         .task { await notifications?.load() }
         .task { await contactsAccess?.load() }
+        .task { await calendarAccess?.load() }
         .task { await defaultChannel?.load() }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
             Task { await notifications?.refresh() }
             Task { await contactsAccess?.refresh() }
+            Task { await calendarAccess?.refresh() }
         }
         // The row is replaced when the status changes (the button becomes
         // status text, or another button), which drops VoiceOver focus from
@@ -264,9 +275,23 @@ public struct SettingsScreen: View {
                 contactsRowFocused = true
             }
         }
+        // Same for the Calendar row.
+        .onChange(of: calendarAccess?.status) { oldStatus, newStatus in
+            guard isOnScreen, oldStatus != nil, newStatus != nil else { return }
+            calendarRowFocused = false
+            Task { @MainActor in
+                await Task.yield()
+                calendarRowFocused = true
+            }
+        }
     }
+}
 
-    // MARK: - Header and rows
+// MARK: - Header and rows
+
+// An extension in this file, so the rows stay private to the screen and the
+// struct body stays under the lint length limit.
+extension SettingsScreen {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
