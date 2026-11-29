@@ -104,6 +104,8 @@ public struct ContactsImporter: Sendable {
     /// Mapping rules:
     /// - `displayName`: "Given Family", trimmed empties out. Falls back to
     ///   the first phone number, then the first email, then "Unknown".
+    /// - `givenName`: the given name when the name built `displayName`, else
+    ///   "". So it is "", `displayName`, or a prefix of it before a space.
     /// - `preferredChannel` + `preferredChannelValue`: the user's default
     ///   channel (`.sms` unless changed in Settings) with the first valid
     ///   phone or email it takes, per `ChannelCatalog.derivedPreferred`.
@@ -119,6 +121,7 @@ public struct ContactsImporter: Sendable {
         defaultChannel: Channel = .sms
     ) -> Contact {
         let resolvedDisplayName: String
+        let givenName = sc.displayName.isEmpty ? "" : sc.givenName
         if !sc.displayName.isEmpty {
             resolvedDisplayName = sc.displayName
         } else if let phone = sc.phoneNumbers.first {
@@ -145,6 +148,7 @@ public struct ContactsImporter: Sendable {
         return Contact(
             systemContactRef: sc.identifier,
             displayName: resolvedDisplayName,
+            givenName: givenName,
             tracked: false,
             preferredChannel: preferredChannel,
             preferredChannelValue: preferredChannelValue,

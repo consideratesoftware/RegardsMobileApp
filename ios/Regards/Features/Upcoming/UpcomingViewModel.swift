@@ -308,22 +308,21 @@ public final class UpcomingViewModel {
             // The snapshot holds each contact once; keep the first if not.
             uniquingKeysWith: { first, _ in first }
         )
-        // An absorbed card's cadence row is history from before its merge
-        // (TF-10); the group's row is the face's, so it is hidden. Its
-        // occasion rows still show: occasions stay per card until TF-12.
+        // An absorbed card's rows are history from before its merge (TF-10):
+        // the group's cadence and occasion rows are the face's, so they are hidden.
         let grouping = snapshot.grouping
         var rows: [UpcomingRowState] = []
         for reminder in snapshot.reminders {
             guard reminder.state == .pending || reminder.state == .fired,
                   reminder.scheduledFor >= startOfToday,
                   reminder.scheduledFor < horizonEnd,
+                  !grouping.isAbsorbed(reminder.contactId),
                   let contact = contactsByID[reminder.contactId] else { continue }
             let id: UpcomingRowState.RowID
             let cadenceText: String?
             let occasionText: String?
             if reminder.kind == .cadence {
                 guard contact.isCadenceEligible, !caughtUpInFlight.contains(contact.id),
-                      !grouping.isAbsorbed(contact.id),
                       let cadence = contact.cadenceDays else { continue }
                 // One cadence row per contact (the pass's deterministic id),
                 // so the contact and kind are the identity.

@@ -105,20 +105,26 @@ public struct ContactGrouping: Sendable, Equatable {
         }
     }
 
-    /// The date the card's next cadence cycle counts from. For a face, the
-    /// latest `lastInteractedAt` across its family and the group's archived
-    /// cards (with `contact`'s own value in place of its stored copy), else
-    /// the face's `createdAt`. For any other card,
-    /// `lastInteractedAt ?? createdAt`.
+    /// The date the card's next cadence cycle counts from:
+    /// `latestInteraction(of:) ?? createdAt`.
     public func anchor(of contact: Contact) -> Date {
+        latestInteraction(of: contact) ?? contact.createdAt
+    }
+
+    /// For a face, the latest `lastInteractedAt` across its family and the
+    /// group's archived cards (with `contact`'s own value in place of its
+    /// stored copy), or nil when none has one. For any other card, its own
+    /// `lastInteractedAt`. Contact Detail's "last talked" line reads this, so
+    /// it agrees with the anchor.
+    public func latestInteraction(of contact: Contact) -> Date? {
         guard let groupId = contact.contactGroupId,
               faceByGroup[groupId] == contact.id,
               let members = membersByGroup[groupId] else {
-            return contact.lastInteractedAt ?? contact.createdAt
+            return contact.lastInteractedAt
         }
         var dates = members.filter { $0.id != contact.id }.compactMap(\.lastInteractedAt)
         if let own = contact.lastInteractedAt { dates.append(own) }
         if let archived = archivedLastByGroup[groupId] { dates.append(archived) }
-        return dates.max() ?? contact.createdAt
+        return dates.max()
     }
 }

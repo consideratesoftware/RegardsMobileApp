@@ -63,6 +63,11 @@ struct OnboardingFlowView: View {
                 }
             )
             .transition(.opacity)
+        case .calendar:
+            OnboardingCalendarScreen(onAnswer: { turnOn in
+                Task { await launch.answerCalendarStep(turnOn: turnOn) }
+            })
+            .transition(.opacity)
         }
     }
 }

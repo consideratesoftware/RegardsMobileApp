@@ -182,6 +182,8 @@ struct PassFixture {
         now: String = "2026-06-10 10:00",
         window: ReminderWindow = PassFixture.eveningWindow(),
         occasions: @escaping @Sendable ([Contact]) async -> [ContactOccasion] = { _ in [] },
+        loadOccasions: @escaping @Sendable () async -> Void = {},
+        unknownOccasionSources: @escaping @Sendable () async -> Set<OccasionSource> = { [] },
         upsertGate: AsyncGate? = nil,
         interactions: (any InteractionRepository)? = nil,
         scheduling: Bool = false,
@@ -208,6 +210,8 @@ struct PassFixture {
             interactions: interactions ?? repositories.interactions,
             window: repositories.window,
             occasions: occasions,
+            loadOccasions: loadOccasions,
+            unknownOccasionSources: unknownOccasionSources,
             notifications: notifications,
             clock: { clock.now() }
         )

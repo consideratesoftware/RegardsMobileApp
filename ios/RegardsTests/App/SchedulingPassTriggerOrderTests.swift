@@ -11,7 +11,7 @@ import Testing
 ///
 /// The runtime is `makeProduction` with its clock pinned to `now`, a weekend day.
 /// The default window allows weekdays only, so every row the pass writes is
-/// pending, whatever day the suite runs on. `productionRuntimeWritesNoOccasionRows`
+/// pending, whatever day the suite runs on. `productionRuntimeWithoutAStoreWritesNoOccasionRows`
 /// keeps the wall clock: it asserts that rows exist, not when they fire.
 @MainActor
 struct SchedulingPassTriggerOrderTests {
@@ -137,10 +137,10 @@ struct SchedulingPassTriggerOrderTests {
 
     // MARK: - Production runtime
 
-    /// The production composition has no occasion source until PR30. A
-    /// contact that the mock provider would give a birthday gets none.
-    @Test("The production runtime writes no occasion rows")
-    func productionRuntimeWritesNoOccasionRows() async throws {
+    /// Without an `OccasionStore` the production composition has no occasion
+    /// source. A contact that the mock provider would give a birthday gets none.
+    @Test("The production runtime without an occasion store writes no occasion rows")
+    func productionRuntimeWithoutAStoreWritesNoOccasionRows() async throws {
         let environment = try await Self.environment(onboarded: true, now: now)
         let shmi = Contact(
             systemContactRef: "sys-shmi", displayName: "Shmi", tracked: true, cadenceDays: 7,

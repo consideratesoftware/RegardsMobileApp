@@ -13,6 +13,7 @@ final class MutableContactsSource: ContactsSource, @unchecked Sendable {
     private var status: ContactsAuthorizationStatus
     private var contacts: [SystemContact]
     private var fetchCount = 0
+    private var fetchFails = false
     private var requestCount = 0
     /// What the next `requestAccess()` does. Nil keeps the old behavior:
     /// return the current status without changing it.
@@ -109,10 +110,17 @@ final class MutableContactsSource: ContactsSource, @unchecked Sendable {
     func fetchAllContacts() async throws -> [SystemContact] {
         let hook = lock.withLock { onFetchAllContacts }
         hook?()
-        return lock.withLock {
+        let (result, fails) = lock.withLock {
             fetchCount += 1
-            return contacts
+            return (contacts, fetchFails)
         }
+        if fails { throw RepositoryFakeFailure() }
+        return result
+    }
+
+    /// While true, every `fetchAllContacts()` throws, as a failed enumeration.
+    func setFetchFails(_ fails: Bool) {
+        lock.withLock { fetchFails = fails }
     }
 
     func setStatus(_ newStatus: ContactsAuthorizationStatus) {

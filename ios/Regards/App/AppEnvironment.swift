@@ -71,6 +71,11 @@ public struct AppRuntime: Sendable {
     /// It reads the persisted window on every run (R55), so a window edit
     /// never needs a new runtime or a second pass.
     public let scheduler: SchedulingPass
+    /// The Contacts and Calendar occasion cache the pass reads (§9a). The
+    /// coordinator refreshes it before each of its passes, and the pass awaits
+    /// its first load before taking the lock (R66). Nil for the mock
+    /// runtime and for a production runtime built without one.
+    public let occasionStore: OccasionStore?
 
     public init(
         environment: AppEnvironment,
@@ -78,18 +83,22 @@ public struct AppRuntime: Sendable {
         userCalendar: Calendar,
         clock: @escaping @Sendable () -> Date,
         occasions: @escaping @Sendable ([Contact]) async -> [ContactOccasion],
-        notifications: (any NotificationScheduling)?
+        notifications: (any NotificationScheduling)?,
+        occasionStore: OccasionStore? = nil
     ) {
         self.environment = environment
         self.window = window
         self.userCalendar = userCalendar
         self.clock = clock
+        self.occasionStore = occasionStore
         self.scheduler = SchedulingPass(
             reminders: environment.reminders,
             contacts: environment.contacts,
             interactions: environment.interactions,
             window: environment.window,
             occasions: occasions,
+            loadOccasions: { await occasionStore?.loadIfNeeded() },
+            unknownOccasionSources: { await occasionStore?.unknownSources() ?? [] },
             notifications: notifications,
             clock: clock
         )
@@ -120,7 +129,7 @@ public struct AppRuntime: Sendable {
             userCalendar: calendar(for: .current),
             clock: { now },
             // The seed cast's occasions come from a provider, as Contacts
-            // will supply them in PR30, and the pass writes their rows.
+            // and Calendar do in production, and the pass writes their rows.
             occasions: MockRepositories.occasionProvider(now: now, window: window),
             notifications: notifications
         )
@@ -133,10 +142,13 @@ public struct AppRuntime: Sendable {
     /// Production callers keep the wall clock; tests pass `clock` to pin it.
     /// `production()` passes the shared adapter as `notifications`; the nil
     /// default makes no OS calls, which every test and DEBUG launch wants.
+    /// `production()` passes `occasionStore` too; without one the pass gets
+    /// no occasions.
     public static func makeProduction(
         environment: AppEnvironment,
         clock: @escaping @Sendable () -> Date = { Date() },
-        notifications: (any NotificationScheduling)? = nil
+        notifications: (any NotificationScheduling)? = nil,
+        occasionStore: OccasionStore? = nil
     ) async throws -> AppRuntime {
         let window = try await environment.window.fetchGlobal()
         return AppRuntime(
@@ -144,9 +156,9 @@ public struct AppRuntime: Sendable {
             window: window,
             userCalendar: calendar(for: .current),
             clock: clock,
-            // No occasion source until PR30 reads Contacts and Calendar.
-            occasions: { _ in [] },
-            notifications: notifications
+            occasions: { cards in await occasionStore?.occasions(for: cards) ?? [] },
+            notifications: notifications,
+            occasionStore: occasionStore
         )
     }
 

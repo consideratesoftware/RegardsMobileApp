@@ -79,11 +79,27 @@ public struct ContactOccasion: Sendable, Equatable {
     public let kind: ReminderKind
     public let monthDay: MonthDay
     public let label: String?
+    /// Where the date came from. A Contacts date wins over a Calendar one of
+    /// the same kind, per card and across a merged group (§9 "Annual recurrence").
+    public let source: OccasionSource
 
-    public init(contactId: UUID, kind: ReminderKind, monthDay: MonthDay, label: String? = nil) {
+    public init(
+        contactId: UUID,
+        kind: ReminderKind,
+        monthDay: MonthDay,
+        label: String? = nil,
+        source: OccasionSource = .contacts
+    ) {
         self.contactId = contactId
         self.kind = kind
         self.monthDay = monthDay
         self.label = label
+        self.source = source
     }
+}
+
+/// The store an occasion was read from.
+public enum OccasionSource: String, Sendable, Equatable {
+    case contacts
+    case calendar
 }

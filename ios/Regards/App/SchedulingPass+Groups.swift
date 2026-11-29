@@ -14,7 +14,7 @@ extension SchedulingPass {
     /// a cycle that already fired after its last interaction, and a snooze the
     /// group or a card had survives the change (§9a).
     public func regroup(_ change: @Sendable () async throws -> Void) async throws {
-        await lock()
+        await lockAfterLoadingOccasions()
         defer { unlock() }
         let before = try await reminders.fetchSchedule()
         try await change()
@@ -58,6 +58,18 @@ extension SchedulingPass {
     /// A pending row at or before `now` counts as fired at its `scheduledFor`:
     /// iOS delivered it at its slot, and only the next run marks it. Neither
     /// write delivers anything.
+    ///
+    /// The occasion carry: a face is reminded of its family's occasions
+    /// (`occasions(of:from:grouping:)`), so a group change can hand a target
+    /// an occurrence another card already fired. For each target T in `after`
+    /// that isn't absorbed and whose family changed, and each occasion kind,
+    /// the latest fire time among that kind's rows of T's old and new families
+    /// (a fired or due row's `scheduledFor`, else its `firedCycle`). When its
+    /// local day is later than T's own row's, and T's own row isn't due, T's
+    /// row is written fired at that time, with T's own fire time as its
+    /// `firedCycle`, so the hold keeps that occurrence. It delivers nothing.
+    /// A held kind's pending row (`heldOccasionKinds`) keeps its slot and request: only its `firedCycle` moves
+    /// to that time, so a failed read loses no reminder and the next good run still holds that occurrence.
     func carryCycles(before: ScheduleSnapshot, after: ScheduleSnapshot, now: Date) async throws {
         let (old, new) = (before.grouping, after.grouping)
         // The group write touches no reminder row, so a row in both reads is the same; `after` wins.
@@ -103,6 +115,54 @@ extension SchedulingPass {
                 continue
             }
             if own != desired { try await reminders.upsert(desired) }
+        }
+        try await carryOccasions(old: old, new: new, after: after, rows: rows, now: now)
+    }
+
+    /// The occasion half of `carryCycles`, which documents it.
+    private func carryOccasions(
+        old: ContactGrouping,
+        new: ContactGrouping,
+        after: ScheduleSnapshot,
+        rows: [UUID: ScheduledReminder],
+        now: Date
+    ) async throws {
+        let calendar = Context(now: now, global: after.window).calendar
+        func isDue(_ row: ScheduledReminder) -> Bool { row.state == .pending && row.scheduledFor <= now }
+        func fireTime(_ row: ScheduledReminder) -> Date? {
+            row.state == .fired || isDue(row) ? row.scheduledFor : row.firedCycle
+        }
+        let held = await occasionsAndHeldKinds(for: after.contacts, grouping: new).held
+        for contact in after.contacts where !new.isAbsorbed(contact.id) {
+            let (oldFamily, newFamily) = (Set(old.family(of: contact.id)), Set(new.family(of: contact.id)))
+            guard oldFamily != newFamily else { continue }
+            for kind in ReminderKind.allCases where kind != .cadence {
+                let id = Self.reminderID(contactId: contact.id, kind: kind)
+                let own = rows[id]
+                if let own, isDue(own) { continue }
+                let latest = oldFamily.union(newFamily)
+                    .compactMap { member -> (row: ScheduledReminder, at: Date)? in
+                        guard let row = rows[Self.reminderID(contactId: member, kind: kind)],
+                              let at = fireTime(row) else { return nil }
+                        return (row, at)
+                    }
+                    .max { $0.at < $1.at }
+                guard let latest else { continue }
+                if let ownAt = own.flatMap(fireTime),
+                   calendar.compare(latest.at, to: ownAt, toGranularity: .day) != .orderedDescending { continue }
+                if var own, own.state == .pending, Self.isHeld(own, held) {
+                    own.firedCycle = latest.at
+                    try await reminders.upsert(own)
+                    continue
+                }
+                try await reminders.upsert(ScheduledReminder(
+                    id: id, contactId: contact.id, kind: kind,
+                    occasionDate: latest.row.occasionDate, occasionLabel: latest.row.occasionLabel,
+                    scheduledFor: latest.at,
+                    osNotificationId: Self.notificationId(contactId: contact.id, kind: kind),
+                    state: .fired, firedCycle: own.flatMap(fireTime)
+                ))
+            }
         }
     }
 }

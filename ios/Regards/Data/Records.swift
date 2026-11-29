@@ -10,6 +10,7 @@ struct ContactRecord: Codable, FetchableRecord, PersistableRecord {
     var id: String
     var systemContactRef: String
     var displayName: String
+    var givenName: String
     var photoRef: String?
     var tracked: Bool
     var cadenceDays: Int?
@@ -31,6 +32,7 @@ struct ContactRecord: Codable, FetchableRecord, PersistableRecord {
         self.id = c.id.uuidString
         self.systemContactRef = c.systemContactRef
         self.displayName = c.displayName
+        self.givenName = c.givenName
         self.photoRef = c.photoRef
         self.tracked = c.tracked
         self.cadenceDays = c.cadenceDays
@@ -68,6 +70,7 @@ struct ContactRecord: Codable, FetchableRecord, PersistableRecord {
             id: id,
             systemContactRef: systemContactRef,
             displayName: displayName,
+            givenName: givenName,
             photoRef: photoRef,
             tracked: tracked,
             cadenceDays: cadenceDays,

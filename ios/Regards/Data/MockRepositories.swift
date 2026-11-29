@@ -235,7 +235,7 @@ actor MockStore {
         }
 
         // The occasion rows come from `occasionProvider`
-        // through SchedulingPass, as Contacts will supply them in PR30.
+        // through SchedulingPass, as Contacts and Calendar supply them.
         return (contacts, groups, interactions)
     }
 }
@@ -356,6 +356,7 @@ extension MockStore {
     func updateReconciledFields(id: UUID, fields: ReconciledContactFields) {
         guard var c = contacts[id] else { return }
         c.displayName = fields.displayName
+        c.givenName = fields.givenName
         c.phoneNumbers = fields.phoneNumbers
         c.emailAddresses = fields.emailAddresses
         fields.applyChannel(to: &c)

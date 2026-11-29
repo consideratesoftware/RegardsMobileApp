@@ -55,6 +55,24 @@ struct ContactsImporterMappingTests {
         #expect(c.displayName == "Unknown")
     }
 
+    /// TF-12 (§7 `givenName`): the given name is "", the display name, or a
+    /// prefix of it before a space, so `Contact.firstName` never names someone
+    /// the display name doesn't.
+    @Test(
+        "The mapped given name is empty, the display name, or its first word",
+        arguments: [("Leia", "Organa"), ("Leia", ""), ("", "Organa"), ("", ""), ("  ", "Organa")]
+    )
+    func mappedGivenNameIsAPrefixOfTheDisplayName(given: String, family: String) {
+        let sc = SystemContact(
+            identifier: "given-\(given)-\(family)", givenName: given, familyName: family,
+            phoneNumbers: ["+15555550100"], emailAddresses: [])
+
+        let c = ContactsImporter.map(systemContact: sc, now: Self.now)
+
+        #expect(c.givenName == (sc.displayName.isEmpty ? "" : given))
+        #expect(c.givenName.isEmpty || c.displayName == c.givenName || c.displayName.hasPrefix(c.givenName + " "))
+    }
+
     @Test("Preferred channel selects the first valid phone before email")
     func mapPreferredChannelPrefersPhone() {
         let sc = SystemContact(

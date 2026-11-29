@@ -56,6 +56,7 @@ struct RootView: View {
                         reconciliationGeneration: launch.reconciliationCount,
                         notifications: launch.notifications,
                         contactsAccess: launch.makeContactsAccessViewModel(),
+                        calendarAccess: launch.makeCalendarAccessViewModel(),
                         waitForReconciliation: { await launch.waitForReconciliation() },
                         entitlement: launch.entitlement
                     )
@@ -169,9 +170,10 @@ struct RegardsTabRoot: View {
     /// Nil when the launch has no notification seam, which hides the Settings
     /// notifications section.
     @State private var notificationPermissionVM: NotificationPermissionViewModel?
-    /// Nil when the launch has no Contacts source, which hides the Settings
-    /// Contacts access row.
+    /// Nil when the launch has no Contacts (or Calendar) source, which hides
+    /// that Settings row.
     @State private var contactsAccessVM: ContactsAccessViewModel?
+    @State private var calendarAccessVM: CalendarAccessViewModel?
     @State private var defaultChannelVM: DefaultChannelViewModel
     /// Nil when the launch has no billing, which hides the purchase cards.
     /// `AppLaunchCoordinator` owns it (+Entitlement).
@@ -186,6 +188,7 @@ struct RegardsTabRoot: View {
         reconciliationGeneration: Int = 0,
         notifications: (any NotificationScheduling)? = nil,
         contactsAccess: ContactsAccessViewModel? = nil,
+        calendarAccess: CalendarAccessViewModel? = nil,
         waitForReconciliation: @escaping @MainActor () async -> Bool = { false },
         entitlement: EntitlementStore? = nil
     ) {
@@ -204,6 +207,7 @@ struct RegardsTabRoot: View {
             initialValue: notifications.map { NotificationPermissionViewModel(notifications: $0) }
         )
         self._contactsAccessVM = State(initialValue: contactsAccess)
+        self._calendarAccessVM = State(initialValue: calendarAccess)
         self._defaultChannelVM = State(
             initialValue: Self.makeDefaultChannelViewModel(
                 runtime: runtime, waitForReconciliation: waitForReconciliation, entitlement: entitlement
@@ -417,6 +421,7 @@ struct RegardsTabRoot: View {
             SettingsScreen(
                 notifications: notificationPermissionVM,
                 contactsAccess: contactsAccessVM,
+                calendarAccess: calendarAccessVM,
                 defaultChannel: defaultChannelVM,
                 entitlement: entitlement
             )

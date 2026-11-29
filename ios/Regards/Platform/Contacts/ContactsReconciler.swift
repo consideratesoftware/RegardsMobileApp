@@ -169,6 +169,7 @@ public struct ContactsReconciler: Sendable {
                         id: existing.id,
                         fields: ReconciledContactFields(
                             displayName: updated.displayName,
+                            givenName: updated.givenName,
                             phoneNumbers: updated.phoneNumbers,
                             emailAddresses: updated.emailAddresses,
                             preferredChannelValue: updated.preferredChannelValue,
@@ -295,9 +296,8 @@ public struct ContactsReconciler: Sendable {
     /// `tracked`, `cadenceDays`, `priorityTier`, `preferredChannel`, `notes`,
     /// and group membership are user-owned and never overwritten by a
     /// reconciliation pass. `photoRef` is left alone too: no `ContactsSource`
-    /// implementation fetches a photo today (deferred to PR30 with the rest
-    /// of the calendar/birthday key additions), so there is nothing here to
-    /// refresh it from yet. Internal so the Edit Contact save refreshes the
+    /// implementation fetches a photo today (deferred to backlog), so there
+    /// is nothing here to refresh it from yet. Internal so the Edit Contact save refreshes the
     /// mirror with this same rule (R51).
     static func refreshed(
         _ existing: Contact,
@@ -307,6 +307,7 @@ public struct ContactsReconciler: Sendable {
         let mapped = ContactsImporter.map(systemContact: systemContact, now: now)
         var updated = existing
         updated.displayName = mapped.displayName
+        updated.givenName = mapped.givenName
         updated.phoneNumbers = mapped.phoneNumbers
         updated.emailAddresses = mapped.emailAddresses
         // Unconditional, not `if existing.archivedAt != nil`: `systemContact`

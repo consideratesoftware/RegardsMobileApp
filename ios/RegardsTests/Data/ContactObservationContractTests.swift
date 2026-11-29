@@ -122,6 +122,7 @@ struct ContactObservationContractTests {
             id: contactID,
             fields: ReconciledContactFields(
                 displayName: "Reconciled Update",
+                givenName: "Reconciled",
                 phoneNumbers: [],
                 emailAddresses: [],
                 preferredChannelValue: "",

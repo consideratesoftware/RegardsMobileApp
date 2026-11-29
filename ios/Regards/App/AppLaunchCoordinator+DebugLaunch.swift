@@ -34,15 +34,20 @@ extension AppLaunchCoordinator {
             ) ?? .authorized
             let fixtureClock: @Sendable () -> Date = { Date(timeIntervalSince1970: 1_785_600_000) }
             let notifications = firstLaunchNotifications(environment: environment, clock: fixtureClock)
+            let contactsSource = FirstLaunchUITestContactsSource(outcome: contactsOutcome)
+            let calendarSource = FirstLaunchUITestCalendarSource.forArguments(arguments)
             return AppLaunchCoordinator(
                 dependencies: Dependencies(
                     makeRuntime: {
                         let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
-                        return try await AppRuntime.makeProduction(environment: environment)
+                        let store = OccasionStore(
+                            contacts: contactsSource, calendar: calendarSource, clock: fixtureClock)
+                        return try await AppRuntime.makeProduction(environment: environment, occasionStore: store)
                     },
-                    contactsSource: FirstLaunchUITestContactsSource(outcome: contactsOutcome),
+                    contactsSource: contactsSource,
                     clock: fixtureClock,
-                    notifications: notifications
+                    notifications: notifications,
+                    calendarSource: calendarSource
                 )
             )
         }
@@ -255,6 +260,41 @@ private actor FirstLaunchUITestRuntimeFactory {
         let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
         return try await AppRuntime.makeProduction(environment: environment)
     }
+}
+
+/// The first-launch Calendar fake. `--regards-calendar-access=<not-determined|denied|restricted|full>`
+/// sets the starting status. Without the argument the launch has no Calendar source, so only a test
+/// that asks for one meets the onboarding Calendar step or the Settings Calendar row. A request from
+/// not-determined grants full access without a system alert, which would cover the audits. It holds
+/// no events.
+private actor FirstLaunchUITestCalendarSource: CalendarSource {
+    private var status: CalendarAuthorizationStatus
+
+    static func forArguments(_ arguments: [String]) -> FirstLaunchUITestCalendarSource? {
+        let prefix = "--regards-calendar-access="
+        guard let value = arguments.first(where: { $0.hasPrefix(prefix) })?.dropFirst(prefix.count) else {
+            return nil
+        }
+        switch value {
+        case "denied": return FirstLaunchUITestCalendarSource(status: .denied)
+        case "restricted": return FirstLaunchUITestCalendarSource(status: .restricted)
+        case "full": return FirstLaunchUITestCalendarSource(status: .fullAccess)
+        default: return FirstLaunchUITestCalendarSource(status: .notDetermined)
+        }
+    }
+
+    init(status: CalendarAuthorizationStatus) {
+        self.status = status
+    }
+
+    func currentAuthorization() async -> CalendarAuthorizationStatus { status }
+
+    func requestAccess() async throws -> CalendarAuthorizationStatus {
+        if status == .notDetermined { status = .fullAccess }
+        return status
+    }
+
+    func fetchBirthdays(from start: Date, to end: Date) async throws -> [CalendarBirthday] { [] }
 }
 
 private actor FirstLaunchUITestContactsSource: ContactsSource {

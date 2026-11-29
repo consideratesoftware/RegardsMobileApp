@@ -13,42 +13,6 @@ final class AppLaunchCoordinator {
         case failed
     }
 
-    struct Dependencies: Sendable {
-        let makeRuntime: @Sendable () async throws -> AppRuntime
-        let contactsSource: any ContactsSource
-        let clock: @Sendable () -> Date
-        /// Round 11: persists `ContactsReconciler`'s archive-debounce state
-        /// across launches — see `MissingContactRefStore`'s doc comment for
-        /// why in-memory-only state (rounds 9–10) wasn't enough.
-        let missingContactRefStore: MissingContactRefStore
-        /// Permission state and notification actions (TF-06). Nil means no
-        /// Settings notifications section and no action consumer, which is
-        /// what every test that doesn't care about notifications gets.
-        let notifications: (any NotificationScheduling)?
-
-        /// Explicit, not relying on the synthesized memberwise init to pick
-        /// up `missingContactRefStore`'s default: it defaults to
-        /// `.ephemeral()` (a throwaway temp-directory store) here so every
-        /// existing `Dependencies(makeRuntime:contactsSource:clock:)` call
-        /// site that doesn't care about cross-launch persistence keeps
-        /// compiling unchanged; `production()` below passes
-        /// `.applicationSupport()` explicitly. `notifications` defaults to
-        /// nil for the same reason.
-        init(
-            makeRuntime: @escaping @Sendable () async throws -> AppRuntime,
-            contactsSource: any ContactsSource,
-            clock: @escaping @Sendable () -> Date,
-            missingContactRefStore: MissingContactRefStore = .ephemeral(),
-            notifications: (any NotificationScheduling)? = nil
-        ) {
-            self.makeRuntime = makeRuntime
-            self.contactsSource = contactsSource
-            self.clock = clock
-            self.missingContactRefStore = missingContactRefStore
-            self.notifications = notifications
-        }
-    }
-
     private(set) var phase: Phase
     private(set) var runtime: AppRuntime?
     private(set) var isImporting = false
@@ -199,27 +163,27 @@ final class AppLaunchCoordinator {
     }
 
     static func production() -> AppLaunchCoordinator {
-        AppLaunchCoordinator(
+        let contactsSource = CNContactsSource()
+        let calendarSource = EKCalendarSource()
+        return AppLaunchCoordinator(
             dependencies: Dependencies(
                 makeRuntime: {
                     let environment = try await Task.detached(priority: .userInitiated) {
                         try ProductionRepositoryFactory.makeFileBackedEnvironment()
                     }.value
                     return try await AppRuntime.makeProduction(
-                        environment: environment, notifications: UserNotificationsAdapter.shared)
+                        environment: environment, notifications: UserNotificationsAdapter.shared,
+                        occasionStore: OccasionStore(contacts: contactsSource, calendar: calendarSource))
                 },
-                contactsSource: CNContactsSource(),
+                contactsSource: contactsSource,
                 clock: { Date() },
-                // `try?` + `.ephemeral()` fallback, not `production()`
-                // itself becoming `throws`: Application Support being
-                // unavailable is exceptionally rare, and this state is
-                // disposable debounce plumbing (see `MissingContactRefStore`'s
-                // doc comment) — degrading to "doesn't persist across
-                // launches this session" is far better than the app
-                // refusing to launch over it.
+                // `try?` with an `.ephemeral()` fallback: Application Support is almost never unavailable,
+                // and this is disposable debounce state (see `MissingContactRefStore`), so a failure loses
+                // only its persistence across launches, and the app still launches.
                 missingContactRefStore: (try? MissingContactRefStore.applicationSupport())
                     ?? MissingContactRefStore.ephemeral(),
-                notifications: UserNotificationsAdapter.shared
+                notifications: UserNotificationsAdapter.shared,
+                calendarSource: calendarSource
             )
         )
     }
@@ -493,4 +457,42 @@ final class AppLaunchCoordinator {
         "Regards couldn't finish importing contacts. Retry to resume, or continue without contacts."
     private static let postImportCompletionFailureMessage =
         "Contacts were imported, but Regards couldn't finish setup. Tap Finish setup to try again."
+}
+
+/// Launch inputs, outside the class body to keep it under `type_body_length`.
+extension AppLaunchCoordinator {
+    struct Dependencies: Sendable {
+        let makeRuntime: @Sendable () async throws -> AppRuntime
+        let contactsSource: any ContactsSource
+        let clock: @Sendable () -> Date
+        /// Round 11: persists `ContactsReconciler`'s archive-debounce state
+        /// across launches — see `MissingContactRefStore`'s doc comment for
+        /// why in-memory-only state (rounds 9–10) wasn't enough.
+        let missingContactRefStore: MissingContactRefStore
+        /// Permission state and notification actions (TF-06). Nil means no
+        /// Settings notifications section and no action consumer, which is
+        /// what every test that doesn't care about notifications gets.
+        let notifications: (any NotificationScheduling)?
+        /// The device calendars (TF-12). Nil means no Calendar row in Settings.
+        let calendarSource: (any CalendarSource)?
+
+        /// Explicit so the defaults keep every `Dependencies(makeRuntime:contactsSource:clock:)` call site
+        /// compiling: `missingContactRefStore` is `.ephemeral()`, a throwaway store (`production()` passes
+        /// `.applicationSupport()`), and `notifications` and `calendarSource` are nil.
+        init(
+            makeRuntime: @escaping @Sendable () async throws -> AppRuntime,
+            contactsSource: any ContactsSource,
+            clock: @escaping @Sendable () -> Date,
+            missingContactRefStore: MissingContactRefStore = .ephemeral(),
+            notifications: (any NotificationScheduling)? = nil,
+            calendarSource: (any CalendarSource)? = nil
+        ) {
+            self.makeRuntime = makeRuntime
+            self.contactsSource = contactsSource
+            self.clock = clock
+            self.missingContactRefStore = missingContactRefStore
+            self.notifications = notifications
+            self.calendarSource = calendarSource
+        }
+    }
 }

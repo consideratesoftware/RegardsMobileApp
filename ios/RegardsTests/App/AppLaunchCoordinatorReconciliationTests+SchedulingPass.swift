@@ -103,4 +103,41 @@ extension AppLaunchCoordinatorReconciliationTests {
         #expect(row.scheduledFor == firedAt)
         #expect(try await environment.reminders.fetchPending(forContact: other.id).isEmpty)
     }
+
+    /// TF-12, R66. Every coordinator pass refreshes the occasion store first, so a birthday added in
+    /// Contacts while the app was in the background is a row after the next foreground. Fails on old
+    /// code: the store kept the launch read, and the pass wrote no row.
+    @Test("A foreground refreshes occasions before the pass")
+    func foregroundRefreshesOccasionsBeforeThePass() async throws {
+        let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
+        try await environment.profile.save(UserProfile(
+            onboardingCompletedAt: now, entitlementTier: .trial, entitlementRefreshedAt: now, trialStartedAt: now))
+        let contact = Contact(
+            systemContactRef: "bday-a", displayName: "Leia Organa", tracked: true, cadenceDays: 30,
+            lastInteractedAt: now.addingTimeInterval(-86_400), createdAt: now.addingTimeInterval(-90 * 86_400))
+        try await environment.contacts.upsert(contact)
+        let person = SystemContact(
+            identifier: "bday-a", givenName: "Leia", familyName: "Organa", phoneNumbers: [], emailAddresses: [])
+        let source = MutableContactsSource(status: .authorized, contacts: [person])
+        let now = self.now
+        let launch = AppLaunchCoordinator(dependencies: .init(
+            makeRuntime: {
+                let store = OccasionStore(contacts: source, calendar: nil, clock: { now })
+                return try await AppRuntime.makeProduction(
+                    environment: environment, clock: { now }, occasionStore: store)
+            },
+            contactsSource: source,
+            clock: { now }))
+        await launch.start()
+        let birthdayID = SchedulingPass.reminderID(contactId: contact.id, kind: .birthday)
+        #expect(try await environment.reminders.fetchSchedule().reminders.allSatisfy { $0.id != birthdayID })
+
+        source.setContacts([SystemContact(
+            identifier: "bday-a", givenName: "Leia", familyName: "Organa", phoneNumbers: [], emailAddresses: [],
+            birthday: DateComponents(month: 6, day: 12))])
+        await launch.handleSceneActivation()
+
+        let row = try await environment.reminders.fetchSchedule().reminders.first { $0.id == birthdayID }
+        #expect(row?.occasionDate == "06-12")
+    }
 }

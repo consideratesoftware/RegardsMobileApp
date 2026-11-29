@@ -84,4 +84,42 @@ extension SchedulingPass {
         // By occurrence, then kind, so the caller never sees the dictionary's order.
         return nearest.values.sorted { ($0.1, $0.0.kind.rawValue) < ($1.1, $1.0.kind.rawValue) }
     }
+
+    // MARK: - Group occasions (§7 "Scheduling under virtual merges")
+
+    /// The cards a run asks the occasion source about: each target and every active card of its group
+    /// family, untracked ones included, once each. A nil `grouping` (a failed read) asks about the targets.
+    static func occasionCards(for targets: [Contact], grouping: ContactGrouping?) -> [Contact] {
+        var seen = Set<UUID>()
+        var cards: [Contact] = []
+        for target in targets {
+            for card in [target] + (grouping?.cards(of: target.id) ?? []) where seen.insert(card.id).inserted {
+                cards.append(card)
+            }
+        }
+        return cards
+    }
+
+    /// The occasions `target` is reminded of, under its own id. An absorbed card has none. A face has every
+    /// occasion of its family's active cards, untracked ones included; any other card has its own. Per kind,
+    /// a Contacts date anywhere in the family drops every Calendar date of that kind, so a member's Calendar
+    /// birthday never beats the face's Contacts one. `nearestOccurrences` then keeps 1 per kind, so cards
+    /// that share a birthday give 1 row.
+    static func occasions(
+        of target: Contact,
+        from all: [ContactOccasion],
+        grouping: ContactGrouping?
+    ) -> [ContactOccasion] {
+        if grouping?.isAbsorbed(target.id) == true { return [] }
+        let family = Set(grouping?.family(of: target.id) ?? [target.id])
+        let found = all.filter { family.contains($0.contactId) }
+        let contactsKinds = Set(found.filter { $0.source == .contacts }.map(\.kind))
+        return found
+            .filter { $0.source == .contacts || !contactsKinds.contains($0.kind) }
+            .map {
+                ContactOccasion(
+                    contactId: target.id, kind: $0.kind, monthDay: $0.monthDay, label: $0.label, source: $0.source
+                )
+            }
+    }
 }

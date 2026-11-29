@@ -7,6 +7,12 @@ public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
     public let id: UUID
     public let systemContactRef: String
     public var displayName: String
+    /// The Contacts given name (schema v8, §7). "" until the first
+    /// authorized reconcile fills it, and for a contact named by a phone,
+    /// an email or "Unknown". Invariant: "", or `displayName` itself, or a
+    /// prefix of `displayName` followed by a space. `ContactsImporter.map`
+    /// is its only producer.
+    public var givenName: String
     public var photoRef: String?
     public var tracked: Bool
     public var cadenceDays: Int?
@@ -30,6 +36,7 @@ public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
         id: UUID = UUID(),
         systemContactRef: String,
         displayName: String,
+        givenName: String = "",
         photoRef: String? = nil,
         tracked: Bool = false,
         cadenceDays: Int? = nil,
@@ -49,6 +56,7 @@ public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
         self.id = id
         self.systemContactRef = systemContactRef
         self.displayName = displayName
+        self.givenName = givenName
         self.photoRef = photoRef
         self.tracked = tracked
         self.cadenceDays = cadenceDays
@@ -67,6 +75,13 @@ public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
     }
 
     public var isActive: Bool { archivedAt == nil }
+
+    /// The name notification copy uses (§9 contract 5): the trimmed given
+    /// name, else the display name.
+    public var firstName: String {
+        let trimmed = givenName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? displayName : trimmed
+    }
 
     /// Whether this contact gets cadence reminders: active, tracked, and a
     /// cadence of at least 1 day. `> 0`, not `!= nil`, so a 0 or negative

@@ -174,6 +174,7 @@ struct ContactTrackingContractTests {
             id: original.id,
             fields: ReconciledContactFields(
                 displayName: "Renamed By Reconcile",
+                givenName: "Renamed",
                 phoneNumbers: snapshot.phoneNumbers,
                 emailAddresses: snapshot.emailAddresses,
                 preferredChannelValue: snapshot.preferredChannelValue,

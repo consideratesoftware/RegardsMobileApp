@@ -433,4 +433,44 @@ extension SchedulingPassNotificationTests {
         #expect(try await fixture.pendingRequest(id) == nil)
         #expect(await fake.delivered.filter { $0.identifier == id }.count == 1)
     }
+
+    // MARK: - First names
+
+    /// §9 contract 5 and §11 item 7 (TF-12): notification copy names people by first name. Leia's
+    /// cadence request and her late same-day birthday, then Leia and Luke sharing a slot. GRDB only:
+    /// the mock's seed cast shares the 18:00 slot, so its digest holds other names.
+    @Test("Notification copy uses first names")
+    func notificationCopyUsesFirstNames() async throws {
+        let birthday = try await PassFixture(
+            backend: .grdb, now: "2026-06-10 12:00",
+            occasions: try SchedulingPassOccasionTests.birthdays(on: MonthDay(month: 6, day: 10), for: [1]),
+            scheduling: true)
+        let leia = try await Self.named(birthday, 1, given: "Leia", family: "Organa")
+
+        try await birthday.pass.runFull()
+
+        #expect(try await birthday.scheduleCalls(PassFixture.requestId(leia)).map(\.body)
+            == ["Time to catch up with Leia."])
+        #expect(try await birthday.scheduleCalls(PassFixture.requestId(leia, .birthday)).map(\.body)
+            == ["🎂 It's Leia's birthday today."])
+
+        let digest = try await PassFixture(backend: .grdb, scheduling: true)
+        _ = try await Self.named(digest, 1, given: "Leia", family: "Organa")
+        _ = try await Self.named(digest, 2, given: "Luke", family: "Skywalker")
+
+        try await digest.pass.runFull()
+
+        let digests = try await digest.scheduler().scheduleCalls.filter { $0.kind == .digest }
+        #expect(digests.map(\.body) == ["Leia and Luke are overdue."])
+    }
+
+    /// A fixture contact with the name the import would store.
+    private static func named(_ fixture: PassFixture, _ number: Int, given: String, family: String)
+        async throws -> Contact {
+        var contact = try await fixture.addContact(number)
+        contact.displayName = "\(given) \(family)"
+        contact.givenName = given
+        try await fixture.repositories.contacts.upsert(contact)
+        return contact
+    }
 }
