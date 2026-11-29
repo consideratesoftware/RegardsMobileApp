@@ -22,6 +22,9 @@ final class EntitlementStore {
     private(set) var tier: EntitlementTier?
     /// Nil while the tier is unread or the trial start is unknown.
     private(set) var trialEndsAt: Date?
+    /// Whole days left in the trial, read with the store's clock at the last
+    /// refresh. Nil while the tier is unread or the trial start is unknown.
+    private(set) var trialDaysLeft: Int?
     private(set) var ownedProductIDs: Set<String> = []
     var isPaywallPresented = false
 
@@ -69,13 +72,21 @@ final class EntitlementStore {
         }
         guard current == generation else { return }
         let start = Entitlement.trialStart(profile: profileStart, firstDownload: firstDownload)
+        let now = clock()
         tier = Entitlement.tier(
             ownsLifetime: owned.contains(BillingProductID.lifetime),
             trialStart: start,
-            now: clock()
+            now: now
         )
         trialEndsAt = start.map(Entitlement.trialEnd)
+        trialDaysLeft = start.map { Entitlement.trialDaysLeft(start: $0, now: now) }
         ownedProductIDs = owned
+    }
+
+    /// The products the paywall and the tips show. Throws when the App Store
+    /// can't load them.
+    func products(_ ids: [String]) async throws -> [BillingProduct] {
+        try await billing.products(ids)
     }
 
     func purchase(_ id: String) async -> PurchaseOutcome {

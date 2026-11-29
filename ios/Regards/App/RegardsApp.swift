@@ -4,8 +4,10 @@ import SwiftUI
 @main @MainActor
 struct RegardsApp: App {
     @State private var launch = AppLaunchCoordinator.configuredForCurrentProcess()
+    private let billing: (any Billing)?
 
     init() {
+        billing = BillingConfiguration.forCurrentProcess()
         // Before launch finishes: an action that launched the app is
         // delivered to the adapter's delegate, so the delegate must be set.
         UserNotificationsAdapter.shared.install()
@@ -13,7 +15,7 @@ struct RegardsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(launch: launch)
+            RootView(launch: launch, billing: billing)
                 .modifier(UITestDynamicTypeOverride())
         }
     }
@@ -24,6 +26,8 @@ struct RegardsApp: App {
 /// or the tab root is next.
 struct RootView: View {
     @State var launch: AppLaunchCoordinator
+    /// Nil for a launch with no App Store seam (see `BillingConfiguration`).
+    var billing: (any Billing)?
     @State private var showsTransparency = false
     @State private var launchFailureEffectGeneration = 0
     /// Latch for the scenePhase gate below. Foregrounding always routes
@@ -53,7 +57,8 @@ struct RootView: View {
                         reconciliationGeneration: launch.reconciliationCount,
                         notifications: launch.notifications,
                         contactsAccess: launch.makeContactsAccessViewModel(),
-                        waitForReconciliation: { await launch.waitForReconciliation() }
+                        waitForReconciliation: { await launch.waitForReconciliation() },
+                        billing: billing
                     )
                     .transition(.opacity)
                 } else {
@@ -169,6 +174,8 @@ struct RegardsTabRoot: View {
     /// Contacts access row.
     @State private var contactsAccessVM: ContactsAccessViewModel?
     @State private var defaultChannelVM: DefaultChannelViewModel
+    /// Nil when the launch has no billing, which hides the purchase cards.
+    @State private var entitlement: EntitlementStore?
     @State private var intentRouter = RegardsIntentRouter.shared
     @Namespace private var overdueContactTransition
     @Namespace private var upcomingContactTransition
@@ -179,7 +186,8 @@ struct RegardsTabRoot: View {
         reconciliationGeneration: Int = 0,
         notifications: (any NotificationScheduling)? = nil,
         contactsAccess: ContactsAccessViewModel? = nil,
-        waitForReconciliation: @escaping @MainActor () async -> Bool = { false }
+        waitForReconciliation: @escaping @MainActor () async -> Bool = { false },
+        billing: (any Billing)? = nil
     ) {
         self.runtime = runtime
         self.reconciliationGeneration = reconciliationGeneration
@@ -204,6 +212,7 @@ struct RegardsTabRoot: View {
                 waitForReconciliation: waitForReconciliation
             )
         )
+        self._entitlement = State(initialValue: Self.makeEntitlementStore(billing: billing, runtime: runtime))
     }
 
     // MARK: - View model composition
@@ -280,6 +289,7 @@ struct RegardsTabRoot: View {
         // translucent system surface — `accent` on that surface measures
         // ~3.4:1, below body-text AA. `accentInk` is ~8:1.
         .tint(RegardsDS.accentInk)
+        .modifier(EntitlementChrome(store: entitlement))
         .onChange(of: intentRouter.request) { _, request in
             handleIntentRequest(request)
         }
@@ -404,7 +414,8 @@ struct RegardsTabRoot: View {
             SettingsScreen(
                 notifications: notificationPermissionVM,
                 contactsAccess: contactsAccessVM,
-                defaultChannel: defaultChannelVM
+                defaultChannel: defaultChannelVM,
+                entitlement: entitlement
             )
                 .navigationDestination(for: RegardsSettingsRoute.self) { route in
                     settingsDestination(for: route)

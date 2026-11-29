@@ -17,6 +17,10 @@ public struct SettingsScreen: View {
     /// Nil hides the Channels section (previews and tests that don't compose
     /// the store).
     private let defaultChannel: DefaultChannelViewModel?
+    /// Nil hides the Lifetime access and Support cards: a launch with no
+    /// billing (every UI-test fixture without `REGARDS_UI_TEST_ENTITLEMENT`,
+    /// previews) shows today's screen.
+    private let entitlement: EntitlementStore?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var notificationRowFocused: Bool
@@ -25,14 +29,16 @@ public struct SettingsScreen: View {
     /// screen covers it, and focus must not move on a screen the user isn't on.
     @State private var isOnScreen = false
 
-    public init(
+    init(
         notifications: NotificationPermissionViewModel?,
         contactsAccess: ContactsAccessViewModel? = nil,
-        defaultChannel: DefaultChannelViewModel? = nil
+        defaultChannel: DefaultChannelViewModel? = nil,
+        entitlement: EntitlementStore? = nil
     ) {
         self.notifications = notifications
         self.contactsAccess = contactsAccess
         self.defaultChannel = defaultChannel
+        self.entitlement = entitlement
     }
 
     // MARK: - Body
@@ -41,6 +47,10 @@ public struct SettingsScreen: View {
         ScrollView {
             VStack(spacing: 0) {
                 header
+
+                if let entitlement {
+                    PurchaseSection(store: entitlement)
+                }
 
                 SectionHeader("Reminders")
                 RegardsCard {
