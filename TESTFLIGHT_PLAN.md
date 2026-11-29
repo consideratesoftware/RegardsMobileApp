@@ -22,7 +22,7 @@ never pick up Android work.
   Owner ruling 8 moved every device-only check to the pre-release device pass (see
   `Owner gates`), so TF-03's device acceptance no longer blocks `TF-07` or `TF-11`.
   `TF-03`'s code is merged in PR #48.
-- Next ready work: `TF-09` and `TF-10`. Every dependency they list is DONE. `TF-14` is ACTIVE on `claude/tf-14-storekit`.
+- Next ready work: `TF-10`. Every dependency it lists is DONE. `TF-09` is DONE on `claude/tf-09-edit-contact`. `TF-14` is ACTIVE on `claude/tf-14-storekit`.
 - Blocked: none on `TF-03`. Each `BLOCKED` row still waits on its own
   dependency column.
 - Open pull requests: PR #75 (Android package move, `claude/android-package-considerate-software`). This branch opens next. PR #76 and PR #77 merged on 2026-11-28. #74, #73, #72, #71, #70, #69 and #68 merged before them.
