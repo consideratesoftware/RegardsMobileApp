@@ -9,7 +9,7 @@ extension ScreensAccessibilityTests {
     private static let contactName = "Leia Organa"
 
     @MainActor
-    private func openEditContact(environment: [String: String] = [:]) -> XCUIApplication {
+    func openEditContact(environment: [String: String] = [:]) -> XCUIApplication {
         let app = launchToOverdue(extraLaunchEnvironment: environment)
         openContactDetail(named: Self.contactName, fromTabIdentifier: "screen.overdue", in: app)
         navigate(
@@ -26,7 +26,7 @@ extension ScreensAccessibilityTests {
     /// Replaces the text in `field`. A tap lands past the end of a short
     /// value, so deleting its length clears it.
     @MainActor
-    private func replaceText(in field: XCUIElement, with text: String) {
+    func replaceText(in field: XCUIElement, with text: String) {
         XCTAssertTrue(waitUntilLiveAndHittable(field))
         field.tap()
         let current = field.value as? String ?? ""

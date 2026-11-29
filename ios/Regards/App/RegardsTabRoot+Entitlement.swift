@@ -23,31 +23,33 @@ struct EntitlementChrome: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if let store {
-            content
-                // The inset shrinks every tab's safe area, so the banner
-                // never covers a row. An unread tier never shows it.
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    if store.isLocked {
-                        TrialEndedBanner { store.requestPaywall() }
-                    }
+            // The banner sits above the tab view, so every tab and every
+            // pushed screen lays out below it. A top safeAreaInset left
+            // pushed screens' navigation bars under the banner, which
+            // covered Back and Edit. An unread tier never shows it.
+            VStack(spacing: 0) {
+                if store.isLocked {
+                    TrialEndedBanner { store.requestPaywall() }
                 }
-                .sheet(isPresented: Binding(
-                    get: { store.isPaywallPresented },
-                    set: { store.isPaywallPresented = $0 }
-                )) {
-                    NavigationStack {
-                        PaywallScreen(store: store)
-                    }
+                content
+            }
+            .sheet(isPresented: Binding(
+                get: { store.isPaywallPresented },
+                set: { store.isPaywallPresented = $0 }
+            )) {
+                NavigationStack {
+                    PaywallScreen(store: store)
                 }
-                .task { await store.start() }
-                // A trial can end while the app stays in the foreground.
-                .task(id: store.tier == .trial ? store.trialEndsAt : nil) {
-                    await store.refreshAtTrialDeadlines()
-                }
-                .onChange(of: scenePhase) { _, phase in
-                    guard phase == .active else { return }
-                    Task { await store.refresh() }
-                }
+            }
+            .task { await store.start() }
+            // A trial can end while the app stays in the foreground.
+            .task(id: store.tier == .trial ? store.trialEndsAt : nil) {
+                await store.refreshAtTrialDeadlines()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await store.refresh() }
+            }
         } else {
             content
         }

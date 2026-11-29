@@ -250,7 +250,7 @@ extension ScreensAccessibilityTests {
         let banner = waitForBanner(in: app)
         XCTAssertEqual(banner.label, "Your free trial has ended. Reminders keep working. Unlock to change your setup.")
 
-        // The inset moves the list down, so the first row sits below the
+        // The banner sits above the tab view, so the first row sits below the
         // banner and is not covered by it.
         let firstRow = app.descendants(matching: .any).matching(identifier: "overdue.row").firstMatch
         XCTAssertTrue(waitUntilLiveAndHittable(firstRow, timeout: 10), "The first Overdue row should stay hittable.")
@@ -404,6 +404,39 @@ extension ScreensAccessibilityTests {
         waitForExpectations(timeout: 10)
         XCTAssertFalse(app.descendants(matching: .any)["screen.paywall"].exists,
                        "Snooze must not open the paywall.")
+    }
+
+    /// TF-09's Edit Contact Save and the channel Change sheet keep working
+    /// while locked. Saves go to the DEBUG in-memory writer.
+    @MainActor
+    func testTrialEndedEditContactSaveAndChannelChangeStillWork() throws {
+        let app = openEditContact(environment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        let paywall = app.descendants(matching: .any)["screen.paywall"]
+        let banner = waitForBanner(in: app)
+        XCTAssertGreaterThanOrEqual(app.navigationBars.firstMatch.frame.minY, banner.frame.maxY,
+                                    "The banner must not cover a pushed screen's navigation bar.")
+        assertEditForm(in: app, firstName: "Leia")
+        replaceText(in: app.textFields["edit-contact.field-last"], with: "Solo")
+
+        let save = app.navigationBars.buttons["edit-contact.save"]
+        XCTAssertTrue(waitUntilLiveAndHittable(save, timeout: 10), "Save should stay hittable while locked.")
+        navigate(from: "screen.edit-contact", to: "screen.contact-detail", triggerDescription: "Save", in: app) {
+            save
+        }
+        XCTAssertTrue(app.staticTexts["Leia Solo"].waitForExistence(timeout: 10),
+                      "Contact Detail should show the saved name while locked.")
+        XCTAssertFalse(paywall.exists, "Save must not open the paywall.")
+
+        openChannelChoice(in: app)
+        XCTAssertFalse(paywall.exists, "Change must open the channel sheet, not the paywall.")
+        let inPerson = app.buttons["contact-detail.channel-choice.in_person"]
+        XCTAssertTrue(waitUntilLiveAndHittable(inPerson))
+        activate(inPerson, attempt: 0)
+        let summary = app.descendants(matching: .any)["contact-detail.channel-summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+        let readsInPerson = NSPredicate(format: "label BEGINSWITH 'In person'")
+        wait(for: [expectation(for: readsInPerson, evaluatedWith: summary)], timeout: 10)
+        XCTAssertFalse(paywall.exists, "A channel pick must not open the paywall.")
     }
 
     @MainActor
