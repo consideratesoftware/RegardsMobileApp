@@ -177,16 +177,17 @@ struct GRDBReminderRepository: ReminderRepository {
         guard let window = try ReminderWindowRecord.fetchOne(db, key: 1) else {
             throw DataError.notFound
         }
-        // TF-10: groups and their active cards, tracked or not, with the
-        // same per-row `try?` tolerance as the contacts above. Reading them
-        // here puts ContactGroup in the observed region, so a group write
-        // emits.
+        // TF-10: groups and their cards, tracked or not, archived or not
+        // (an archived card's interactions still count toward its group's
+        // anchor), with the same per-row `try?` tolerance as the contacts
+        // above. Reading them here puts ContactGroup in the observed region,
+        // so a group write emits.
         let groups = try ContactGroupRecord
             .order(Column("id"))
             .fetchAll(db)
             .compactMap { try? $0.toDomain() }
         let groupMembers = try ContactRecord
-            .filter(Column("contactGroupId") != nil && Column("archivedAt") == nil)
+            .filter(Column("contactGroupId") != nil)
             .order(Column("id"))
             .fetchAll(db)
             .compactMap { try? $0.toDomain() }

@@ -332,14 +332,14 @@ struct ScheduleObservationSnapshotContractTests {
 // MARK: - Groups (TF-10)
 
 extension ScheduleObservationSnapshotContractTests {
-    /// An untracked grouped card is in `groupMembers` (its interactions count
-    /// toward the group's anchor), an archived one is not, and both reads
-    /// carry the same groups.
+    /// An untracked and an archived grouped card are in `groupMembers` (their
+    /// interactions count toward the group's anchor), and both reads carry
+    /// the same groups. The archived card is no family member.
     @Test(
-        "The schedule snapshot carries groups and their active members, tracked or not",
+        "The schedule snapshot carries groups and their members, tracked or not, archived or not",
         arguments: RepositoryContractBackend.allCases
     )
-    func scheduleSnapshotCarriesGroupsAndActiveMembers(backend: RepositoryContractBackend) async throws {
+    func scheduleSnapshotCarriesGroupsAndEveryMember(backend: RepositoryContractBackend) async throws {
         let repositories = try backend.makeRepositories()
         let tracked = contractContact(id: try contractUUID(781), suffix: "snapshot-group-tracked", tracked: true)
         let untracked = contractContact(id: try contractUUID(782), suffix: "snapshot-group-untracked")
@@ -362,11 +362,12 @@ extension ScheduleObservationSnapshotContractTests {
             let memberIds = snapshot.groupMembers.map(\.id)
             #expect(memberIds.contains(tracked.id))
             #expect(memberIds.contains(untracked.id))
-            #expect(!memberIds.contains(archived.id))
+            #expect(memberIds.contains(archived.id))
             #expect(memberIds == memberIds.sorted { $0.uuidString < $1.uuidString })
             #expect(snapshot.groups.map(\.id) == snapshot.groups.map(\.id).sorted { $0.uuidString < $1.uuidString })
             #expect(snapshot.grouping.isAbsorbed(untracked.id))
             #expect(snapshot.grouping.faceId(of: untracked.id) == tracked.id)
+            #expect(!snapshot.grouping.family(of: tracked.id).contains(archived.id))
         }
         #expect(fetched == observed)
     }

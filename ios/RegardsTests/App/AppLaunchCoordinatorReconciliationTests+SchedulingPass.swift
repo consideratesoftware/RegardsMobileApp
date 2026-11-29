@@ -55,4 +55,52 @@ extension AppLaunchCoordinatorReconciliationTests {
         #expect(await reminders.transitions == 0)
         #expect(try await environment.reminders.fetchPending(forContact: due.id) == [dueRow])
     }
+
+    /// TF-10. The reconcile archives a group's primary P, whose row fired yesterday for the group's
+    /// cycle, and hands the face to M. The reconcile's cycle carry writes M's row fired for that cycle,
+    /// so the launch pass doesn't notify again. Without the carry the pass gives M a new slot at or
+    /// after now for the same cycle. The miss is seeded past the debounce floor, so the launch
+    /// reconcile is the confirming one.
+    @Test("A reconcile that archives a group's primary carries the fired cycle to the new face")
+    func reconcileArchivingAGroupPrimaryCarriesTheFiredCycle() async throws {
+        let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
+        try await environment.profile.save(UserProfile(
+            onboardingCompletedAt: now, entitlementTier: .trial, entitlementRefreshedAt: now, trialStartedAt: now))
+        let last = now.addingTimeInterval(-20 * 86_400)
+        let primary = Contact(
+            systemContactRef: "gone-g", displayName: "Mom", tracked: true, cadenceDays: 14,
+            lastInteractedAt: last, createdAt: now.addingTimeInterval(-90 * 86_400))
+        let other = Contact(
+            systemContactRef: "stay-g", displayName: "Mom", tracked: true, cadenceDays: 14,
+            lastInteractedAt: last, createdAt: now.addingTimeInterval(-80 * 86_400))
+        for card in [primary, other] { try await environment.contacts.upsert(card) }
+        try await environment.groups.merge(
+            ContactGroup(displayName: "Mom", primaryContactId: primary.id, createdAt: now),
+            memberIds: [primary.id, other.id])
+        let firedAt = now.addingTimeInterval(-86_400)
+        try await environment.reminders.upsert(ScheduledReminder(
+            id: SchedulingPass.reminderID(contactId: primary.id, kind: .cadence),
+            contactId: primary.id, kind: .cadence, scheduledFor: firedAt,
+            osNotificationId: SchedulingPass.notificationId(contactId: primary.id, kind: .cadence),
+            state: .fired, firedCycle: last.addingTimeInterval(14 * 86_400)))
+        let store = MissingContactRefStore.ephemeral()
+        try store.save([ContactRefHasher.hash("gone-g"): now.addingTimeInterval(-6 * 60)])
+        let source = MutableContactsSource(status: .authorized, contacts: [
+            SystemContact(identifier: "stay-g", givenName: "Mom", familyName: "",
+                          phoneNumbers: [], emailAddresses: []),
+        ])
+        let clock = MutableClock(now)
+        let launch = coordinator(
+            environment: environment, source: source, clock: clock.now,
+            schedulerClock: clock.now, missingContactRefStore: store)
+
+        await launch.start()
+
+        #expect(try await environment.contacts.fetch(id: primary.id)?.archivedAt != nil)
+        let rows = try await environment.reminders.fetchSchedule().reminders
+        let row = try #require(rows.first { $0.id == SchedulingPass.reminderID(contactId: other.id, kind: .cadence) })
+        #expect(row.state == .fired)
+        #expect(row.scheduledFor == firedAt)
+        #expect(try await environment.reminders.fetchPending(forContact: other.id).isEmpty)
+    }
 }

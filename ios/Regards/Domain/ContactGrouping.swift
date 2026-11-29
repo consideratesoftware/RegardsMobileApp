@@ -4,17 +4,20 @@ import Foundation
 /// under virtual merges") from one set of inputs, so every reader of a
 /// `ScheduleSnapshot` agrees on who a group's face is and what its anchor is.
 ///
-/// - A group has a face when its `primaryContactId` is an active card whose
-///   `contactGroupId` is that group. A group with no face (its primary was
-///   archived or moved to another group) has no effect: each card stands
-///   alone.
+/// - A group's face is its `primaryContactId` when that is an active card
+///   whose `contactGroupId` is that group. When it isn't (the primary was
+///   archived or moved to another group), the face is the group's
+///   earliest-created active card, ties by id, so the group stays one
+///   target. A group with no active card has no face.
 /// - A card in a group with a face, other than the face, is absorbed.
-/// - The face's anchor is the latest `lastInteractedAt` across its family,
-///   else the face's `createdAt`. Everyone else keeps
+/// - The face's anchor is the latest `lastInteractedAt` across every card
+///   of the group, archived ones too, else the face's `createdAt`. An
+///   archived card's interactions still happened, so archiving one never
+///   moves the group's cycle earlier. Everyone else keeps
 ///   `lastInteractedAt ?? createdAt` (§9 contract 3).
 ///
-/// Archived cards count for nothing; the inputs should hold active cards
-/// only, and an archived one is ignored.
+/// An archived card is never a face, a family member or absorbed; it counts
+/// only toward its group's anchor.
 public struct ContactGrouping: Sendable, Equatable {
     /// Active cards by id.
     private let cardsById: [UUID: Contact]
@@ -22,28 +25,45 @@ public struct ContactGrouping: Sendable, Equatable {
     private let faceByGroup: [UUID: UUID]
     /// Group id to its active members, for groups that have a face.
     private let membersByGroup: [UUID: [Contact]]
+    /// Group id to the latest `lastInteractedAt` of its archived cards.
+    private let archivedLastByGroup: [UUID: Date]
 
     /// `cards` may repeat a card (a tracked grouped card is in both of a
     /// snapshot's lists); the first copy wins.
     public init(groups: [ContactGroup], cards: [Contact]) {
         var byId: [UUID: Contact] = [:]
-        for card in cards where card.isActive && byId[card.id] == nil {
-            byId[card.id] = card
+        var archivedLast: [UUID: Date] = [:]
+        for card in cards {
+            guard card.isActive else {
+                if let groupId = card.contactGroupId, let last = card.lastInteractedAt {
+                    archivedLast[groupId] = max(archivedLast[groupId] ?? last, last)
+                }
+                continue
+            }
+            if byId[card.id] == nil { byId[card.id] = card }
+        }
+        var active: [UUID: [Contact]] = [:]
+        for card in byId.values {
+            guard let groupId = card.contactGroupId else { continue }
+            active[groupId, default: []].append(card)
         }
         var faces: [UUID: UUID] = [:]
-        for group in groups {
-            guard let primary = byId[group.primaryContactId],
-                  primary.contactGroupId == group.id else { continue }
-            faces[group.id] = primary.id
-        }
         var members: [UUID: [Contact]] = [:]
-        for card in byId.values {
-            guard let groupId = card.contactGroupId, faces[groupId] != nil else { continue }
-            members[groupId, default: []].append(card)
+        for group in groups {
+            guard let cards = active[group.id], !cards.isEmpty else { continue }
+            if let primary = byId[group.primaryContactId], primary.contactGroupId == group.id {
+                faces[group.id] = primary.id
+            } else if let fallback = cards.min(by: { lhs, rhs in
+                lhs.createdAt != rhs.createdAt ? lhs.createdAt < rhs.createdAt : lhs.id.uuidString < rhs.id.uuidString
+            }) {
+                faces[group.id] = fallback.id
+            }
+            members[group.id] = cards
         }
         self.cardsById = byId
         self.faceByGroup = faces
         self.membersByGroup = members
+        self.archivedLastByGroup = archivedLast
     }
 
     /// The face of the card's group when that group has a face, else the
@@ -82,9 +102,10 @@ public struct ContactGrouping: Sendable, Equatable {
     }
 
     /// The date the card's next cadence cycle counts from. For a face, the
-    /// latest `lastInteractedAt` across its family (with `contact`'s own
-    /// value in place of its stored copy), else the face's `createdAt`. For
-    /// any other card, `lastInteractedAt ?? createdAt`.
+    /// latest `lastInteractedAt` across its family and the group's archived
+    /// cards (with `contact`'s own value in place of its stored copy), else
+    /// the face's `createdAt`. For any other card,
+    /// `lastInteractedAt ?? createdAt`.
     public func anchor(of contact: Contact) -> Date {
         guard let groupId = contact.contactGroupId,
               faceByGroup[groupId] == contact.id,
@@ -93,6 +114,7 @@ public struct ContactGrouping: Sendable, Equatable {
         }
         var dates = members.filter { $0.id != contact.id }.compactMap(\.lastInteractedAt)
         if let own = contact.lastInteractedAt { dates.append(own) }
+        if let archived = archivedLastByGroup[groupId] { dates.append(archived) }
         return dates.max() ?? contact.createdAt
     }
 }

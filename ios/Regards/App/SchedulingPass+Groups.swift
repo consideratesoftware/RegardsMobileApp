@@ -23,6 +23,19 @@ extension SchedulingPass {
         try await reschedule(only: nil)
     }
 
+    /// The cycle carry for a Contacts reconcile, from a snapshot read before it. A reconcile can
+    /// archive or unarchive a grouped card, which hands its group's face to another card
+    /// (`ContactGrouping`) with no `regroup`. Without the carry, the new face's cancelled row would
+    /// notify again for a cycle the old face already fired, and a snooze would be lost. It writes
+    /// no delivery; the caller's `runFull()` reschedules after it. `before` was read without the
+    /// lock, so a row written since then is taken from the fresh read (`after` wins).
+    public func carryCycles(since before: ScheduleSnapshot) async throws {
+        await lock()
+        defer { unlock() }
+        let after = try await reminders.fetchSchedule()
+        try await carryCycles(before: before, after: after, now: clock())
+    }
+
     /// Face, family and anchor answers for Contact Detail, from one snapshot.
     /// A read only, so it takes no lock, like `nextReminderDate`.
     public func currentGrouping() async throws -> ContactGrouping {

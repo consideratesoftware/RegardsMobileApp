@@ -194,4 +194,68 @@ extension SchedulingPassGroupTests {
         #expect(try await fixture.cadenceRow(primary)?.scheduledFor == PassFixture.at("2026-06-09 18:00"))
         #expect(try await fixture.cadenceRow(other)?.scheduledFor == PassFixture.at("2026-06-10 18:00"))
     }
+
+    // MARK: - Archive
+
+    /// The user tapped Caught up on the group (logged on the primary P), then deleted P in iOS Contacts,
+    /// so the reconciler archives it. M is the group's face now, and P's interaction still counts, so
+    /// M's cycle starts at the Caught up. Before the fix the group had no face and M stood alone on its
+    /// own 05-01 anchor: it was delivered at 18:00 that same day.
+    @Test(
+        "Archiving the primary after a Caught up doesn't notify the other card",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func archivingThePrimaryAfterACaughtUpDoesNotNotify(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend, now: "2026-06-10 10:00", scheduling: true)
+        let primary = try await fixture.addContact(1, cadenceDays: 14)
+        let other = try await fixture.addContact(2, cadenceDays: 14)
+        _ = try await fixture.mergeGroup(primary, with: [other])
+        #expect(try await fixture.pass.recordInteraction(contactId: primary.id, .caughtUp))
+
+        try await fixture.archive(primary)
+
+        let row = try #require(try await fixture.cadenceRow(other))
+        #expect(row.scheduledFor == PassFixture.at("2026-06-24 18:00"))
+        fixture.setNow("2026-06-10 18:30")
+        try await fixture.pass.runFull()
+        #expect(try await fixture.groupDeliveries(primary, other).isEmpty)
+    }
+
+    /// The group row fired on P at 06-10 18:00. On 06-11 P is archived and M becomes the face. The
+    /// reconcile's cycle carry writes M's row fired for that cycle. Without the carry, M's cancelled
+    /// row was rewritten for the same cycle and delivered at 06-11 18:00.
+    @Test(
+        "Archiving the primary after the group was notified doesn't notify again",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func archivingThePrimaryAfterTheGroupFiredDoesNotNotifyAgain(backend: RepositoryContractBackend) async throws {
+        let fixture = try await PassFixture(backend: backend, now: "2026-06-10 10:00", scheduling: true)
+        let primary = try await fixture.addContact(1)
+        let other = try await fixture.addContact(2)
+        _ = try await fixture.mergeGroup(primary, with: [other])
+        fixture.setNow("2026-06-10 18:30")
+        try await fixture.pass.runFull()
+        #expect(try await fixture.groupDeliveries(primary, other) == [PassFixture.requestId(primary)])
+        fixture.setNow("2026-06-11 10:00")
+
+        try await fixture.archive(primary)
+
+        let row = try #require(try await fixture.row(fixture.cadenceID(other)))
+        #expect(row.state == .fired)
+        #expect(row.scheduledFor == PassFixture.at("2026-06-10 18:00"))
+        fixture.setNow("2026-06-11 18:30")
+        try await fixture.pass.runFull()
+        #expect(try await fixture.groupDeliveries(primary, other) == [PassFixture.requestId(primary)])
+    }
+}
+
+extension PassFixture {
+    /// Archives `contact` as a Contacts reconcile does: read the schedule, archive, run the reconcile's
+    /// cycle carry, then `runFull()` (`AppLaunchCoordinator.performOneReconciliationPass`).
+    func archive(_ contact: Contact) async throws {
+        let before = try await repositories.reminders.fetchSchedule()
+        try await repositories.contacts.archive(id: contact.id, at: clock.now())
+        try await pass.carryCycles(since: before)
+        try await pass.runFull()
+    }
 }

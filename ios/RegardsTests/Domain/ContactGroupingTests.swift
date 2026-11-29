@@ -47,22 +47,42 @@ struct ContactGroupingTests {
         #expect(grouping.family(of: mom.id) == grouping.family(of: mother.id))
     }
 
-    @Test("A group whose primary is archived has no face, and each card stands alone")
-    func archivedPrimaryLeavesAFacelessGroup() {
+    /// The primary was archived (deleted from iOS Contacts). The group stays
+    /// one target under its earliest-created active card, and the archived
+    /// primary's interaction still counts, so the group's cycle doesn't move
+    /// earlier. Before this, each card stood alone on its own anchor.
+    @Test("A group whose primary is archived keeps a face, and the primary's interaction still counts")
+    func archivedPrimaryHandsTheFaceToTheEarliestCard() {
         let groupId = UUID()
-        let mom = Self.card("Mom", group: groupId, archived: true)
-        let mother = Self.card("Mother", group: groupId, lastInteractedDaysAgo: 3)
-        let grouping = ContactGrouping(groups: [Self.group(groupId, primary: mom)], cards: [mom, mother])
+        let mom = Self.card("Mom", group: groupId, lastInteractedDaysAgo: 0, archived: true)
+        let mother = Self.card("Mother", group: groupId, lastInteractedDaysAgo: 40, createdDaysAgo: 50)
+        let mum = Self.card("Mum", group: groupId, lastInteractedDaysAgo: 60, createdDaysAgo: 80)
+        let grouping = ContactGrouping(groups: [Self.group(groupId, primary: mom)], cards: [mom, mother, mum])
 
-        #expect(grouping.faceId(of: mother.id) == mother.id)
-        #expect(!grouping.isAbsorbed(mother.id))
-        #expect(grouping.family(of: mother.id) == [mother.id])
-        #expect(grouping.cards(of: mother.id) == [mother])
+        #expect(grouping.faceId(of: mother.id) == mum.id)
+        #expect(grouping.isAbsorbed(mother.id))
+        #expect(!grouping.isAbsorbed(mum.id))
+        #expect(grouping.cards(of: mother.id) == [mum, mother])
         #expect(grouping.cards(of: mom.id).isEmpty)
+        #expect(!grouping.isAbsorbed(mom.id))
+        #expect(grouping.anchor(of: mum) == Self.base)
     }
 
-    @Test("A group whose primary now belongs to another group has no face")
-    func primaryInAnotherGroupLeavesAFacelessGroup() {
+    @Test("A fallback face with a createdAt tie goes to the smaller id")
+    func fallbackFaceTieGoesToTheSmallerId() {
+        let groupId = UUID()
+        let mom = Self.card("Mom", group: groupId, archived: true)
+        let first = Self.card("B", group: groupId, createdDaysAgo: 10)
+        let second = Self.card("A", group: groupId, createdDaysAgo: 10)
+        let grouping = ContactGrouping(groups: [Self.group(groupId, primary: mom)], cards: [mom, first, second])
+        let smaller = first.id.uuidString < second.id.uuidString ? first.id : second.id
+
+        #expect(grouping.faceId(of: first.id) == smaller)
+        #expect(grouping.faceId(of: second.id) == smaller)
+    }
+
+    @Test("A group whose primary now belongs to another group falls back to its remaining card")
+    func primaryInAnotherGroupHandsTheFaceOver() {
         let groupId = UUID()
         let otherGroupId = UUID()
         let mom = Self.card("Mom", group: otherGroupId)
@@ -75,16 +95,28 @@ struct ContactGroupingTests {
         #expect(grouping.faceId(of: mom.id) == mom.id)
     }
 
-    @Test("An archived member is not in the family and adds nothing to the anchor")
-    func archivedMemberIsNotFamily() {
+    @Test("A group with no active card has no face")
+    func groupWithNoActiveCardHasNoFace() {
+        let groupId = UUID()
+        let mom = Self.card("Mom", group: groupId, lastInteractedDaysAgo: 1, archived: true)
+        let alone = Self.card("Alone", lastInteractedDaysAgo: 5)
+        let grouping = ContactGrouping(groups: [Self.group(groupId, primary: mom)], cards: [mom, alone])
+
+        #expect(grouping.cards(of: mom.id).isEmpty)
+        #expect(grouping.anchor(of: alone) == Self.base.addingTimeInterval(-5 * Self.day))
+    }
+
+    @Test("An archived member is not in the family, and its interaction counts toward the anchor")
+    func archivedMemberIsNotFamilyButCountsTowardTheAnchor() {
         let groupId = UUID()
         let mom = Self.card("Mom", group: groupId, lastInteractedDaysAgo: 20)
         let old = Self.card("Mom old", group: groupId, lastInteractedDaysAgo: 1, archived: true)
-        let grouping = ContactGrouping(groups: [Self.group(groupId, primary: mom)], cards: [mom, old])
+        let older = Self.card("Mom older", group: groupId, lastInteractedDaysAgo: 30, archived: true)
+        let grouping = ContactGrouping(groups: [Self.group(groupId, primary: mom)], cards: [mom, old, older])
 
         #expect(grouping.family(of: mom.id) == [mom.id])
         #expect(!grouping.isAbsorbed(old.id))
-        #expect(grouping.anchor(of: mom) == Self.base.addingTimeInterval(-20 * Self.day))
+        #expect(grouping.anchor(of: mom) == Self.base.addingTimeInterval(-1 * Self.day))
     }
 
     @Test("The face's anchor is the latest interaction across its family, untracked cards too")

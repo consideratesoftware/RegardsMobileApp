@@ -16,9 +16,10 @@ public struct ScheduleSnapshot: Sendable, Equatable {
     public let window: ReminderWindow
     /// Every virtual-merge group, ordered by `id` (TF-10).
     public let groups: [ContactGroup]
-    /// Every active card with a `contactGroupId`, tracked or not, ordered by
-    /// `id`. An untracked member's interactions still count toward its
-    /// group's anchor (§7).
+    /// Every card with a `contactGroupId`, tracked or not, archived or not,
+    /// ordered by `id`. An untracked or archived member's interactions still
+    /// count toward its group's anchor (§7); an archived one counts for
+    /// nothing else.
     public let groupMembers: [Contact]
 
     public init(
