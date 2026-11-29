@@ -72,7 +72,8 @@ public struct AppRuntime: Sendable {
     /// never needs a new runtime or a second pass.
     public let scheduler: SchedulingPass
     /// The Contacts and Calendar occasion cache the pass reads (§9a). The
-    /// coordinator refreshes it before each of its passes. Nil for the mock
+    /// coordinator refreshes it before each of its passes, and the pass awaits
+    /// its first load before taking the lock (R66). Nil for the mock
     /// runtime and for a production runtime built without one.
     public let occasionStore: OccasionStore?
 
@@ -96,6 +97,7 @@ public struct AppRuntime: Sendable {
             interactions: environment.interactions,
             window: environment.window,
             occasions: occasions,
+            loadOccasions: { await occasionStore?.loadIfNeeded() },
             notifications: notifications,
             clock: clock
         )

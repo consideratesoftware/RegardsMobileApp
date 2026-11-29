@@ -4,15 +4,17 @@ import Foundation
 /// birthdays and dates from Contacts, and birthdays from the device
 /// calendars. In memory only, keyed by `systemContactRef`, never persisted
 /// (§7). The coordinator calls `refresh()` before each of its passes, outside
-/// the pass lock, and the pass reads the cache through `occasions(for:)`, so
-/// the lock never spans a Contacts or EventKit read once the first read has
-/// landed (R66).
+/// the pass lock. Every pass entry that reads occasions awaits `loadIfNeeded()`
+/// before it takes the lock, and the pass reads the cache through
+/// `occasions(for:)`, so the lock never spans a Contacts or EventKit read (R66).
 ///
 /// Invariants:
-/// 1. After each source has had one good read, `occasions(for:)` awaits no
-///    source. Before that, `occasions(for:)` runs one refresh, so the pass
-///    never takes "not read yet" for "no occasions" and cancels rows. A read
-///    that throws doesn't count, so a failed first read is tried again.
+/// 1. `occasions(for:)` reads only the cache and awaits no source.
+///    `loadIfNeeded()` runs one refresh until each source has had one good
+///    read, so a pass that starts before the first read lands (a cold launch,
+///    a notification action) waits for it outside the lock, and never takes
+///    "not read yet" for "no occasions" and cancels rows. A read that throws
+///    doesn't count, so a failed first read is tried again by the next entry.
 ///    Accepted residual: a source that throws on every read of a launch
 ///    reads as empty for that launch.
 /// 2. A source without permission gives nothing. Contacts needs `.authorized`
@@ -69,9 +71,13 @@ public actor OccasionStore {
         }
     }
 
-    /// The occasions of `cards`, under each card's id.
-    public func occasions(for cards: [Contact]) async -> [ContactOccasion] {
+    /// Refreshes unless each source has had one good read (invariant 1). The pass awaits this outside its lock.
+    public func loadIfNeeded() async {
         if !contactsLoaded || !calendarLoaded { await refresh() }
+    }
+
+    /// The occasions of `cards`, under each card's id, from the cache only (invariant 1).
+    public func occasions(for cards: [Contact]) -> [ContactOccasion] {
         var result: [ContactOccasion] = []
         for card in cards {
             for date in contactsDates[card.systemContactRef] ?? [] {

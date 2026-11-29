@@ -28,8 +28,9 @@ extension AppLaunchCoordinator {
     /// trigger runs the pass again.
     ///
     /// The occasion refresh runs first and outside the pass lock (R66), so the
-    /// pass reads cached occasions and Snooze or Caught up never waits on a
-    /// Contacts or Calendar read.
+    /// pass reads cached occasions and Snooze or Caught up never waits on this
+    /// refresh. Before the first read lands, each pass entry runs that read
+    /// itself, still outside the lock (`OccasionStore.loadIfNeeded()`).
     func runSchedulingPass(runtime: AppRuntime) async {
         await runtime.occasionStore?.refresh()
         do {

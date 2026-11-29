@@ -34,7 +34,8 @@ struct SchedulingPassOccasionSourceTests {
         let calendar = FakeCalendarSource(birthdays: birthdays)
         let store = OccasionStore(contacts: contacts, calendar: calendar)
         let fixture = try await PassFixture(
-            backend: backend, now: now, occasions: { await store.occasions(for: $0) }, scheduling: true)
+            backend: backend, now: now, occasions: { await store.occasions(for: $0) },
+            loadOccasions: { await store.loadIfNeeded() }, scheduling: true)
         return Harness(fixture: fixture, contacts: contacts, calendar: calendar, store: store)
     }
 
@@ -152,6 +153,7 @@ struct SchedulingPassOccasionSourceTests {
         init(_ store: OccasionStore) { self.store = store }
         func replace(with newStore: OccasionStore) { store = newStore }
         func occasions(for cards: [Contact]) async -> [ContactOccasion] { await store.occasions(for: cards) }
+        func loadIfNeeded() async { await store.loadIfNeeded() }
     }
 
     /// The next launch's first read throws once. The pass must not take the empty cache for "no
@@ -169,7 +171,8 @@ struct SchedulingPassOccasionSourceTests {
             contacts: MutableContactsSource(status: .authorized, contacts: people),
             calendar: FakeCalendarSource(birthdays: birthdays)))
         let fixture = try await PassFixture(
-            backend: backend, occasions: { await box.occasions(for: $0) }, scheduling: true)
+            backend: backend, occasions: { await box.occasions(for: $0) },
+            loadOccasions: { await box.loadIfNeeded() }, scheduling: true)
         let contact = try await fixture.addContact(1)
         try await fixture.pass.runFull()
         let row = try #require(try await fixture.occasionRow(contact, .birthday))
@@ -228,6 +231,71 @@ struct SchedulingPassOccasionSourceTests {
         await gate.open()
         await slowRefresh.value
         _ = try await actions.value
+    }
+
+    /// R66 on a cold start. The relaunched store has never loaded and its Calendar read is held. A Caught
+    /// up or a regroup is the first caller: it waits for the read outside the pass lock, so another pass
+    /// entry (the cycle carry) runs to completion meanwhile, and the pending birthday is kept once the read
+    /// lands. Fails on old code: `occasions(for:)` ran the first read inside the lock, so the carry waited
+    /// on the gate. Fails under the mutation where `lockAfterLoadingOccasions()` skips `loadOccasions()`:
+    /// the pass reads the empty cache and cancels the birthday row and its request.
+    @Test(
+        "A cold-start Caught up or regroup reads occasions outside the pass lock",
+        arguments: RepositoryContractBackend.allCases, ["caughtUp", "regroup"]
+    )
+    func coldStartEntryReadsOccasionsOutsideTheLock(backend: RepositoryContractBackend, entry: String) async throws {
+        let people = [Self.leia()]
+        let box = StoreBox(OccasionStore(
+            contacts: MutableContactsSource(status: .authorized, contacts: people),
+            calendar: FakeCalendarSource(birthdays: [Self.calendarLeia()])))
+        let fixture = try await PassFixture(
+            backend: backend, occasions: { await box.occasions(for: $0) },
+            loadOccasions: { await box.loadIfNeeded() }, scheduling: true)
+        let contact = try await fixture.addContact(1)
+        // The first launch loads as the coordinator does, before its pass.
+        await box.loadIfNeeded()
+        try await fixture.pass.runFull()
+        let row = try #require(try await fixture.occasionRow(contact, .birthday))
+        let request = PassFixture.requestId(contact, .birthday)
+        #expect(try await fixture.pendingRequest(request) != nil)
+
+        let calendar = FakeCalendarSource(birthdays: [Self.calendarLeia()])
+        let gate = AsyncGate()
+        await calendar.holdNextFetch(on: gate)
+        await box.replace(with: OccasionStore(
+            contacts: MutableContactsSource(status: .authorized, contacts: people), calendar: calendar))
+        let first = Task {
+            if entry == "caughtUp" {
+                _ = try await fixture.pass.recordInteraction(contactId: contact.id, .caughtUp)
+            } else {
+                try await fixture.pass.regroup {}
+            }
+        }
+        // Bounded, so the mutation that never reads fails on the row check below instead of hanging.
+        var arrived = false
+        for _ in 0..<500 where !arrived {
+            arrived = await gate.arrivalCount > 0
+            if !arrived { try await Task.sleep(for: .milliseconds(10)) }
+        }
+
+        let before = try await fixture.repositories.reminders.fetchSchedule()
+        let done = AsyncGate()
+        let other = Task {
+            try await fixture.pass.carryCycles(since: before)
+            await done.open()
+        }
+        var finished = false
+        for _ in 0..<500 where !finished {
+            try await Task.sleep(for: .milliseconds(10))
+            finished = await done.isOpened
+        }
+
+        #expect(finished, "the pass lock was held across the Calendar read")
+        await gate.open()
+        try await first.value
+        try await other.value
+        #expect(try await fixture.occasionRow(contact, .birthday) == row)
+        #expect(try await fixture.pendingRequest(request) != nil)
     }
 
     // MARK: - Year rollover

@@ -11,41 +11,33 @@ import Foundation
 /// whole group. A group change moves a target's anchor, earlier or later, with no
 /// interaction; `regroup`'s cycle carry keeps a fired cycle from notifying again.
 ///
-/// **Derivation (§9).** A cadence row's `scheduledFor` is
-/// `nextAllowedSlot(max(now, overdueAt, snoozedUntil))` in the contact's
-/// effective window (`reminderWindowOverride ?? global`), moved past the
-/// day of any occasion of the same contact that will notify (contract 6).
-/// An occasion row's `scheduledFor` is its next occurrence at the global
-/// `occasionTime`, moved out of the effective window's quiet hours by
-/// `ReminderEngine.occasionFireDate`, or the occurrence itself when quiet
-/// hours run past its day (§9 contract 4: the row stays, no notification).
+/// **Derivation (§9).** A cadence row's `scheduledFor` is `nextAllowedSlot(max(now, overdueAt, snoozedUntil))`
+/// in the contact's effective window (`reminderWindowOverride ?? global`), moved past the day of any occasion
+/// of the same contact that will notify (contract 6). An occasion row's `scheduledFor` is its next occurrence
+/// at the global `occasionTime`, moved out of the effective window's quiet hours by
+/// `ReminderEngine.occasionFireDate`, or the occurrence itself when quiet hours run past its day (§9 contract
+/// 4: the row stays, no notification).
 ///
-/// **Per-pass window (R55).** Every run reads the global window and builds
-/// its calendar from that window's timezone. Nothing is cached, so a window
-/// edit never leaves the pass on a stale zone or needs a second pass.
+/// **Per-pass window (R55).** Every run reads the global window and builds its calendar from that window's
+/// timezone. Nothing is cached, so a window edit never leaves the pass on a stale zone or needs a second pass.
 ///
-/// **Fired marking and no re-nag (§9 "Notification fired").** Each run
-/// first marks covered pending rows at or before `now` fired. The pass
-/// never cancels a fired row; Snooze replaces a fired cadence row with a
-/// pending one in the same cycle (§9 Snooze). Each row records its cycle in
-/// `firedCycle` (§7 v4). A fired cadence row stays while that cycle covers
-/// `overdueAt`. Only an interaction, or a longer cadence whose overdue time
-/// is still ahead at the first run after the edit, starts a new cycle. A
-/// fired occasion holds every occurrence up to its day, and a cancelled
-/// occasion row keeps that hold (the snapshot carries it, R69). A clock set
-/// back re-arms neither, with 1 exception (§9): a cadence lengthened, then
-/// the clock set back before its new overdue time with no run in between.
+/// **Fired marking and no re-nag (§9 "Notification fired").** Each run first marks covered pending rows at
+/// or before `now` fired. The pass never cancels a fired row; Snooze replaces a fired cadence row with a
+/// pending one in the same cycle (§9 Snooze). Each row records its cycle in `firedCycle` (§7 v4). A fired
+/// cadence row stays while that cycle covers `overdueAt`. Only an interaction, or a longer cadence whose
+/// overdue time is still ahead at the first run after the edit, starts a new cycle. A fired occasion holds
+/// every occurrence up to its day, and a cancelled occasion row keeps that hold (the snapshot carries it,
+/// R69). A clock set back re-arms neither, with 1 exception (§9): a cadence lengthened, then the clock set
+/// back before its new overdue time with no run in between.
 ///
-/// **Corrupt rows.** Runs read one `fetchSchedule()` snapshot, which drops
-/// an undecodable contact (with its rows) or row. The pass never cancels what
-/// it can't decode, one bad row never stops scheduling for everyone else, and
-/// a write at an undecodable row's id replaces it. The orphan sweep's reads
-/// fail closed and skip only the sweep: `runFull()` over any undecodable
-/// pending row, `run(for:)` only over that contact's.
+/// **Corrupt rows.** Runs read one `fetchSchedule()` snapshot, which drops an undecodable contact (with its
+/// rows) or row. The pass never cancels what it can't decode, one bad row never stops scheduling for everyone
+/// else, and a write at an undecodable row's id replaces it. The orphan sweep's reads fail closed and skip
+/// only the sweep: `runFull()` over any undecodable pending row, `run(for:)` only over that contact's.
 ///
-/// **OS notifications (§9a).** The pass is the only caller of the scheduling
-/// members. After every run and every Snooze it syncs the OS pending list to
-/// the rows (`SchedulingPass+Notifications.swift`); nil `notifications` means no OS calls.
+/// **OS notifications (§9a).** The pass is the only caller of the scheduling members. After every run and
+/// every Snooze it syncs the OS pending list to the rows (`SchedulingPass+Notifications.swift`); nil
+/// `notifications` means no OS calls.
 public actor SchedulingPass {
     // Internal, not private, so the notification sync in its own file reads them.
     let reminders: any ReminderRepository
@@ -53,6 +45,8 @@ public actor SchedulingPass {
     private let interactions: any InteractionRepository
     private let window: any ReminderWindowRepository
     let occasions: @Sendable ([Contact]) async -> [ContactOccasion]
+    /// Awaited outside the lock before each entry that reads occasions (`lockAfterLoadingOccasions`).
+    let loadOccasions: @Sendable () async -> Void
     let notifications: (any NotificationScheduling)?
     let clock: @Sendable () -> Date
 
@@ -62,27 +56,23 @@ public actor SchedulingPass {
     /// when it checks that contact, so a run that throws leaves each contact it did not reach at its last answer.
     public private(set) var zeroCapacityContactIds: Set<UUID> = []
 
-    /// One FIFO lock over every mutation (R59). Each mutation suspends
-    /// between its reads and its writes, and an actor is reentrant at every
-    /// suspension; the lock keeps a decision made before a suspension from
-    /// being applied after someone else's write.
+    /// One FIFO lock over every mutation (R59). Each mutation suspends between its reads and its writes, and an
+    /// actor is reentrant at every suspension; the lock keeps a decision made before a suspension from being
+    /// applied after someone else's write.
     ///
-    /// **Load-bearing premise: one instance.** The lock is actor state, so it
-    /// serialises only callers sharing this `SchedulingPass`. `AppRuntime`
-    /// holds exactly one and every screen gets that one.
+    /// **Load-bearing premise: one instance.** The lock is actor state, so it serialises only callers sharing
+    /// this `SchedulingPass`. `AppRuntime` holds exactly one and every screen gets that one.
     private var isBusy = false
     private var lockWaiters: [CheckedContinuation<Void, Never>] = []
 
-    /// Suspends until no other mutation is in flight. Always pair with
-    /// `unlock` via `defer`.
+    /// Suspends until no other mutation is in flight. Always pair with `unlock` via `defer`.
     func lock() async {
         guard isBusy else {
             isBusy = true
             return
         }
         await withCheckedContinuation { lockWaiters.append($0) }
-        // `unlock` hands the lock over without releasing it, so it is held
-        // on our behalf here and no third caller can slip in between.
+        // `unlock` hands the lock over without releasing it, so it is held for us and no third caller slips in.
     }
 
     func unlock() {
@@ -93,16 +83,23 @@ public actor SchedulingPass {
         lockWaiters.removeFirst().resume()
     }
 
-    /// `interactions`, `window` and `occasions` have no default: a silent
-    /// fallback is the R9 bug. Production passes the `OccasionStore` cache
-    /// (Contacts and Calendar), or `[]` without a store. `notifications` nil
-    /// means the pass makes no OS calls at all.
+    /// The lock for every entry that reads occasions. The source's first read lands before the lock is taken,
+    /// so no Contacts or Calendar read ever runs inside it (R66); inside, `occasions` reads the cache.
+    func lockAfterLoadingOccasions() async {
+        await loadOccasions()
+        await lock()
+    }
+
+    /// `interactions`, `window` and `occasions` have no default: a silent fallback is the R9 bug. Production
+    /// passes the `OccasionStore` cache (Contacts and Calendar), or `[]` without a store, and the store's
+    /// `loadIfNeeded` as `loadOccasions`. `notifications` nil means the pass makes no OS calls at all.
     public init(
         reminders: any ReminderRepository,
         contacts: any ContactRepository,
         interactions: any InteractionRepository,
         window: any ReminderWindowRepository,
         occasions: @escaping @Sendable ([Contact]) async -> [ContactOccasion],
+        loadOccasions: @escaping @Sendable () async -> Void = {},
         notifications: (any NotificationScheduling)? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
@@ -111,6 +108,7 @@ public actor SchedulingPass {
         self.interactions = interactions
         self.window = window
         self.occasions = occasions
+        self.loadOccasions = loadOccasions
         self.notifications = notifications
         self.clock = clock
     }
@@ -120,14 +118,14 @@ public actor SchedulingPass {
     /// Launch, foreground, and global-window reconcile (§9a). Idempotent: a
     /// second run on the same clock makes no writes.
     public func runFull() async throws {
-        await lock()
+        await lockAfterLoadingOccasions()
         defer { unlock() }
         try await reschedule(only: nil)
     }
 
     /// One contact's reconcile, after an override edit.
     public func run(for contactId: UUID) async throws {
-        await lock()
+        await lockAfterLoadingOccasions()
         defer { unlock() }
         try await reschedule(only: contactId)
     }
@@ -353,7 +351,7 @@ public actor SchedulingPass {
     /// Throws when the window read or the write fails.
     @discardableResult
     public func snooze(contactId: UUID) async throws -> Bool {
-        await lock()
+        await lockAfterLoadingOccasions()
         defer { unlock() }
         // `try?` twice. A failed snapshot read falls back to the card alone, as if ungrouped; a
         // wrong id's row is cancelled by the next run. A failed contact read refuses like an
@@ -418,7 +416,7 @@ public actor SchedulingPass {
     /// before a later cancellation threw; the next run finishes the job.
     @discardableResult
     public func recordInteraction(contactId: UUID, _ interaction: Interaction) async throws -> Bool {
-        await lock()
+        await lockAfterLoadingOccasions()
         defer { unlock() }
         // `try?`: a failed read falls back to the card itself, and the reschedule then fails as it would have.
         let target = (try? await reminders.fetchSchedule().grouping.faceId(of: contactId)) ?? contactId

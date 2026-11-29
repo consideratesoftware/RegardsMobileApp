@@ -14,7 +14,7 @@ extension SchedulingPass {
     /// a cycle that already fired after its last interaction, and a snooze the
     /// group or a card had survives the change (§9a).
     public func regroup(_ change: @Sendable () async throws -> Void) async throws {
-        await lock()
+        await lockAfterLoadingOccasions()
         defer { unlock() }
         let before = try await reminders.fetchSchedule()
         try await change()

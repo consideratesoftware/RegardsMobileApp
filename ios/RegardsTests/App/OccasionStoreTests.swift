@@ -36,6 +36,13 @@ struct OccasionStoreTests {
         OccasionStore(contacts: contacts, calendar: calendar, clock: { Date(timeIntervalSince1970: 1_781_000_000) })
     }
 
+    /// A store after its first load, as the pass reads it.
+    static func loadedStore(_ contacts: MutableContactsSource, _ calendar: FakeCalendarSource?) async -> OccasionStore {
+        let store = store(contacts, calendar)
+        await store.loadIfNeeded()
+        return store
+    }
+
     // MARK: - Precedence and matching
 
     @Test("A Contacts birthday wins over a Calendar birthday for the same card")
@@ -44,7 +51,7 @@ struct OccasionStoreTests {
         let calendar = FakeCalendarSource(birthdays: [Self.calendarBirthday("Leia Organa's birthday")])
         let card = try Self.card(1, "a")
 
-        let found = await Self.store(contacts, calendar).occasions(for: [card])
+        let found = await Self.loadedStore(contacts, calendar).occasions(for: [card])
 
         #expect(found == [ContactOccasion(contactId: card.id, kind: .birthday, monthDay: Self.june12)])
     }
@@ -56,7 +63,7 @@ struct OccasionStoreTests {
         let calendar = FakeCalendarSource(birthdays: [Self.calendarBirthday("Leia Organa's birthday")])
         let card = try Self.card(1, "a")
 
-        let found = await Self.store(contacts, calendar).occasions(for: [card])
+        let found = await Self.loadedStore(contacts, calendar).occasions(for: [card])
 
         #expect(found == [
             ContactOccasion(contactId: card.id, kind: .anniversary, monthDay: MonthDay(month: 3, day: 4)),
@@ -72,7 +79,7 @@ struct OccasionStoreTests {
         let card = try Self.card(1, "a")
         let other = try Self.card(2, "b")
 
-        let found = await Self.store(contacts, calendar).occasions(for: [card, other])
+        let found = await Self.loadedStore(contacts, calendar).occasions(for: [card, other])
 
         #expect(found == [
             ContactOccasion(contactId: card.id, kind: .birthday, monthDay: Self.june20, source: .calendar),
@@ -91,7 +98,7 @@ struct OccasionStoreTests {
         let padme = try Self.card(1, "a")
         let leia = try Self.card(2, "b")
 
-        let found = await Self.store(contacts, calendar).occasions(for: [padme, leia])
+        let found = await Self.loadedStore(contacts, calendar).occasions(for: [padme, leia])
 
         #expect(found == [
             ContactOccasion(contactId: padme.id, kind: .birthday, monthDay: Self.june20, source: .calendar),
@@ -104,7 +111,7 @@ struct OccasionStoreTests {
         let calendar = FakeCalendarSource(birthdays: [Self.calendarBirthday("Leia Organa's birthday")])
         let group = try contractUUID(8_900)
 
-        let store = Self.store(contacts, calendar)
+        let store = await Self.loadedStore(contacts, calendar)
 
         #expect(await store.occasions(for: [try Self.card(1, "a"), try Self.card(2, "b")]).isEmpty)
         // One of the 2 is archived, or only one is grouped: still ambiguous.
@@ -124,7 +131,8 @@ struct OccasionStoreTests {
         let calendar = FakeCalendarSource(birthdays: [Self.calendarBirthday("Leia Organa's birthday", Self.june12)])
         let store = Self.store(contacts, calendar)
         let fixture = try await PassFixture(
-            backend: .mock, occasions: { await store.occasions(for: $0) }, scheduling: true)
+            backend: .mock, occasions: { await store.occasions(for: $0) },
+            loadOccasions: { await store.loadIfNeeded() }, scheduling: true)
         let face = try await fixture.addContact(1)
         let member = try await fixture.addContact(2, lastInteracted: "2026-05-02 10:00")
 
@@ -152,7 +160,7 @@ struct OccasionStoreTests {
         let leia = try Self.card(1, "a")
         let han = try Self.card(2, "b")
 
-        let found = await Self.store(contacts, calendar).occasions(for: [leia, han])
+        let found = await Self.loadedStore(contacts, calendar).occasions(for: [leia, han])
 
         #expect(found == [
             ContactOccasion(contactId: leia.id, kind: .birthday, monthDay: leapDay),
@@ -170,7 +178,7 @@ struct OccasionStoreTests {
         let contacts = MutableContactsSource(status: .authorized, contacts: [Self.person("a")])
         let calendar = FakeCalendarSource(status: status, birthdays: [Self.calendarBirthday("Leia Organa's birthday")])
 
-        let found = await Self.store(contacts, calendar).occasions(for: [try Self.card(1, "a")])
+        let found = await Self.loadedStore(contacts, calendar).occasions(for: [try Self.card(1, "a")])
 
         #expect(found.isEmpty)
         #expect(await calendar.fetchCount == 0)
@@ -195,7 +203,7 @@ struct OccasionStoreTests {
     func revokedCalendarDropsCalendarOccasions() async throws {
         let contacts = MutableContactsSource(status: .authorized, contacts: [Self.person("a")])
         let calendar = FakeCalendarSource(birthdays: [Self.calendarBirthday("Leia Organa's birthday")])
-        let store = Self.store(contacts, calendar)
+        let store = await Self.loadedStore(contacts, calendar)
         let card = try Self.card(1, "a")
         #expect(await store.occasions(for: [card]).count == 1)
 
@@ -208,7 +216,7 @@ struct OccasionStoreTests {
     @Test("Contacts denied gives no Contacts occasions")
     func contactsDeniedGivesNoContactsOccasions() async throws {
         let contacts = MutableContactsSource(status: .authorized, contacts: [Self.person("a", birthday: Self.june12)])
-        let store = Self.store(contacts, nil)
+        let store = await Self.loadedStore(contacts, nil)
         let card = try Self.card(1, "a")
         #expect(await store.occasions(for: [card]).count == 1)
 
@@ -227,7 +235,7 @@ struct OccasionStoreTests {
             Self.person("a", birthday: Self.june12), Self.person("b", "Han", "Solo"),
         ])
         let calendar = FakeCalendarSource(birthdays: [Self.calendarBirthday("Han Solo's birthday")])
-        let store = Self.store(contacts, calendar)
+        let store = await Self.loadedStore(contacts, calendar)
         let cards = [try Self.card(1, "a"), try Self.card(2, "b")]
         let before = await store.occasions(for: cards)
         #expect(before.count == 2)
@@ -251,18 +259,20 @@ struct OccasionStoreTests {
         }
     }
 
-    /// Invariant 1: the pass never takes "not read yet" for "no occasions".
-    @Test("Occasions asked for before the first read wait for it")
-    func occasionsBeforeTheFirstReadWaitForIt() async throws {
+    /// Invariant 1: the first load reads each source once, a loaded store reads no source, and
+    /// `occasions(for:)` never reads one, so the pass lock never spans a read (R66).
+    @Test("The first load reads each source once, and the occasions read only the cache")
+    func firstLoadReadsOnceAndOccasionsReadTheCache() async throws {
         let contacts = MutableContactsSource(status: .authorized, contacts: [Self.person("a", birthday: Self.june12)])
         let calendar = FakeCalendarSource()
         let store = Self.store(contacts, calendar)
 
-        let found = await store.occasions(for: [try Self.card(1, "a")])
+        #expect(await store.occasions(for: [try Self.card(1, "a")]).isEmpty)
+        #expect(contacts.fetchCountValue() == 0)
+        await store.loadIfNeeded()
+        await store.loadIfNeeded()
 
-        #expect(found.count == 1)
-        #expect(contacts.fetchCountValue() == 1)
-        _ = await store.occasions(for: [try Self.card(1, "a")])
+        #expect(await store.occasions(for: [try Self.card(1, "a")]).count == 1)
         #expect(contacts.fetchCountValue() == 1, "a loaded store reads no source")
         #expect(await calendar.fetchCount == 1)
     }
