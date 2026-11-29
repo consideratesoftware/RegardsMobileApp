@@ -13,6 +13,9 @@ import Observation
 /// 2. Only the most recently started refresh applies its result, so a slow
 ///    launch read can't undo a purchase that a later refresh saw.
 /// 3. Tips never change the tier.
+/// 4. Every lock decision reads `isLocked`, and `allowsChange()` is the only
+///    write gate. To make the lock stricter or lighter, change these 2
+///    members.
 ///
 /// Main-actor isolated because SwiftUI observes it and `Billing` is
 /// main-actor.
@@ -30,6 +33,22 @@ final class EntitlementStore {
     var isPaywallPresented = false
 
     var isLocked: Bool { tier == .free }
+
+    /// The write gate (invariant 4). True when unlocked. While locked it
+    /// presents the paywall and returns false, so the caller writes nothing.
+    func allowsChange() -> Bool {
+        guard isLocked else { return true }
+        isPaywallPresented = true
+        return false
+    }
+
+    /// The VoiceOver label of a control that opens the paywall while locked.
+    nonisolated static func lockedLabel(_ title: String) -> String {
+        "\(title). Unlock to change."
+    }
+
+    /// The VoiceOver hint of a control that opens the paywall while locked.
+    nonisolated static let lockedHint = "Opens the unlock screen."
 
     @ObservationIgnored private let billing: any Billing
     @ObservationIgnored private let profile: any UserProfileRepository
@@ -65,7 +84,13 @@ final class EntitlementStore {
         await refresh()
     }
 
-    func refresh() async {
+    /// Returns the tier this read computed, even when a newer refresh started
+    /// meanwhile and this one doesn't apply it (invariant 2). Nil when the
+    /// profile read failed and no lifetime unlock is owned. The notification
+    /// gate decides on this value, because the newer refresh may still be
+    /// running.
+    @discardableResult
+    func refresh() async -> EntitlementTier? {
         generation += 1
         let current = generation
         let owned = await billing.ownedProductIDs()
@@ -78,22 +103,26 @@ final class EntitlementStore {
             // Invariant 1: keep the last applied tier. The next scene
             // activation or transaction update tries again. An owned
             // lifetime unlock doesn't need the profile, so it still applies.
-            guard ownsLifetime, current == generation else { return }
-            tier = .lifetime
-            ownedProductIDs = owned
-            return
+            guard ownsLifetime else { return nil }
+            if current == generation {
+                tier = .lifetime
+                ownedProductIDs = owned
+            }
+            return .lifetime
         }
-        guard current == generation else { return }
         let start = Entitlement.trialStart(profile: profileStart, firstDownload: firstDownload)
         let now = clock()
-        tier = Entitlement.tier(
+        let read = Entitlement.tier(
             ownsLifetime: ownsLifetime,
             trialStart: start,
             now: now
         )
+        guard current == generation else { return read }
+        tier = read
         trialEndsAt = start.map(Entitlement.trialEnd)
         trialDaysLeft = start.map { Entitlement.trialDaysLeft(start: $0, now: now) }
         ownedProductIDs = owned
+        return read
     }
 
     /// While the tier is trial, refreshes each time the day count drops and

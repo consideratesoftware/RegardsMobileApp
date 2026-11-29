@@ -90,7 +90,7 @@ struct EntitlementStoreTests {
         #expect(store.tier == .lifetime)
 
         await billing.gate.open()
-        await stale.value
+        _ = await stale.value
         #expect(store.tier == .lifetime)
     }
 
@@ -231,6 +231,57 @@ struct EntitlementStoreTests {
         await store.refreshAtTrialDeadlines()
         #expect(await waits.durations.isEmpty)
         #expect(store.tier == .lifetime)
+    }
+
+    // MARK: The write gate (TF-14 part 2)
+
+    @Test("allowsChange while locked refuses the change and presents the paywall")
+    func allowsChangeWhileLockedAsksForPaywall() async {
+        let store = store(debugBilling(.ended))
+        await store.refresh()
+        #expect(!store.allowsChange())
+        #expect(store.isPaywallPresented)
+    }
+
+    @Test("allowsChange in a trial or with the unlock allows the change and asks nothing")
+    func allowsChangeInTrialAndLifetimeAsksNothing() async {
+        for scenario in [DebugBilling.Scenario.trial, .lifetime] {
+            let store = store(debugBilling(scenario))
+            await store.refresh()
+            #expect(store.allowsChange())
+            #expect(!store.isPaywallPresented)
+        }
+    }
+
+    // Mutation: `isLocked` treating a nil tier as locked fails this.
+    @Test("An unread store allows the change: an unknown tier never locks")
+    func unreadStoreAllowsChange() {
+        let store = store(debugBilling(.ended))
+        #expect(store.allowsChange())
+        #expect(!store.isPaywallPresented)
+    }
+
+    @Test("lockedLabel appends the unlock note to a control's label")
+    func lockedLabelAppendsUnlockToChange() {
+        #expect(EntitlementStore.lockedLabel("Save") == "Save. Unlock to change.")
+        #expect(EntitlementStore.lockedHint == "Opens the unlock screen.")
+    }
+
+    @Test("A refresh a newer one stops from applying still returns the tier it read")
+    func staleRefreshReturnsItsTier() async {
+        let debug = debugBilling(.ended)
+        let billing = GatedFirstReadBilling(wrapped: debug)
+        let profile = ScriptedProfileRepository(trialStartedAt: nil)
+        let store = store(billing, profile: profile)
+        let stale = Task { await store.refresh() }
+        await billing.gate.waitUntilArrived()
+        await profile.setFails(true)
+        #expect(await store.refresh() == nil)
+        await profile.setFails(false)
+
+        await billing.gate.open()
+        #expect(await stale.value == .free)
+        #expect(store.tier == nil)
     }
 
     @Test("requestPaywall presents the paywall")
