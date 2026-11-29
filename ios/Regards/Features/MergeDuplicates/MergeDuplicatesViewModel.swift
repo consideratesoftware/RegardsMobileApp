@@ -21,6 +21,10 @@ public struct DuplicateCandidateState: Sendable, Identifiable, Equatable {
     public var primaryIsA: Bool
     /// True for a pair the user picked on the Link two contacts sheet.
     public let isPicked: Bool
+    /// The face of a group one card is in, when neither card is that face
+    /// and the user hasn't picked a primary. Merge keeps it as the group's
+    /// primary, and the card says so. Picking a tile clears it.
+    public var keptFace: Member?
 }
 
 /// One virtual group on the Merged section: 2 or more active cards.
@@ -155,8 +159,13 @@ public final class MergeDuplicatesViewModel {
         return true
     }
 
+    /// The primary of each candidate, except one that still keeps a face: it
+    /// has no choice to carry over, so a reload works its face out again.
     private func primaryChoices() -> [String: Bool] {
-        Dictionary(candidates.map { ($0.id, $0.primaryIsA) }, uniquingKeysWith: { kept, _ in kept })
+        Dictionary(
+            candidates.filter { $0.keptFace == nil }.map { ($0.id, $0.primaryIsA) },
+            uniquingKeysWith: { kept, _ in kept }
+        )
     }
 
     /// Nil unless both cards are active and not in the same group already.
@@ -169,14 +178,24 @@ public final class MergeDuplicatesViewModel {
         let (aId, bId) = first.uuidString < second.uuidString ? (first, second) : (second, first)
         guard aId != bId, let cardA = cardsById[aId], let cardB = cardsById[bId],
               cardA.contactGroupId == nil || cardA.contactGroupId != cardB.contactGroupId else { return nil }
+        let choice = previous[Self.pairKey(aId, bId)]
         return DuplicateCandidateState(
             a: Self.member(from: cardA),
             b: Self.member(from: cardB),
             confidence: match?.confidence ?? .low,
             rationale: match?.rationale ?? Self.pickedRationale,
-            primaryIsA: previous[Self.pairKey(aId, bId)] ?? defaultPrimaryIsA(cardA, cardB),
-            isPicked: match == nil
+            primaryIsA: choice ?? defaultPrimaryIsA(cardA, cardB),
+            isPicked: match == nil,
+            keptFace: choice == nil ? keptFace(cardA, cardB).map(Self.member(from:)) : nil
         )
+    }
+
+    /// The face of A's group, else B's, when neither card is a face. Merging
+    /// joins that group, and its face stays primary unless the user picks.
+    private func keptFace(_ cardA: Contact, _ cardB: Contact) -> Contact? {
+        let faces = [cardA, cardB].filter { $0.contactGroupId != nil }.map { grouping.faceId(of: $0.id) }
+        guard !faces.contains(cardA.id), !faces.contains(cardB.id), let face = faces.first else { return nil }
+        return cardsById[face]
     }
 
     /// The card that is already a group's face, else a tracked card, else A.
@@ -194,6 +213,7 @@ public final class MergeDuplicatesViewModel {
     public func setPrimary(for id: String, isA: Bool) {
         guard let idx = candidates.firstIndex(where: { $0.id == id }) else { return }
         candidates[idx].primaryIsA = isA
+        candidates[idx].keptFace = nil
     }
 
     /// Opens the link sheet, or the paywall while locked.
@@ -227,22 +247,25 @@ public final class MergeDuplicatesViewModel {
     // MARK: - Writes
 
     /// Merges the candidate's 2 cards, and every active card already in
-    /// either card's group, under the chosen primary. Reuses the primary's
-    /// group id, else the other card's, else a new one. False when locked,
-    /// busy, or the group write failed (then the alert shows).
+    /// either card's group, under the chosen primary, or the kept face when
+    /// the user picked none. Reuses the primary's group id, else the other
+    /// card's, else a new one. False when locked, busy, or the group write
+    /// failed (then the alert shows).
     @discardableResult
     func merge(candidateId: String) async -> Bool {
         guard !isSaving, let candidate = candidates.first(where: { $0.id == candidateId }) else { return false }
         guard allowsChange() else { return false }
-        let (primaryId, otherId) = candidate.primaryIsA
+        let (pickedId, otherId) = candidate.primaryIsA
             ? (candidate.a.contactId, candidate.b.contactId)
             : (candidate.b.contactId, candidate.a.contactId)
-        guard let primary = cardsById[primaryId], let other = cardsById[otherId] else { return false }
-        let groupIds = Set([primary.contactGroupId, other.contactGroupId].compactMap { $0 })
-        let memberIds = [primaryId, otherId] + activeContacts
+        let primaryId = candidate.keptFace?.contactId ?? pickedId
+        guard let primary = cardsById[primaryId], let picked = cardsById[pickedId],
+              let other = cardsById[otherId] else { return false }
+        let groupIds = Set([picked.contactGroupId, other.contactGroupId].compactMap { $0 })
+        let memberIds = [primaryId] + activeContacts
             .filter { card in
-                card.id != primaryId && card.id != otherId
-                    && card.contactGroupId.map(groupIds.contains) == true
+                card.id != primaryId
+                    && (card.id == pickedId || card.id == otherId || card.contactGroupId.map(groupIds.contains) == true)
             }
             .map(\.id)
         let existing = (primary.contactGroupId ?? other.contactGroupId).flatMap { groupsById[$0] }

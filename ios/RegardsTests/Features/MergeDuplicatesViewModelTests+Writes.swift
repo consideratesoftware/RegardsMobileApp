@@ -65,6 +65,53 @@ struct MergeDuplicatesWriteTests {
         #expect(viewModel.merged.first?.names.count == 3)
     }
 
+    /// The detector pairs M, a non-face member of F's group, with B. Before the fix the default
+    /// primary was M or B, and Merge made it the face, so F's reminders moved to another card
+    /// without the user choosing that.
+    @Test("Merging into a group with the default choice keeps the group's face")
+    func mergeIntoAGroupKeepsItsFaceByDefault() async throws {
+        let world = try await MergeWorld()
+        let face = try await world.add(1, name: "Ann", phones: ["+14155550101"])
+        let mate = try await world.add(2, name: "Ann B", phones: ["+14155550202"])
+        let newcomer = try await world.add(3, name: "Ann C", phones: ["+1 415 555 0202"])
+        let group = try await world.group(1, primary: face, memberIds: [face.id, mate.id])
+        try await world.fixture.pass.runFull()
+        let faceRow = try #require(try await world.fixture.cadenceRow(face))
+        let viewModel = world.viewModel()
+        await viewModel.load()
+        let candidate = try #require(viewModel.candidates.first {
+            $0.id == MergeDuplicatesViewModel.pairKey(mate.id, newcomer.id)
+        })
+        #expect(candidate.keptFace?.contactId == face.id)
+
+        #expect(await viewModel.merge(candidateId: candidate.id))
+
+        let stored = try #require(try await world.groups.fetch(id: group.id))
+        #expect(stored.primaryContactId == face.id)
+        #expect(stored.displayName == "Ann")
+        #expect(try await world.card(newcomer.id)?.contactGroupId == group.id)
+        #expect(try await world.fixture.cadenceRow(face) == faceRow)
+        #expect(try await world.fixture.cadenceRow(newcomer) == nil)
+        #expect(viewModel.merged.first?.names.first == "Ann")
+    }
+
+    @Test("Picking a tile clears the kept face")
+    func pickingATileClearsTheKeptFace() async throws {
+        let world = try await MergeWorld()
+        let face = try await world.add(1, name: "Ann", phones: ["+14155550101"])
+        let mate = try await world.add(2, name: "Ann B", phones: ["+14155550202"])
+        try await world.add(3, name: "Ann C", phones: ["+1 415 555 0202"])
+        _ = try await world.group(1, primary: face, memberIds: [face.id, mate.id])
+        let viewModel = world.viewModel()
+        await viewModel.load()
+        let candidate = try #require(viewModel.candidates.first)
+        #expect(candidate.keptFace != nil)
+
+        viewModel.setPrimary(for: candidate.id, isA: true)
+
+        #expect(viewModel.candidates.first?.keptFace == nil)
+    }
+
     @Test("A pair from 2 groups unites both groups under the chosen primary")
     func mergeOfTwoGroupsUnitesThem() async throws {
         let world = try await MergeWorld()

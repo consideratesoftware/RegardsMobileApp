@@ -291,16 +291,24 @@ struct CandidateCard: View {
             HStack(spacing: 10) {
                 candidateTile(
                     state.a,
-                    isPrimary: state.primaryIsA,
+                    isPrimary: state.keptFace == nil && state.primaryIsA,
                     identifier: "merge-duplicates.primary-a",
                     onTap: { onTapPrimary(true) }
                 )
                 candidateTile(
                     state.b,
-                    isPrimary: !state.primaryIsA,
+                    isPrimary: state.keptFace == nil && !state.primaryIsA,
                     identifier: "merge-duplicates.primary-b",
                     onTap: { onTapPrimary(false) }
                 )
+            }
+
+            if let face = state.keptFace {
+                Text("Joins \(face.displayName)'s group. \(face.displayName) stays primary unless you pick a card.")
+                    .font(.footnote)
+                    .foregroundStyle(RegardsDS.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("merge-duplicates.kept-face")
             }
 
             Button(action: onTapMerge) {
