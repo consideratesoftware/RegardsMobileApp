@@ -64,4 +64,32 @@ struct EditContactViewModelSaveTests {
         #expect(await first.value)
         #expect(viewModel.state == .form)
     }
+
+    @Test("A field for a row the save dropped reads blank and writes nothing")
+    func droppedRowBindingIsSafe() async throws {
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(Self.contact)
+        let viewModel = EditContactViewModel(
+            contact: Self.contact, writer: FakeContactsWriter(cards: [Self.ref: Self.card]),
+            contacts: repositories.contacts, runPass: { _ in }
+        )
+        await viewModel.load()
+        // A blank added row is not sent, so the saved card has 1 phone.
+        viewModel.addPhone()
+        viewModel.givenName = "Ben"
+        #expect(viewModel.phones.count == 2)
+
+        #expect(await viewModel.save())
+
+        #expect(viewModel.phones.count == 1)
+        #expect(viewModel.rowValue(isPhone: true, at: 1) == "")
+        viewModel.setRowValue("+15550001111", isPhone: true, at: 1)
+        viewModel.setRowValue("a@example.com", isPhone: false, at: 0)
+        #expect(viewModel.phones.map(\.value) == [Self.phone])
+        #expect(viewModel.emails.isEmpty)
+        #expect(!viewModel.isDirty)
+
+        viewModel.setRowValue("+15550002222", isPhone: true, at: 0)
+        #expect(viewModel.rowValue(isPhone: true, at: 0) == "+15550002222")
+    }
 }

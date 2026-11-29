@@ -136,6 +136,23 @@ public final class EditContactViewModel {
         emails.append(ContactCard.Entry(id: nil, labelText: "home", value: ""))
     }
 
+    /// The value of a phone (`isPhone`) or email row. "" for an index past
+    /// the end: a save can shorten the rows while a field for a dropped row
+    /// is still on screen, and its binding must not trap.
+    public func rowValue(isPhone: Bool, at index: Int) -> String {
+        let rows = isPhone ? phones : emails
+        return rows.indices.contains(index) ? rows[index].value : ""
+    }
+
+    /// Sets a row's value. Does nothing for an index past the end.
+    public func setRowValue(_ value: String, isPhone: Bool, at index: Int) {
+        if isPhone {
+            if phones.indices.contains(index) { phones[index].value = value }
+        } else if emails.indices.contains(index) {
+            emails[index].value = value
+        }
+    }
+
     /// Saves the edited fields to Contacts. Returns true when Contacts kept
     /// the edit. A second call while one is saving, a clean form, or a name
     /// the user cleared on a card that had one returns false without a write.

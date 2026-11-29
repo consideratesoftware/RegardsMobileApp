@@ -105,7 +105,7 @@ public struct EditContactScreen: View {
                     field(
                         label,
                         spoken: "Phone, \(label)",
-                        text: $viewModel.phones[index].value,
+                        text: rowBinding(isPhone: true, index),
                         identifier: "edit-contact.field-phone-\(index)"
                     )
                     .keyboardType(.phonePad)
@@ -124,7 +124,7 @@ public struct EditContactScreen: View {
                     field(
                         label,
                         spoken: "Email, \(label)",
-                        text: $viewModel.emails[index].value,
+                        text: rowBinding(isPhone: false, index),
                         identifier: "edit-contact.field-email-\(index)"
                     )
                     .keyboardType(.emailAddress)
@@ -171,6 +171,16 @@ public struct EditContactScreen: View {
                 .accessibilityIdentifier(identifier)
         }
         .padding(.vertical, 2)
+    }
+
+    /// Bound through the row's index with a bounds check, the way the
+    /// Reminder Windows range rows are: a save can shorten the rows while a
+    /// field for a dropped row is still on screen.
+    private func rowBinding(isPhone: Bool, _ index: Int) -> Binding<String> {
+        Binding(
+            get: { viewModel.rowValue(isPhone: isPhone, at: index) },
+            set: { viewModel.setRowValue($0, isPhone: isPhone, at: index) }
+        )
     }
 
     private func saveFailedBanner(_ error: ContactsWriteError) -> some View {
