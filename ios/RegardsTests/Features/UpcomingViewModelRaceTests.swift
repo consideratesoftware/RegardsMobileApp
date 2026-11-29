@@ -245,6 +245,65 @@ struct UpcomingViewModelRaceTests {
     }
 }
 
+/// Upcoming's Caught up against a snapshot from some other write (a pass
+/// run, a notification action) that lands while the Caught up write is
+/// still held behind SchedulingPass's lock.
+@MainActor
+struct UpcomingViewModelCaughtUpEmissionTests {
+
+    nonisolated private static let now = UpcomingViewModelActionTests.now
+
+    /// The old code removed the row but did not hide it, so the foreign
+    /// snapshot, which still has the cadence row, put it back.
+    @Test("Caught up keeps the row hidden through a foreign emission and restores it when the write fails")
+    func markCaughtUpKeepsRowHiddenUntilWriteFails() async throws {
+        let contact = UpcomingViewModelActionTests.contact(lastInteractedAt: Self.now.addingTimeInterval(-10 * 86_400))
+        let bystander = UpcomingViewModelActionTests.contact(lastInteractedAt: Self.now)
+        let contacts = StubContactRepository([contact, bystander])
+        let window = ReminderWindow.allDayEveryDay(timezone: UpcomingFixtures.utc, digestHorizonDays: 5)
+        let reminders = StubReminderRepository(
+            [UpcomingFixtures.cadenceRow(for: contact, at: Self.now, state: .fired)],
+            schedule: contacts,
+            window: window
+        )
+        let gate = AsyncGate()
+        let gated = GatedTransitionStateReminderRepository(wrapped: reminders, gate: gate, fails: true)
+        let viewModel = UpcomingViewModel(
+            contacts: contacts,
+            reminders: reminders,
+            scheduler: SchedulingPass(
+                reminders: gated,
+                contacts: contacts,
+                interactions: StubInteractionRepository(),
+                window: FixedReminderWindowRepository(),
+                occasions: { _ in [] },
+                clock: { Self.now }
+            ),
+            window: window,
+            clock: { Self.now }
+        )
+        await viewModel.load()
+        #expect(viewModel.totalCount == 1)
+
+        let action = Task { await viewModel.markCaughtUp(contactId: contact.id) }
+        await gate.waitUntilArrived()
+        // A write from elsewhere, straight to the store, so it emits. The
+        // row is past the horizon, so it adds no row of its own.
+        try await reminders.upsert(
+            UpcomingFixtures.cadenceRow(for: bystander, at: Self.now.addingTimeInterval(10 * 86_400)))
+        var reappeared = false
+        for _ in 0..<200 where !reappeared {
+            await Task.yield()
+            reappeared = viewModel.totalCount > 0
+        }
+        #expect(!reappeared, "a foreign snapshot must not put the row back while Caught up runs")
+
+        await gate.open()
+        #expect(await action.value == false)
+        #expect(viewModel.totalCount == 1, "a failed Caught up brings the row back")
+    }
+}
+
 /// Parks only the **first** `fetchSchedule()` until `gate` opens, then
 /// returns `staleSnapshot` (what that read saw before later writes); every
 /// later call passes straight through. `GatedFetchScheduleReminderRepository`

@@ -53,12 +53,14 @@ public final class OverdueViewModel {
     private let clock: () -> Date
     private let calendar: Calendar
     private var loadGeneration = 0
-    /// Contacts whose Caught up write is still running. `recordInteraction`
-    /// clears the cadence row before it moves `lastInteractedAt`, and the
-    /// first write alone emits a snapshot that still computes the contact as
-    /// overdue. Hiding these ids keeps that snapshot from putting the row
-    /// back (§14 PR22, "moves the contact out of Overdue instantly").
-    private var caughtUpInFlight: Set<UUID> = []
+    /// Contacts whose Caught up or Snooze write is still running. Until it
+    /// commits, any snapshot (the action's own first write, or another pass
+    /// run or notification action while the write waits on SchedulingPass's
+    /// lock) still computes the contact as overdue. Hiding these ids keeps
+    /// that snapshot from putting the row back (§14 PR22, "moves the contact
+    /// out of Overdue instantly"). Each action clears its id before its
+    /// closing reload, so a failed write brings the row back.
+    private var removalsInFlight: Set<UUID> = []
     // `ObservationSubscriptionToken`, not a plain `Task<Void, Never>?`
     // stored property (staged review round 10 coverage gap; see that
     // type's own doc comment for the full reasoning): a `deinit` directly
@@ -189,7 +191,7 @@ public final class OverdueViewModel {
             uniquingKeysWith: { max($0, $1) }
         )
         let now = clock()
-        return snapshot.contacts.filter { !caughtUpInFlight.contains($0.id) }.compactMap {
+        return snapshot.contacts.filter { !removalsInFlight.contains($0.id) }.compactMap {
             Self.makeOverdueRow(
                 for: $0,
                 now: now,
@@ -248,12 +250,12 @@ public final class OverdueViewModel {
         // invalidates that in-flight load the same way a genuine
         // `performLoad()` call would.
         loadGeneration += 1
-        caughtUpInFlight.insert(contactId)
+        removalsInFlight.insert(contactId)
         rows.removeAll { $0.contactId == contactId }
         do {
             try await scheduler.recordInteraction(contactId: contactId, .caughtUp)
             // Every write has landed, so the reload below shows the truth.
-            caughtUpInFlight.remove(contactId)
+            removalsInFlight.remove(contactId)
             // Reload on success too, matching `UpcomingViewModel
             // .markCaughtUp` — which already did, and is why this bug was
             // only ever reachable here (staged review round 19). The
@@ -270,7 +272,7 @@ public final class OverdueViewModel {
             let errorType = String(describing: type(of: error))
             Self.log.error("failed to mark caught up: \(errorType, privacy: .public)")
             // Before the reload, so a failed write brings the row back.
-            caughtUpInFlight.remove(contactId)
+            removalsInFlight.remove(contactId)
             await performLoad()
             return false
         }
@@ -322,6 +324,7 @@ public final class OverdueViewModel {
         }
         guard let contact, contact.isActive else { return false }
         loadGeneration += 1
+        removalsInFlight.insert(contactId)
         rows.removeAll { $0.contactId == contactId }
         do {
             // `wrote` should always be `true` here today — this screen only
@@ -331,6 +334,8 @@ public final class OverdueViewModel {
             // optimistic removal above needs undoing either way, not just
             // on a genuine write error.
             let wrote = try await scheduler.snooze(contactId: contactId)
+            // Before the reload, so a rejected snooze brings the row back.
+            removalsInFlight.remove(contactId)
             if !wrote {
                 Self.log.error("snooze rejected: contact not eligible")
             }
@@ -345,6 +350,8 @@ public final class OverdueViewModel {
         } catch {
             let errorType = String(describing: type(of: error))
             Self.log.error("failed to snooze: \(errorType, privacy: .public)")
+            // Before the reload, so a failed write brings the row back.
+            removalsInFlight.remove(contactId)
             await performLoad()
             return false
         }

@@ -356,17 +356,17 @@ struct OverdueViewModelSnoozeTests {
         await writeGate.waitUntilArrived()
         #expect(viewModel.rows.isEmpty)
 
-        // A reload starting now — after the bump, before the write lands. It
-        // legitimately sees the contact as still overdue and restores the row.
+        // A reload starting now, after the bump and before the write lands.
+        // Its snapshot still computes the contact as overdue, and the
+        // in-flight set keeps it hidden. This used to pin the row coming
+        // back, as `markCaughtUpReloadCorrectsLoadStartedAfterGenerationBump`
+        // once did.
         await viewModel.load()
-        #expect(viewModel.rows.map(\.contactId) == [contact.id],
-                "precondition: a post-bump load legitimately re-adds the row")
+        #expect(viewModel.rows.isEmpty, "a load during the write must not put the row back")
 
-        // The write commits and snooze's trailing reload runs — the only
-        // thing that can clear the row the post-bump load restored.
         await writeGate.open()
         _ = await action.value
-        #expect(viewModel.rows.isEmpty, "snooze's trailing reload must clear the restored row")
+        #expect(viewModel.rows.isEmpty, "snooze's trailing reload must keep the row out")
     }
 
     /// The pass writes a pending cadence row for every overdue contact, due at

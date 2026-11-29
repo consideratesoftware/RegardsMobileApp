@@ -110,6 +110,8 @@ struct GatedFetchTrackedContactRepository: ContactRepository {
 struct GatedTransitionStateReminderRepository: ReminderRepository {
     let wrapped: any ReminderRepository
     let gate: AsyncGate
+    /// Throw once released, for a test that needs the held write to fail.
+    var fails = false
 
     func fetchAllPending() async throws -> [ScheduledReminder] { try await wrapped.fetchAllPending() }
     func fetchPending(forContact contactId: UUID) async throws -> [ScheduledReminder] {
@@ -122,6 +124,7 @@ struct GatedTransitionStateReminderRepository: ReminderRepository {
     @discardableResult
     func transitionState(id: UUID, from: ReminderState, to: ReminderState) async throws -> Bool {
         await gate.wait()
+        if fails { throw RepositoryFakeFailure() }
         return try await wrapped.transitionState(id: id, from: from, to: to)
     }
     func delete(id: UUID) async throws { try await wrapped.delete(id: id) }
@@ -218,6 +221,8 @@ struct GatedFirstFetchContactRepository: ContactRepository {
 struct GatedUpsertReminderRepository: ReminderRepository {
     let wrapped: any ReminderRepository
     let gate: AsyncGate
+    /// Throw once released, for a test that needs the held write to fail.
+    var fails = false
 
     func fetchAllPending() async throws -> [ScheduledReminder] { try await wrapped.fetchAllPending() }
     func fetchPending(forContact contactId: UUID) async throws -> [ScheduledReminder] {
@@ -225,6 +230,7 @@ struct GatedUpsertReminderRepository: ReminderRepository {
     }
     func upsert(_ reminder: ScheduledReminder) async throws {
         await gate.wait()
+        if fails { throw RepositoryFakeFailure() }
         try await wrapped.upsert(reminder)
     }
     func updateState(id: UUID, state: ReminderState) async throws {

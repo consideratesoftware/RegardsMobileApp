@@ -91,6 +91,12 @@ public final class UpcomingViewModel {
     private(set) var window: ReminderWindow
     private let clock: () -> Date
     private var loadGeneration = 0
+    /// Contacts whose Caught up write is still running. A snapshot that lands
+    /// before the write commits (another pass run or notification action
+    /// while the write waits on SchedulingPass's lock) still has the cadence
+    /// row, so `buildRows` hides it for these ids. Same rule as
+    /// `OverdueViewModel.removalsInFlight`.
+    private var caughtUpInFlight: Set<UUID> = []
     // `ObservationSubscriptionToken`, not a plain `Task<Void, Never>?`
     // stored property — see `OverdueViewModel`'s matching property and
     // that type's own doc comment for the full reasoning (staged review
@@ -242,17 +248,21 @@ public final class UpcomingViewModel {
     @discardableResult
     public func markCaughtUp(contactId: UUID) async -> Bool {
         loadGeneration += 1
+        caughtUpInFlight.insert(contactId)
         groups = groups.map { header, rows in
             (header, rows.filter { !($0.contactId == contactId && $0.kind == .cadence) })
         }.filter { !$0.rows.isEmpty }
         totalCount = groups.reduce(0) { $0 + $1.rows.count }
         do {
             try await scheduler.recordInteraction(contactId: contactId, .caughtUp)
+            caughtUpInFlight.remove(contactId)
             await performLoad()
             return true
         } catch {
             let errorType = String(describing: type(of: error))
             Self.log.error("failed to mark caught up: \(errorType, privacy: .public)")
+            // Before the reload, so a failed write brings the row back.
+            caughtUpInFlight.remove(contactId)
             await performLoad()
             return false
         }
@@ -294,7 +304,8 @@ public final class UpcomingViewModel {
             let cadenceText: String?
             let occasionText: String?
             if reminder.kind == .cadence {
-                guard contact.isCadenceEligible, let cadence = contact.cadenceDays else { continue }
+                guard contact.isCadenceEligible, !caughtUpInFlight.contains(contact.id),
+                      let cadence = contact.cadenceDays else { continue }
                 // One cadence row per contact (the pass's deterministic id),
                 // so the contact and kind are the identity.
                 id = .init(contactId: contact.id, kind: .cadence)
