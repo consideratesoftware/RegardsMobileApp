@@ -126,4 +126,45 @@ extension ScreensAccessibilityTests {
         XCTAssertTrue(save.exists, "Save stays so the user can try again.")
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
     }
+
+    /// Add phone and Add email each add a row, and a typed number turns the
+    /// form dirty so Save and Cancel appear. Discard then leaves nothing
+    /// behind.
+    @MainActor
+    func testEditContactAddPhoneAndAddEmailAddRows() throws {
+        let app = openEditContact()
+        assertEditForm(in: app)
+        let phoneRows = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-contact.field-phone-'"))
+        let emailRows = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-contact.field-email-'"))
+        let phonesBefore = phoneRows.count
+        let emailsBefore = emailRows.count
+
+        let addEmail = app.buttons["edit-contact.add-email"]
+        for _ in 0..<6 where !addEmail.isHittable {
+            app.descendants(matching: .any)["screen.edit-contact"].swipeUp()
+        }
+        XCTAssertTrue(waitUntilLiveAndHittable(addEmail))
+        addEmail.tap()
+        XCTAssertEqual(emailRows.count, emailsBefore + 1, "Add email should add one email row.")
+        XCTAssertFalse(
+            app.navigationBars.buttons["edit-contact.save"].exists,
+            "A blank new row is not a change, so Save stays hidden.")
+
+        let addPhone = app.buttons["edit-contact.add-phone"]
+        for _ in 0..<6 where !addPhone.isHittable {
+            app.descendants(matching: .any)["screen.edit-contact"].swipeDown()
+        }
+        XCTAssertTrue(waitUntilLiveAndHittable(addPhone))
+        addPhone.tap()
+        XCTAssertEqual(phoneRows.count, phonesBefore + 1, "Add phone should add one phone row.")
+
+        let newRow = phoneRows.element(boundBy: phonesBefore)
+        XCTAssertTrue(waitUntilLiveAndHittable(newRow))
+        newRow.tap()
+        newRow.typeText("5550001111")
+        XCTAssertTrue(
+            app.navigationBars.buttons["edit-contact.save"].waitForExistence(timeout: 10),
+            "A typed number should offer Save.")
+        discardEdits(in: app)
+    }
 }
