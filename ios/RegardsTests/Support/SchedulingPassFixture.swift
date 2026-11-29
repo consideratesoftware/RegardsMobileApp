@@ -247,7 +247,8 @@ struct PassFixture {
         lastInteracted: String? = "2026-05-01 10:00",
         override: ReminderWindow? = nil,
         tracked: Bool = true,
-        archivedAt: Date? = nil
+        archivedAt: Date? = nil,
+        createdAt: String = "2026-01-01 10:00"
     ) async throws -> Contact {
         let contact = Contact(
             id: try contractUUID(7_000 + number),
@@ -257,7 +258,7 @@ struct PassFixture {
             cadenceDays: cadenceDays,
             reminderWindowOverride: override,
             lastInteractedAt: lastInteracted.map(Self.at),
-            createdAt: Self.at("2026-01-01 10:00"),
+            createdAt: Self.at(createdAt),
             archivedAt: archivedAt
         )
         try await repositories.contacts.upsert(contact)

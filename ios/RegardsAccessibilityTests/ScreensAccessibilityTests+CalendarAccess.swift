@@ -118,6 +118,26 @@ extension ScreensAccessibilityTests {
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
     }
 
+    /// Restricted can't be changed here, so it is status text with one label.
+    @MainActor
+    func testSettingsCalendarRestrictedIsStatusOnly() throws {
+        let app = launchPastStarters(calendar: "restricted")
+        let row = calendarRow(afterTabsIn: app)
+
+        XCTAssertTrue(row.label.contains("Calendar access restricted"), "Row label: \(row.label)")
+        XCTAssertFalse(app.buttons[Self.calendarRowID].exists, "Restricted is status text, not a control.")
+        try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
+    }
+
+    @MainActor
+    func testOnboardingCalendarStepPassesAuditAtAccessibility5() throws {
+        let app = launchPastStarters(calendar: "not-determined", dynamicTypeSize: "accessibility5")
+
+        XCTAssertTrue(app.buttons[Self.calendarAllowID].exists)
+        XCTAssertTrue(app.buttons[Self.calendarNotNowID].exists)
+        try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
+    }
+
     @MainActor
     func testSettingsCalendarPassesAuditAtAccessibility5() throws {
         let app = launchPastStarters(calendar: "denied", dynamicTypeSize: "accessibility5")

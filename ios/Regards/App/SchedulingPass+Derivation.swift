@@ -100,22 +100,40 @@ extension SchedulingPass {
         return cards
     }
 
-    /// The occasions `target` is reminded of, under its own id. An absorbed card has none. A face has every
-    /// occasion of its family's active cards, untracked ones included; any other card has its own. Per kind,
-    /// a Contacts date anywhere in the family drops every Calendar date of that kind, so a member's Calendar
-    /// birthday never beats the face's Contacts one. `nearestOccurrences` then keeps 1 per kind, so cards
-    /// that share a birthday give 1 row.
+    /// The occasions `target` is reminded of, under its own id. An absorbed card has none; a card that stands
+    /// alone has its own. The face is reminded of one date per kind from its family's active cards, untracked
+    /// ones included. Per kind, a Contacts date anywhere in the family drops every Calendar date of that kind,
+    /// so a member's Calendar birthday never beats the face's Contacts one. Then, for a birthday or an
+    /// anniversary, the first card in owner order (the face, then the earliest created, then id) with a date of
+    /// that kind gives it, so a member's other birthday is never reminded. The order uses no display name, so
+    /// a rename never hands the kind to another card's date, and the choice never depends on `now`.
+    /// Custom occasions are separate events, so every card's custom dates stay. `nearestOccurrences` then
+    /// keeps 1 per kind.
     static func occasions(
         of target: Contact,
         from all: [ContactOccasion],
         grouping: ContactGrouping?
     ) -> [ContactOccasion] {
         if grouping?.isAbsorbed(target.id) == true { return [] }
-        let family = Set(grouping?.family(of: target.id) ?? [target.id])
-        let found = all.filter { family.contains($0.contactId) }
+        // `cards(of:)` sorts by display name for display; ownership needs a key a reconcile never changes.
+        let cards = grouping?.cards(of: target.id) ?? []
+        let family = cards.isEmpty ? [target.id] : cards.sorted { lhs, rhs in
+            if (lhs.id == target.id) != (rhs.id == target.id) { return lhs.id == target.id }
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }.map(\.id)
+        let members = Set(family)
+        let found = all.filter { members.contains($0.contactId) }
         let contactsKinds = Set(found.filter { $0.source == .contacts }.map(\.kind))
-        return found
-            .filter { $0.source == .contacts || !contactsKinds.contains($0.kind) }
+        let kept = found.filter { $0.source == .contacts || !contactsKinds.contains($0.kind) }
+        var owner: [ReminderKind: UUID] = [:]
+        for card in family {
+            for occasion in kept where occasion.contactId == card && owner[occasion.kind] == nil {
+                owner[occasion.kind] = card
+            }
+        }
+        return kept
+            .filter { $0.kind == .customOccasion || owner[$0.kind] == $0.contactId }
             .map {
                 ContactOccasion(
                     contactId: target.id, kind: $0.kind, monthDay: $0.monthDay, label: $0.label, source: $0.source
