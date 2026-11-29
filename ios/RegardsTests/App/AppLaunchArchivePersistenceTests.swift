@@ -214,6 +214,22 @@ struct AppLaunchArchivePersistenceTests {
         #endif
     }
 
+    /// Delete everything (TF-15) clears the sidecar by its exact file.
+    @Test("Clear removes the sidecar file, and a second clear doesn't throw")
+    func clearRemovesTheSidecar() throws {
+        let directory = Self.freshTempDirectory()
+        let store = try MissingContactRefStore(directory: directory)
+        try store.save(["deadbeef": Date(timeIntervalSince1970: 1_785_600_000)])
+        let fileURL = directory.appendingPathComponent("contacts-archive-debounce.json")
+        #expect(FileManager.default.fileExists(atPath: fileURL.path))
+
+        try store.clear()
+        try store.clear()
+
+        #expect(store.load().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
     private static func freshTempDirectory() -> URL {
         FileManager.default.temporaryDirectory
             .appendingPathComponent("AppLaunchArchivePersistenceTests-\(UUID().uuidString)", isDirectory: true)
