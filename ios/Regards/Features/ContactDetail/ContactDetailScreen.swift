@@ -13,6 +13,9 @@ public struct ContactDetailScreen: View {
     // Not `private`: the Cadence card's Change button lives in `+Cards`.
     @State var windowEditor: ReminderWindowsViewModel?
     @State private var showsLogOtherChannelPicker = false
+    // Built at tap time, like `windowEditor`. Not `private`: the channel
+    // card's Change button lives in `+Cards`.
+    @State var channelChoice: ChannelChoiceViewModel?
     // Failure alert and in-flight guard for the Open button.
     @State private var channelAlert: ChannelAlert?
     @State private var isOpeningChannel = false
@@ -33,16 +36,20 @@ public struct ContactDetailScreen: View {
     // No default, for the same reason: a screen built without it would show a
     // Change button that opens nothing.
     let makeWindowEditor: @MainActor (UUID) -> ReminderWindowsViewModel
+    // No default, for the same reason as `makeWindowEditor`.
+    let makeChannelChoice: @MainActor (Contact) -> ChannelChoiceViewModel
 
     public init(
         viewModel: ContactDetailViewModel,
         accessibilityEffects: RowActionAccessibilityEffects,
         rowActionAnnouncer: RowActionAnnouncer,
-        makeWindowEditor: @escaping @MainActor (UUID) -> ReminderWindowsViewModel
+        makeWindowEditor: @escaping @MainActor (UUID) -> ReminderWindowsViewModel,
+        makeChannelChoice: @escaping @MainActor (Contact) -> ChannelChoiceViewModel
     ) {
         self._viewModel = State(initialValue: viewModel)
         self.accessibilityEffects = accessibilityEffects
         self.makeWindowEditor = makeWindowEditor
+        self.makeChannelChoice = makeChannelChoice
         self._rowActionAnnouncer = State(initialValue: rowActionAnnouncer)
     }
 
@@ -117,6 +124,26 @@ public struct ContactDetailScreen: View {
                 },
                 onCancel: { showsLogOtherChannelPicker = false }
             )
+        }
+        .sheet(isPresented: Binding(
+            get: { channelChoice != nil },
+            set: { if !$0 { channelChoice = nil } }
+        )) {
+            if let choice = channelChoice {
+                ChannelChoiceSheet(
+                    viewModel: choice,
+                    onSelect: { option in
+                        channelChoice = nil
+                        Task {
+                            let stored = await choice.choose(option)
+                            await viewModel.load()
+                            // Status doesn't change, so focus stays put.
+                            announceRowAction(ChannelChoiceViewModel.announcement(for: stored), movesFocus: false)
+                        }
+                    },
+                    onCancel: { channelChoice = nil }
+                )
+            }
         }
         .toolbar {
             if viewModel.contact != nil {

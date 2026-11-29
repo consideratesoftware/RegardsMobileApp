@@ -84,18 +84,35 @@ extension GRDBContactRepository {
         }
     }
 
-    /// Compare-and-set `UPDATE`: the `preferredChannel = ?` condition makes the
-    /// check and the write one statement. Sets the channel and its value
-    /// together and no other column.
+    /// Compare-and-set `UPDATE`: the `preferredChannel = ?` and
+    /// `preferredChannelChosen = 0` conditions make the check and the write
+    /// one statement, so a channel the user chose is never rewritten. Sets
+    /// the channel and its value together and no other column.
     @discardableResult
     func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) async throws -> Bool {
         try await dbQueue.write { db in
             try db.execute(
                 sql: """
                     UPDATE Contact SET preferredChannel = ?, preferredChannelValue = ?
-                    WHERE id = ? AND preferredChannel = ?
+                    WHERE id = ? AND preferredChannel = ? AND preferredChannelChosen = 0
                     """,
                 arguments: [channel.rawValue, value, id.uuidString, expected.rawValue]
+            )
+            return db.changesCount > 0
+        }
+    }
+
+    /// The channel sheet's write, same shape as `updateTracking` above: one
+    /// `UPDATE` of the 3 channel columns, matching only an active contact.
+    @discardableResult
+    func choosePreferredChannel(id: UUID, channel: Channel, value: String, chosen: Bool) async throws -> Bool {
+        try await dbQueue.write { db in
+            try db.execute(
+                sql: """
+                    UPDATE Contact SET preferredChannel = ?, preferredChannelValue = ?, preferredChannelChosen = ?
+                    WHERE id = ? AND archivedAt IS NULL
+                    """,
+                arguments: [channel.rawValue, value, chosen, id.uuidString]
             )
             return db.changesCount > 0
         }

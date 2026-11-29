@@ -103,11 +103,15 @@ public protocol ContactRepository: Sendable {
     @discardableResult
     func updateTracking(id: UUID, cadenceDays: Int?) async throws -> Bool
     /// Compare-and-set for the default channel change (R58): sets the channel
-    /// and its value together (the value depends on the channel), only if the
-    /// current channel is still `expected`. `false` for a missing id or a
-    /// mismatch. Archived rows are written too. Touches no other column.
+    /// and value together, only if the channel is still `expected` and the
+    /// user didn't choose it. `false` for a missing id, a mismatch or a chosen
+    /// channel. Archived rows are written too. Touches no other column.
     @discardableResult
     func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) async throws -> Bool
+    /// The channel sheet's pick (R58): sets exactly the channel, its value and
+    /// `preferredChannelIsChosen`. `false` for a missing or archived id.
+    @discardableResult
+    func choosePreferredChannel(id: UUID, channel: Channel, value: String, chosen: Bool) async throws -> Bool
     /// Corruption-aware read (R50, `AllContactsViewModel`): every row that
     /// decodes, plus a diagnostic for each row that doesn't. Never mutates,
     /// deletes, or silently skips the corrupt row — it stays exactly as

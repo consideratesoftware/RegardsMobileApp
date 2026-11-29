@@ -42,7 +42,13 @@ struct MockContactRepository: ContactRepository {
     /// Overrides the protocol's default the same way, for the same reason.
     @discardableResult
     func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) async throws -> Bool {
-        await store.updatePreferredChannel(id: id, expected: expected, channel: channel, value: value)
+        await store.writePreferredChannel(id: id, expected: expected, channel: channel, value: value, chosen: nil)
+    }
+
+    /// Overrides the protocol's default the same way, for the same reason.
+    @discardableResult
+    func choosePreferredChannel(id: UUID, channel: Channel, value: String, chosen: Bool) async throws -> Bool {
+        await store.writePreferredChannel(id: id, expected: nil, channel: channel, value: value, chosen: chosen)
     }
 
     /// Overrides the protocol's default (which reports zero corruption for

@@ -480,7 +480,8 @@ struct RegardsTabRoot: View {
             ),
             accessibilityEffects: .live,
             rowActionAnnouncer: RowActionAnnouncer(),
-            makeWindowEditor: { Self.makeContactWindowEditor(contactId: $0, runtime: runtime) }
+            makeWindowEditor: { Self.makeContactWindowEditor(contactId: $0, runtime: runtime) },
+            makeChannelChoice: { Self.makeChannelChoiceViewModel(contact: $0, runtime: runtime) }
         )
     }
 }

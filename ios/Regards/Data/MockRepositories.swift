@@ -161,13 +161,9 @@ actor MockStore {
         interactions = representative.interactions
 
         if seedCorruptRow {
-            corruptionDiagnostics = [
-                ContactCorruptionDiagnostic(
-                    rawId: "ui-test-corrupt-row",
-                    systemContactRef: "ui-test-corrupt-row",
-                    reason: "REGARDS_UI_TEST_SEED_CORRUPT_ROW fixture: simulates an undecodable stored row"
-                ),
-            ]
+            corruptionDiagnostics = [ContactCorruptionDiagnostic(
+                rawId: "ui-test-corrupt-row", systemContactRef: "ui-test-corrupt-row",
+                reason: "REGARDS_UI_TEST_SEED_CORRUPT_ROW fixture: simulates an undecodable stored row")]
         }
         if seedZeroCapacityContact {
             contacts = Self.withZeroCapacityAnakin(contacts, timezoneIdentifier: window.timezoneIdentifier)
@@ -399,11 +395,16 @@ extension MockStore {
         return true
     }
 
-    /// Mirrors `GRDBContactRepository.updatePreferredChannel`: compares and writes the channel pair on the current
-    /// entry in one actor step, and broadcasts for the same R23 parity as the writes above.
+    /// Mirrors GRDB's 2 channel writes in one actor step, with the same R23 broadcasts. `expected`: the default
+    /// change's compare-and-set, which skips a chosen channel. `chosen`: the channel sheet's pick, active only.
     @discardableResult
-    func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) -> Bool {
-        guard var c = contacts[id], c.preferredChannel == expected else { return false }
+    func writePreferredChannel(id: UUID, expected: Channel?, channel: Channel, value: String, chosen: Bool?) -> Bool {
+        guard var c = contacts[id] else { return false }
+        if let expected, c.preferredChannel != expected || c.preferredChannelIsChosen { return false }
+        if let chosen {
+            guard c.isActive else { return false }
+            c.preferredChannelIsChosen = chosen
+        }
         c.preferredChannel = channel
         c.preferredChannelValue = value
         contacts[id] = c
