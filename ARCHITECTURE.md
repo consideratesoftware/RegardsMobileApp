@@ -130,7 +130,7 @@ The app is local-only with no server costs, so a subscription would be dishonest
 
 - **StoreKit 2** (iOS) / **Play Billing Library 7** (Android). Billing handled entirely by platform; no developer-run server.
 - **Entitlement check is on-device.** StoreKit transaction / Play Billing query. "Restore Purchases" button in Settings.
-- **Trial:** 7-day grace recorded on `UserProfile` at first launch (iOS and Android identical mechanism — local, honest, trivially bypassable by reinstall, and we accept that; the person willing to reinstall every week was never a customer).
+- **Trial:** 7-day grace recorded on `UserProfile` at first launch (iOS and Android identical mechanism — local, honest, trivially bypassable by reinstall, and we accept that; the person willing to reinstall every week was never a customer). On iOS the trial also starts no later than the App Store first-download date (a verified production `AppTransaction`), so a reinstall of an App Store build does not restart it.
 - **Enroll in Apple Small Business Program + Google Play equivalent before launch** (§20 checklist).
 
 ### Revenue risks to flag
@@ -776,7 +776,7 @@ boundaries.
 | PR | Scope | Key acceptance criteria |
 |---|---|---|
 | **PR31** | Widget target: `RegardsWidget` in project.yml, App Group (`group.com.consideratesoftware.regards`), DB relocation to group container (+ migration of existing store), read-only widget queries, small/medium/lock variants, `reloadAllTimelines()` after SchedulingPass | Widgets live on device; app-group migration preserves data across update |
-| **PR32** | StoreKit 2: entitlement service (`Platform/Billing`), trial state machine (`trialStartedAt`), Paywall screen, soft-lock on expiry (read-only + banner, never data loss), tip jar, Restore, StoreKitTest suite | Sandbox purchase/restore/expiry all pass; zero StoreKit imports outside `Platform/Billing` + Paywall |
+| **PR32** | StoreKit 2: entitlement service (`Platform/Billing`), trial state machine (`trialStartedAt`), Paywall screen, soft-lock on expiry (a banner on every tab opens the paywall; only the Settings editors for Reminder windows, Choose people and Default channel are held back, and they open the paywall too. Reminders, notifications, Caught up, Snooze, Log other and every screen keep working, and no data is lost), tip jar, Restore, StoreKitTest suite | Sandbox purchase/restore/expiry all pass; zero StoreKit imports outside `Platform/Billing` + Paywall |
 | **PR33** | Settings completion: export JSON, delete-everything (+ confirmation), support mailto with diagnostics, Behind-the-App link, entitlement card | Export produces valid JSON of all 6 tables; delete returns to onboarding |
 | **PR34** | Accessibility + visual hardening: fix sensory findings (ScaledMetric on fixed-size glyphs, contrast leftovers, hit regions), flip audit to **all** categories, snapshot tests (9 screens × states) + CI job, Dynamic Type pass to accessibility5 | Full-category audit green ×5 stress runs; snapshot job gating |
 | **PR35** | Localization scaffolding (String Catalog, en at launch), final copy pass, and launch polish before accessibility and snapshot baselines freeze | String Catalog covers user-facing copy; launch surfaces contain no placeholder or clipped text |
@@ -1048,7 +1048,7 @@ flows do not persist. Reminder Windows is a live editor as of TF-05 (see above).
 
 deep-link
 execution, reconciliation/re-import, write-back, merge persistence, calendar
-ingestion, widgets, StoreKit/paywall enforcement,
+ingestion, widgets,
 export/delete, snapshot tests, App Store listing metadata (name/bundle/SKU
 reserved 2026-04-15: `Regards: Stay in Touch`,
 `com.consideratesoftware.regards`, `regards-ios` — fields empty otherwise).

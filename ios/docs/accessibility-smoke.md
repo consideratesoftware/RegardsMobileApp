@@ -141,6 +141,25 @@ step.
       then return. The row then
       reads "Notifications on" as text with no button.
 
+## Paywall and trial-ended banner
+
+Recipe: DEBUG build, launch argument `--regards-mock-runtime`, and environment
+`REGARDS_UI_TEST_ENTITLEMENT` set to `trial`, `ended` or `lifetime`.
+
+- [ ] `ended`: on every tab, VoiceOver reaches the banner first and hears
+      "Your free trial has ended. Reminders keep working. Unlock to change
+      your setup." as one button. Activating it opens the paywall.
+- [ ] `ended`: Settings → Reminder windows, Choose people and Default channel
+      each read "<title>. Unlock to change." and open the paywall. None opens
+      its editor or menu.
+- [ ] `ended`: Caught up and Snooze on an Overdue row still work.
+- [ ] Paywall: VoiceOver reads the header, the status line, the 3 lines, then
+      "Unlock for $4.99", "Restore Purchases" and "Not now". A purchase
+      announces "Lifetime access unlocked. Thank you." and closes the sheet;
+      the banner is gone.
+- [ ] At Dynamic Type `accessibility5`, the banner and the paywall wrap
+      without clipping.
+
 ## Channel actions (Overdue, Upcoming and Contact Detail)
 
 Run this on a physical device with VoiceOver on. The audit excludes
