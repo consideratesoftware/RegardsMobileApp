@@ -68,6 +68,8 @@ extension SchedulingPass {
     /// local day is later than T's own row's, and T's own row isn't due, T's
     /// row is written fired at that time, with T's own fire time as its
     /// `firedCycle`, so the hold keeps that occurrence. It delivers nothing.
+    /// A held kind's pending row (`heldOccasionKinds`) keeps its slot and request: only its `firedCycle` moves
+    /// to that time, so a failed read loses no reminder and the next good run still holds that occurrence.
     func carryCycles(before: ScheduleSnapshot, after: ScheduleSnapshot, now: Date) async throws {
         let (old, new) = (before.grouping, after.grouping)
         // The group write touches no reminder row, so a row in both reads is the same; `after` wins.
@@ -130,6 +132,7 @@ extension SchedulingPass {
         func fireTime(_ row: ScheduledReminder) -> Date? {
             row.state == .fired || isDue(row) ? row.scheduledFor : row.firedCycle
         }
+        let held = await occasionsAndHeldKinds(for: after.contacts, grouping: new).held
         for contact in after.contacts where !new.isAbsorbed(contact.id) {
             let (oldFamily, newFamily) = (Set(old.family(of: contact.id)), Set(new.family(of: contact.id)))
             guard oldFamily != newFamily else { continue }
@@ -147,6 +150,11 @@ extension SchedulingPass {
                 guard let latest else { continue }
                 if let ownAt = own.flatMap(fireTime),
                    calendar.compare(latest.at, to: ownAt, toGranularity: .day) != .orderedDescending { continue }
+                if var own, own.state == .pending, Self.isHeld(own, held) {
+                    own.firedCycle = latest.at
+                    try await reminders.upsert(own)
+                    continue
+                }
                 try await reminders.upsert(ScheduledReminder(
                     id: id, contactId: contact.id, kind: kind,
                     occasionDate: latest.row.occasionDate, occasionLabel: latest.row.occasionLabel,

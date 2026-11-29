@@ -8,6 +8,7 @@ import Testing
 /// (`PassFixture`); occasions fire at 09:00 and cadence slots open at 18:00.
 struct SchedulingPassUnknownSourceTests {
     typealias Source = SchedulingPassOccasionSourceTests
+    typealias Group = SchedulingPassGroupOccasionTests
 
     /// Holds the store a launch built, so a test can start a fresh one, as the next launch does.
     actor Box {
@@ -24,6 +25,21 @@ struct SchedulingPassUnknownSourceTests {
             backend: backend, occasions: { await box.occasions(for: $0) },
             loadOccasions: { await box.loadIfNeeded() }, unknownOccasionSources: { await box.unknownSources() },
             scheduling: true)
+    }
+
+    /// Contacts as a cache over `entries`: known and answering, or unknown and empty, as on a failed read.
+    actor ContactsCache {
+        private(set) var known = true
+        func setKnown(_ value: Bool) { known = value }
+    }
+
+    static func fixture(
+        backend: RepositoryContractBackend, now: String, contacts: ContactsCache, entries: [Group.Entry]
+    ) async throws -> PassFixture {
+        let source = try Group.source(entries)
+        return try await PassFixture(
+            backend: backend, now: now, occasions: { await contacts.known ? await source($0) : [] },
+            unknownOccasionSources: { await contacts.known ? [] : [.contacts] }, scheduling: true)
     }
 
     static func han(birthday: MonthDay) -> SystemContact {
@@ -92,6 +108,49 @@ struct SchedulingPassUnknownSourceTests {
         #expect(try await fixture.pendingRequest(request) == sent)
         #expect(try await fixture.scheduleCalls(request).count == 1)
         #expect(try await fixture.cadenceRow(contact) == cadence)
+    }
+
+    /// The member's birthday fired at 09:00, and the merge at 10:00 runs while Contacts is unknown. The face's
+    /// own birthday row (06-14) and its request stay; the carry moves only its `firedCycle`. Once Contacts is
+    /// known, the next run keeps that row and sends no second birthday. Fails on old code: the carry wrote
+    /// the face's row fired at 06-12 09:00, and the sync cancelled the 06-14 request.
+    @Test(
+        "A merge while Contacts is unknown keeps the face's pending birthday",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func mergeWhileContactsIsUnknownKeepsTheBirthday(backend: RepositoryContractBackend) async throws {
+        let contacts = ContactsCache()
+        let fixture = try await Self.fixture(
+            backend: backend, now: "2026-06-12 08:00", contacts: contacts,
+            entries: [.init(number: 1, monthDay: MonthDay(month: 6, day: 14)), .init(number: 2)])
+        let face = try await fixture.addContact(1)
+        let member = try await fixture.addContact(2, lastInteracted: "2026-05-02 10:00")
+        try await fixture.pass.runFull()
+        fixture.setNow("2026-06-12 09:30")
+        try await fixture.pass.runFull()
+        let fired = PassFixture.requestId(member, .birthday)
+        #expect(try await Group.birthdayDeliveries(fixture, face, member) == [fired])
+        let row = try #require(try await fixture.occasionRow(face, .birthday))
+        #expect(row.scheduledFor == PassFixture.at("2026-06-14 09:00"))
+        let request = PassFixture.requestId(face, .birthday)
+        let sent = try #require(try await fixture.pendingRequest(request))
+
+        await contacts.setKnown(false)
+        fixture.setNow("2026-06-12 10:00")
+        _ = try await fixture.mergeGroup(face, with: [member])
+
+        let kept = try #require(try await fixture.occasionRow(face, .birthday))
+        #expect(kept.scheduledFor == row.scheduledFor)
+        #expect(kept.firedCycle == PassFixture.at("2026-06-12 09:00"))
+        #expect(try await fixture.pendingRequest(request) == sent)
+
+        await contacts.setKnown(true)
+        try await fixture.pass.runFull()
+
+        #expect(try await fixture.occasionRow(face, .birthday) == kept)
+        #expect(try await fixture.pendingRequest(request) == sent)
+        #expect(try await fixture.scheduleCalls(request).count == 1)
+        #expect(try await Group.birthdayDeliveries(fixture, face, member) == [fired])
     }
 
     // MARK: - Calendar unknown

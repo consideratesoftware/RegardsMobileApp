@@ -19,7 +19,8 @@ extension SchedulingPass {
     /// is held when an unknown source could have given it: every kind while Contacts is unknown, since
     /// Contacts gives every kind; the birthday while only Calendar is unknown, unless a Contacts birthday in
     /// the target's family wins it (`occasions(of:from:grouping:)`). A held kind's pending rows and their OS
-    /// requests are not written, marked or cancelled, so a failed read never loses a reminder. The next run
+    /// requests are not rescheduled, marked or cancelled, so a failed read never loses a reminder (a regroup's
+    /// carry moves only the row's `firedCycle`, `carryCycles`). The next run
     /// after a good read reconciles them. A source without permission is known, so its rows are cancelled.
     static func heldOccasionKinds(
         of targets: [Contact],
