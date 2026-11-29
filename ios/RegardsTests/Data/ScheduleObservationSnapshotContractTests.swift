@@ -63,6 +63,7 @@ struct ScheduleObservationSnapshotContractTests {
                 id: contactID,
                 fields: ReconciledContactFields(
                     displayName: "Reconciled schedule name",
+                    givenName: "Reconciled",
                     phoneNumbers: [],
                     emailAddresses: [],
                     preferredChannelValue: "",

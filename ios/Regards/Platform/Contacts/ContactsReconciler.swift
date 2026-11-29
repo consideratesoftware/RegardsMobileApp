@@ -169,6 +169,7 @@ public struct ContactsReconciler: Sendable {
                         id: existing.id,
                         fields: ReconciledContactFields(
                             displayName: updated.displayName,
+                            givenName: updated.givenName,
                             phoneNumbers: updated.phoneNumbers,
                             emailAddresses: updated.emailAddresses,
                             preferredChannelValue: updated.preferredChannelValue,
@@ -307,6 +308,7 @@ public struct ContactsReconciler: Sendable {
         let mapped = ContactsImporter.map(systemContact: systemContact, now: now)
         var updated = existing
         updated.displayName = mapped.displayName
+        updated.givenName = mapped.givenName
         updated.phoneNumbers = mapped.phoneNumbers
         updated.emailAddresses = mapped.emailAddresses
         // Unconditional, not `if existing.archivedAt != nil`: `systemContact`

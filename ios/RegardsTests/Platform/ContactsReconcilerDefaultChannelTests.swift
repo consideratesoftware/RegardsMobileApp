@@ -51,7 +51,7 @@ struct ContactsReconcilerDefaultChannelTests {
     func facetimeEmailValueIsKeptAcrossPasses() async throws {
         let repo = try repo()
         let existing = Contact(
-            systemContactRef: "f-1", displayName: "Face Time", preferredChannel: .facetime,
+            systemContactRef: "f-1", displayName: "Face Time", givenName: "Face", preferredChannel: .facetime,
             preferredChannelValue: "ft@example.com", phoneNumbers: [], emailAddresses: ["ft@example.com"])
         try await repo.upsert(existing)
         let source = MutableContactsSource(status: .authorized, contacts: [

@@ -356,6 +356,7 @@ extension MockStore {
     func updateReconciledFields(id: UUID, fields: ReconciledContactFields) {
         guard var c = contacts[id] else { return }
         c.displayName = fields.displayName
+        c.givenName = fields.givenName
         c.phoneNumbers = fields.phoneNumbers
         c.emailAddresses = fields.emailAddresses
         fields.applyChannel(to: &c)

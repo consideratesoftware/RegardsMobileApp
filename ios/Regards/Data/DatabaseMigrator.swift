@@ -30,6 +30,9 @@ public enum RegardsSchema {
         m.registerMigration("v7") { db in
             try migrateToV7(db)
         }
+        m.registerMigration("v8") { db in
+            try migrateToV8(db)
+        }
         return m
     }
 
@@ -130,6 +133,19 @@ public enum RegardsSchema {
         try db.create(table: "DismissedDuplicatePair") { t in
             t.column("pairKey", .text).notNull().primaryKey()
             t.column("dismissedAt", .integer).notNull()
+        }
+    }
+
+    // MARK: - v8 columns
+
+    /// TF-12: `Contact.givenName` is the Contacts given name, for the first
+    /// names notification copy uses (§9 contract 5). No backfill: splitting
+    /// `displayName` is wrong for family-first names. The first authorized
+    /// reconcile fills it through the field-scoped write, and until then
+    /// copy falls back to `displayName`.
+    private static func migrateToV8(_ db: Database) throws {
+        try db.alter(table: "Contact") { t in
+            t.add(column: "givenName", .text).notNull().defaults(to: "")
         }
     }
 

@@ -207,6 +207,7 @@ struct ContactsReconcilerTests {
         let existing = Contact(
             systemContactRef: "same-1",
             displayName: "Same Name",
+            givenName: "Same",
             tracked: false,
             phoneNumbers: ["+15555550905"],
             emailAddresses: []

@@ -66,6 +66,26 @@ struct EditContactViewModelSaveTests {
         #expect(viewModel.state == .form)
     }
 
+    /// TF-12: the save writes the given name into the mirror with the display
+    /// name, so the next notification uses the new first name.
+    @Test("An edited first name refreshes the stored given name")
+    func editedFirstNameRefreshesTheGivenName() async throws {
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(Self.contact)
+        let viewModel = EditContactViewModel(
+            contact: Self.contact, writer: FakeContactsWriter(cards: [Self.ref: Self.card]),
+            contacts: repositories.contacts, profile: repositories.profile, runPass: { _ in }
+        )
+        await viewModel.load()
+        viewModel.givenName = "Lea"
+
+        #expect(await viewModel.save())
+
+        let stored = try #require(try await repositories.contacts.fetch(id: Self.contact.id))
+        #expect(stored.givenName == "Lea")
+        #expect(stored.displayName == "Lea Organa")
+    }
+
     @Test("A field for a row the save dropped reads blank and writes nothing")
     func droppedRowBindingIsSafe() async throws {
         let repositories = try RepositoryContractBackend.grdb.makeRepositories()

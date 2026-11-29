@@ -19,11 +19,12 @@ extension GRDBContactRepository {
             if let change = fields.channelChange {
                 try db.execute(
                     sql: """
-                        UPDATE Contact SET displayName = ?, phonesJson = ?, emailsJson = ?, archivedAt = ?
+                        UPDATE Contact SET displayName = ?, givenName = ?, phonesJson = ?, emailsJson = ?, \
+                            archivedAt = ?
                         WHERE id = ?
                         """,
                     arguments: [
-                        fields.displayName, phonesJson, emailsJson,
+                        fields.displayName, fields.givenName, phonesJson, emailsJson,
                         fields.archivedAt.map { Int($0.timeIntervalSince1970) }, id.uuidString,
                     ])
                 try db.execute(
@@ -42,12 +43,12 @@ extension GRDBContactRepository {
             try db.execute(
                 sql: """
                     UPDATE Contact
-                    SET displayName = ?, phonesJson = ?, emailsJson = ?, \
+                    SET displayName = ?, givenName = ?, phonesJson = ?, emailsJson = ?, \
                         preferredChannelValue = ?, archivedAt = ?
                     WHERE id = ?
                     """,
                 arguments: [
-                    fields.displayName, phonesJson, emailsJson, fields.preferredChannelValue,
+                    fields.displayName, fields.givenName, phonesJson, emailsJson, fields.preferredChannelValue,
                     fields.archivedAt.map { Int($0.timeIntervalSince1970) }, id.uuidString,
                 ])
         }

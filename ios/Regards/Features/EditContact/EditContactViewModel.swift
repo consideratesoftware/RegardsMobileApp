@@ -307,6 +307,7 @@ public final class EditContactViewModel {
                 id: contactId,
                 fields: ReconciledContactFields(
                     displayName: updated.displayName,
+                    givenName: updated.givenName,
                     phoneNumbers: updated.phoneNumbers,
                     emailAddresses: updated.emailAddresses,
                     preferredChannelValue: updated.preferredChannelValue,

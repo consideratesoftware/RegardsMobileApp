@@ -37,6 +37,7 @@ struct ContactsReconcilerResilienceTests {
         let existing = Contact(
             systemContactRef: "stable-1",
             displayName: "Stable",
+            givenName: "Stable",
             tracked: true,
             phoneNumbers: ["+15555550910"],
             emailAddresses: []

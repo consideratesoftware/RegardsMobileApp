@@ -33,6 +33,7 @@ struct ReconciledFieldsContractTests {
             id: original.id,
             fields: ReconciledContactFields(
                 displayName: "Reconciled Name",
+                givenName: "Reconciled",
                 phoneNumbers: ["+1 415 555 0199"],
                 emailAddresses: ["reconciled@example.com"],
                 preferredChannelValue: "reconciled@example.com",
@@ -44,6 +45,7 @@ struct ReconciledFieldsContractTests {
 
         // The five fields `updateReconciledFields` owns.
         #expect(reloaded.displayName == "Reconciled Name")
+        #expect(reloaded.givenName == "Reconciled")
         #expect(reloaded.phoneNumbers == ["+1 415 555 0199"])
         #expect(reloaded.emailAddresses == ["reconciled@example.com"])
         #expect(reloaded.preferredChannelValue == "reconciled@example.com")
@@ -86,6 +88,7 @@ struct ReconciledFieldsContractTests {
             id: original.id,
             fields: ReconciledContactFields(
                 displayName: original.displayName,
+                givenName: original.givenName,
                 phoneNumbers: original.phoneNumbers,
                 emailAddresses: original.emailAddresses,
                 preferredChannelValue: original.preferredChannelValue,
@@ -99,6 +102,7 @@ struct ReconciledFieldsContractTests {
             id: original.id,
             fields: ReconciledContactFields(
                 displayName: original.displayName,
+                givenName: original.givenName,
                 phoneNumbers: original.phoneNumbers,
                 emailAddresses: original.emailAddresses,
                 preferredChannelValue: original.preferredChannelValue,
@@ -123,6 +127,7 @@ struct ReconciledFieldsContractTests {
             id: missingId,
             fields: ReconciledContactFields(
                 displayName: "Nobody",
+                givenName: "",
                 phoneNumbers: [],
                 emailAddresses: [],
                 preferredChannelValue: "",
@@ -132,5 +137,34 @@ struct ReconciledFieldsContractTests {
 
         let fetched = try await repositories.contacts.fetch(id: missingId)
         #expect(fetched == nil)
+    }
+
+    /// TF-12: v8 adds `givenName` with no backfill, so every stored row starts
+    /// with "". The first authorized reconcile fills it through this write and
+    /// changes nothing else on the row.
+    @Test(
+        "A reconcile fills an empty given name and leaves the rest of the row",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func reconcileFillsAnEmptyGivenName(backend: RepositoryContractBackend) async throws {
+        let repositories = try backend.makeRepositories()
+        let system = SystemContact(
+            identifier: "reconciled-given-name", givenName: "Leia", familyName: "Organa",
+            phoneNumbers: ["+1 415 555 0123"], emailAddresses: ["leia@example.com"])
+        var upgraded = ContactsImporter.map(systemContact: system, now: Date(timeIntervalSince1970: 1_800_000_000))
+        upgraded.givenName = ""
+        upgraded.lastInteractedAt = Date(timeIntervalSince1970: 1_800_000_100)
+        upgraded.notes = "Kept"
+        try await repositories.contacts.upsert(upgraded)
+        let stored = try #require(try await repositories.contacts.fetch(id: upgraded.id))
+        let reconciler = ContactsReconciler(
+            source: MutableContactsSource(status: .authorized, contacts: [system]), repo: repositories.contacts)
+
+        let result = try await reconciler.reconcile()
+
+        #expect(result.refreshed == 1)
+        var expected = stored
+        expected.givenName = "Leia"
+        #expect(try await repositories.contacts.fetch(id: upgraded.id) == expected)
     }
 }

@@ -173,6 +173,8 @@ public struct ContactFetchReport: Sendable, Equatable {
 /// only through that compare-and-set (`PreferredChannelChange`).
 public struct ReconciledContactFields: Sendable, Equatable {
     public let displayName: String
+    /// `Contact.givenName` (schema v8). Required, so no caller drops it.
+    public let givenName: String
     public let phoneNumbers: [String]
     public let emailAddresses: [String]
     public let preferredChannelValue: String
@@ -180,10 +182,11 @@ public struct ReconciledContactFields: Sendable, Equatable {
     public let channelChange: PreferredChannelChange?
 
     public init(
-        displayName: String, phoneNumbers: [String], emailAddresses: [String],
+        displayName: String, givenName: String, phoneNumbers: [String], emailAddresses: [String],
         preferredChannelValue: String, archivedAt: Date?, channelChange: PreferredChannelChange? = nil
     ) {
         self.displayName = displayName
+        self.givenName = givenName
         self.phoneNumbers = phoneNumbers
         self.emailAddresses = emailAddresses
         self.preferredChannelValue = preferredChannelValue
@@ -222,6 +225,7 @@ public extension ContactRepository {
     func updateReconciledFields(id: UUID, fields: ReconciledContactFields) async throws {
         guard var contact = try await fetch(id: id) else { return }
         contact.displayName = fields.displayName
+        contact.givenName = fields.givenName
         contact.phoneNumbers = fields.phoneNumbers
         contact.emailAddresses = fields.emailAddresses
         fields.applyChannel(to: &contact)
