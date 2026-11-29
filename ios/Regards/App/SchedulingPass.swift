@@ -94,8 +94,8 @@ public actor SchedulingPass {
     }
 
     /// `interactions`, `window` and `occasions` have no default: a silent
-    /// fallback is the R9 bug. Production passes an `occasions` that returns
-    /// `[]` until PR30 reads Contacts and Calendar. `notifications` nil
+    /// fallback is the R9 bug. Production passes the `OccasionStore` cache
+    /// (Contacts and Calendar), or `[]` without a store. `notifications` nil
     /// means the pass makes no OS calls at all.
     public init(
         reminders: any ReminderRepository,

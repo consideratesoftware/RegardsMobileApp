@@ -235,7 +235,7 @@ actor MockStore {
         }
 
         // The occasion rows come from `occasionProvider`
-        // through SchedulingPass, as Contacts will supply them in PR30.
+        // through SchedulingPass, as Contacts and Calendar supply them.
         return (contacts, groups, interactions)
     }
 }

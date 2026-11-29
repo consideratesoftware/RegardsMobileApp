@@ -296,9 +296,8 @@ public struct ContactsReconciler: Sendable {
     /// `tracked`, `cadenceDays`, `priorityTier`, `preferredChannel`, `notes`,
     /// and group membership are user-owned and never overwritten by a
     /// reconciliation pass. `photoRef` is left alone too: no `ContactsSource`
-    /// implementation fetches a photo today (deferred to PR30 with the rest
-    /// of the calendar/birthday key additions), so there is nothing here to
-    /// refresh it from yet. Internal so the Edit Contact save refreshes the
+    /// implementation fetches a photo today (deferred to backlog), so there
+    /// is nothing here to refresh it from yet. Internal so the Edit Contact save refreshes the
     /// mirror with this same rule (R51).
     static func refreshed(
         _ existing: Contact,

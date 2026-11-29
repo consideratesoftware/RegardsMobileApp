@@ -267,8 +267,8 @@ struct ContactDetailViewModelWindowGateTests {
         #expect(setup.viewModel.nextReminderLabel != nil)
     }
 
-    /// Production occasions are empty until PR30, and a zero-capacity contact still gets occasion rows
-    /// (§9 contract 4), so the badge names catch-up reminders and never claims there are none.
+    /// A zero-capacity contact still gets occasion rows (§9 contract 4), so the badge names catch-up
+    /// reminders and never claims there are none.
     @Test("The badge copy names catch-up reminders and never says no reminders")
     func windowBadgeCopyNeverSaysNoReminders() {
         let copy = ContactDetailViewModel.windowNeverOpensMessage.lowercased()

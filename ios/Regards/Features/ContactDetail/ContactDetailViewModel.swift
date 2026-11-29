@@ -408,8 +408,8 @@ public final class ContactDetailViewModel {
         canEditReminderWindow && windowNeverOpens
     }
 
-    /// The badge copy. Production occasions are empty until PR30, so it
-    /// names only catch-up reminders and never says "no reminders".
+    /// The badge copy. It names only catch-up reminders and never says "no
+    /// reminders": occasion rows ignore window capacity (§9 contract 4).
     /// `nonisolated`: a Sendable constant, so any caller reads it off the main
     /// actor. CI's older compiler needs the isolation spelled out.
     public nonisolated static let windowNeverOpensMessage = "This window never opens, so catch-up reminders can't fire."
