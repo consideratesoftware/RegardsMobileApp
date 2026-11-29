@@ -205,12 +205,8 @@ struct RegardsTabRoot: View {
         )
         self._contactsAccessVM = State(initialValue: contactsAccess)
         self._defaultChannelVM = State(
-            initialValue: DefaultChannelViewModel(
-                profile: runtime.environment.profile,
-                contacts: runtime.environment.contacts,
-                reschedule: { try await runtime.scheduler.runFull() },
-                waitForReconciliation: waitForReconciliation,
-                entitlement: entitlement
+            initialValue: Self.makeDefaultChannelViewModel(
+                runtime: runtime, waitForReconciliation: waitForReconciliation, entitlement: entitlement
             )
         )
         self._entitlement = State(initialValue: entitlement)
