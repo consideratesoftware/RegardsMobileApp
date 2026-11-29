@@ -406,6 +406,34 @@ extension SchedulingPassGroupOccasionTests {
         try await fixture.pass.runFull()
         #expect(try await Self.birthdayDeliveries(fixture, face, second, third) == delivered)
     }
+
+    /// The face has no birthday, and card 3 was created before card 2, so card 3's 08-01 gives the group's
+    /// birthday though card 2 sorts first by id and its 06-20 is nearer. Fails with the createdAt tier removed
+    /// from the owner order: card 2 owns the kind by id and the row lands on 06-20.
+    @Test(
+        "A group with no face birthday takes the earliest-created member's date",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func groupWithNoFaceBirthdayTakesTheEarliestCreatedMembersDate(backend: RepositoryContractBackend) async throws {
+        let entries = [
+            Entry(number: 2, monthDay: MonthDay(month: 6, day: 20)),
+            Entry(number: 3, monthDay: MonthDay(month: 8, day: 1)),
+        ]
+        let fixture = try await PassFixture(
+            backend: backend, now: "2026-06-15 10:00", occasions: try Self.source(entries))
+        let face = try await fixture.addContact(1)
+        let second = try await fixture.addContact(
+            2, cadenceDays: nil, lastInteracted: nil, tracked: false, createdAt: "2026-03-01 10:00")
+        let third = try await fixture.addContact(
+            3, cadenceDays: nil, lastInteracted: nil, tracked: false, createdAt: "2026-02-01 10:00")
+
+        _ = try await fixture.mergeGroup(face, with: [second, third])
+
+        #expect(try await fixture.occasionRow(face, .birthday)?.scheduledFor == PassFixture.at("2026-08-01 09:00"))
+        let birthdays = try await fixture.repositories.reminders.fetchSchedule().reminders
+            .filter { $0.kind == .birthday }
+        #expect(birthdays.allSatisfy { $0.scheduledFor != PassFixture.at("2026-06-20 09:00") })
+    }
 }
 
 extension SchedulingPassOccasionTests {
