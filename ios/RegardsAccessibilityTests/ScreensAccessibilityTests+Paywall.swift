@@ -176,3 +176,130 @@ extension ScreensAccessibilityTests {
         XCTAssertFalse(app.buttons["settings.restore"].exists)
     }
 }
+
+/// The soft lock (TF-14 slice 3, ARCHITECTURE.md §14 PR32). `ended` puts the
+/// trial 8 days in the past on the mock clock, so the tier reads free.
+extension ScreensAccessibilityTests {
+    @MainActor
+    private func waitForBanner(in app: XCUIApplication) -> XCUIElement {
+        let banner = app.buttons["trial-ended.banner"]
+        XCTAssertTrue(waitUntilLiveAndHittable(banner, timeout: 10),
+                      "The trial-ended banner should be hittable.")
+        return banner
+    }
+
+    @MainActor
+    private func assertPaywallOpens(from control: XCUIElement, in app: XCUIApplication, _ message: String) {
+        let paywall = app.descendants(matching: .any)["screen.paywall"]
+        for attempt in 0..<3 {
+            if paywall.exists { break }
+            guard waitUntilLiveAndHittable(control, timeout: 5) else { continue }
+            activate(control, attempt: attempt)
+            if paywall.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(paywall.exists, message)
+    }
+
+    @MainActor
+    private func closePaywall(in app: XCUIApplication) {
+        let notNow = app.buttons["paywall.not-now"]
+        XCTAssertTrue(notNow.waitForExistence(timeout: 10))
+        notNow.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.paywall"].waitForNonExistence(timeout: 10),
+                      "Not now should close the paywall.")
+    }
+
+    @MainActor
+    func testTrialEndedBannerOnEveryTabOpensPaywall() throws {
+        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        let banner = waitForBanner(in: app)
+        XCTAssertEqual(banner.label, "Your free trial has ended. Reminders keep working. Unlock to change your setup.")
+
+        // The inset moves the list down, so the first row sits below the
+        // banner and is not covered by it.
+        let firstRow = app.descendants(matching: .any).matching(identifier: "overdue.row").firstMatch
+        XCTAssertTrue(waitUntilLiveAndHittable(firstRow, timeout: 10), "The first Overdue row should stay hittable.")
+        XCTAssertGreaterThanOrEqual(firstRow.frame.minY, banner.frame.maxY,
+                                    "The banner must not cover the first Overdue row.")
+
+        navigateToTab(named: "Settings", from: "screen.overdue", to: "screen.settings", in: app)
+        let settingsBanner = waitForBanner(in: app)
+        assertPaywallOpens(from: settingsBanner, in: app, "The banner should open the paywall.")
+        XCTAssertEqual(app.staticTexts["paywall.status"].label, "Free trial ended")
+        closePaywall(in: app)
+        XCTAssertTrue(settingsBanner.exists, "The banner stays until the unlock.")
+    }
+
+    @MainActor
+    func testTrialEndedBannerPassesAuditAtAccessibility5() throws {
+        let app = launchToOverdue(
+            dynamicTypeSize: "accessibility5",
+            extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"]
+        )
+        _ = waitForBanner(in: app)
+        try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
+    }
+
+    @MainActor
+    func testLockedSettingsRowsOpenPaywall() throws {
+        let app = launchToSettings(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        _ = waitForBanner(in: app)
+        let rows = [
+            ("settings.reminder-windows", "Reminder windows. Unlock to change."),
+            ("settings.choose-starters", "Choose people to keep in touch with. Unlock to change."),
+            ("settings.default-channel", "Default channel. Unlock to change."),
+        ]
+        for (id, label) in rows {
+            let row = app.buttons[id]
+            if !row.waitForExistence(timeout: 5) { app.swipeUp() }
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "\(id) should be a button while locked.")
+            XCTAssertEqual(row.label, label)
+            assertPaywallOpens(from: row, in: app, "\(id) should open the paywall while locked.")
+            XCTAssertFalse(app.descendants(matching: .any)["screen.reminder-windows"].exists,
+                           "\(id) must not push Reminder windows while locked.")
+            XCTAssertFalse(app.descendants(matching: .any)["screen.starter-contacts"].exists,
+                           "\(id) must not push Choose people while locked.")
+            closePaywall(in: app)
+        }
+        // The locked Default channel row is a plain button: no menu opened.
+        XCTAssertFalse(app.buttons["Call"].exists, "The locked Default channel row must not open its menu.")
+        XCTAssertTrue(app.descendants(matching: .any)["screen.settings"].exists)
+        try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
+    }
+
+    /// The lock holds back setup only: Caught up keeps working and persists.
+    @MainActor
+    func testTrialEndedCaughtUpStillPersists() {
+        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        _ = waitForBanner(in: app)
+        let row = app.descendants(matching: .any).matching(identifier: "overdue.row").firstMatch
+        XCTAssertTrue(waitUntilLiveAndHittable(row, timeout: 10))
+        let name = String(row.label.split(separator: ",").first ?? Substring(row.label))
+
+        revealLeadingSwipeAction(on: row)
+        let caughtUp = app.buttons.element(matching: NSPredicate(format: "label == %@", "Mark \(name) caught up"))
+        XCTAssertTrue(waitUntilLiveAndHittable(caughtUp, timeout: 5),
+                      "Swiping right should reveal Caught up while locked.")
+        activate(caughtUp, attempt: 0)
+        let gone = NSPredicate { _, _ in
+            !app.descendants(matching: .any).matching(identifier: "overdue.row").allElementsBoundByIndex
+                .contains(where: { $0.label.hasPrefix(name) })
+        }
+        expectation(for: gone, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.descendants(matching: .any)["screen.paywall"].exists,
+                       "Caught up must not open the paywall.")
+    }
+
+    @MainActor
+    func testLifetimeShowsNoBanner() throws {
+        let app = launchToBillingSettings("lifetime")
+        let unlocked = NSPredicate(format: "label == %@", "Lifetime access unlocked")
+        expectation(for: unlocked, evaluatedWith: app.staticTexts["settings.lifetime-status"])
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.buttons["trial-ended.banner"].exists, "Lifetime access shows no banner.")
+        XCTAssertTrue(app.descendants(matching: .any)["settings.reminder-windows"].isHittable)
+        XCTAssertEqual(app.buttons["settings.reminder-windows"].label, "Reminder windows",
+                       "Lifetime access keeps the editors open.")
+    }
+}

@@ -10,8 +10,9 @@ extension RegardsTabRoot {
     }
 }
 
-/// The tab root's entitlement wiring: the paywall sheet, the first read and
-/// update listener, and a refresh on every foreground. The tier can change
+/// The tab root's entitlement wiring: the trial-ended banner above every tab
+/// while the tier is free, the paywall sheet, the first read and update
+/// listener, and a refresh on every foreground. The tier can change
 /// while the app is in the background (a refund, an Ask to Buy approval, a
 /// purchase on another device). A nil store changes nothing.
 struct EntitlementChrome: ViewModifier {
@@ -22,6 +23,13 @@ struct EntitlementChrome: ViewModifier {
     func body(content: Content) -> some View {
         if let store {
             content
+                // The inset shrinks every tab's safe area, so the banner
+                // never covers a row. An unread tier never shows it.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if store.isLocked {
+                        TrialEndedBanner { store.requestPaywall() }
+                    }
+                }
                 .sheet(isPresented: Binding(
                     get: { store.isPaywallPresented },
                     set: { store.isPaywallPresented = $0 }

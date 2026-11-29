@@ -104,7 +104,7 @@ extension ScreensAccessibilityTests {
     /// isn't safe to use here: it crosses `allowsFullSwipe`'s completion
     /// threshold and fires the action immediately.
     @MainActor
-    private func revealLeadingSwipeAction(on row: XCUIElement) {
+    func revealLeadingSwipeAction(on row: XCUIElement) {
         let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
         let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: end)

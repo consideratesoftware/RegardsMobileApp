@@ -289,7 +289,6 @@ struct RegardsTabRoot: View {
         // translucent system surface — `accent` on that surface measures
         // ~3.4:1, below body-text AA. `accentInk` is ~8:1.
         .tint(RegardsDS.accentInk)
-        .modifier(EntitlementChrome(store: entitlement))
         .onChange(of: intentRouter.request) { _, request in
             handleIntentRequest(request)
         }
@@ -304,6 +303,9 @@ struct RegardsTabRoot: View {
             _ = await (overdueLoad, upcomingLoad)
         }
         .accessibilityIdentifier("root.tabs")
+        // After the identifier: the banner sits outside the tab view, and an
+        // identifier on its container would replace the banner's own.
+        .modifier(EntitlementChrome(store: entitlement))
     }
 
     @available(iOS 18.0, *)
