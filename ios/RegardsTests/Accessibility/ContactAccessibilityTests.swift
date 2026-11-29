@@ -267,27 +267,25 @@ struct ContactAccessibilityTests {
         #expect(malformedEmail == "Email, ahsoka@jeditemple")
     }
 
-    @Test("Contact Preview preserves malformed email speech")
-    @MainActor
-    func contactPreviewPreservesMalformedEmailSpeech() {
-        let label = EditContactScreen.accessibilityFieldLabel(
+    @Test("Contact values preserve malformed email speech")
+    func contactValuePreservesMalformedEmailSpeech() {
+        let label = ContactValueAccessibility.label(
             "personal",
             displayedValue: "ahsoka@jeditemple",
-            touched: true,
-            channel: .email
+            channel: .email,
+            annotation: "preferred"
         )
 
         #expect(label == "personal, ahsoka@jeditemple, preferred")
     }
 
-    @Test("Contact Preview does not prefer an empty value")
-    @MainActor
-    func contactPreviewDoesNotPreferEmptyValue() {
-        let label = EditContactScreen.accessibilityFieldLabel(
+    @Test("Contact values do not prefer an empty value")
+    func contactValueDoesNotPreferEmptyValue() {
+        let label = ContactValueAccessibility.label(
             "mobile",
             displayedValue: "  \n",
-            touched: true,
-            channel: .phoneCall
+            channel: .phoneCall,
+            annotation: "preferred"
         )
 
         #expect(label == "mobile")
@@ -304,14 +302,12 @@ struct ContactAccessibilityTests {
         #expect(label == "WhatsApp")
     }
 
-    @Test("Contact Preview preserves a non-channel field verbatim")
-    @MainActor
-    func contactPreviewNonChannelFieldSpeech() {
-        let label = EditContactScreen.accessibilityFieldLabel(
+    @Test("Contact values preserve a non-channel field verbatim")
+    func contactValueNonChannelFieldSpeech() {
+        let label = ContactValueAccessibility.label(
             "home",
             displayedValue: "Add phone",
-            touched: false,
-            channel: nil
+            speech: .verbatim
         )
 
         #expect(label == "home, Add phone")

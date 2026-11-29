@@ -103,12 +103,38 @@ extension ContactDetailScreen {
         VStack(spacing: 0) {
             SectionHeader("Preferred channel")
             RegardsCard {
-                channelSummary(contact: contact)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                AccessibilityAdaptiveLayout {
+                    HStack(spacing: 12) {
+                        channelSummary(contact: contact)
+                        Spacer()
+                        channelChangeButton(contact: contact)
+                    }
+                } accessibility: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        channelSummary(contact: contact)
+                        channelChangeButton(contact: contact)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
         }
+    }
+
+    func channelChangeButton(contact: Contact) -> some View {
+        Button {
+            channelChoice = makeChannelChoice(contact)
+        } label: {
+            Text("Change")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(RegardsDS.accentInk)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Change preferred channel")
+        .accessibilityIdentifier("contact-detail.channel-change")
     }
 
     func channelSummary(contact: Contact) -> some View {

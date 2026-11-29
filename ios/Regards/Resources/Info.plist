@@ -36,7 +36,7 @@
 		<false/>
 	</dict>
 	<key>NSContactsUsageDescription</key>
-	<string>Regards reads your contacts on this device so you can pick the people you want to stay in touch with. Nothing leaves your device.</string>
+	<string>Reads your contacts on this device so you can pick the people you want to stay in touch with. When you edit a contact here, only the fields you change are saved to Contacts. Nothing leaves your device.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -3,8 +3,9 @@ import Observation
 
 /// State behind the Settings "Default channel" row (R58, TF-08 slice 4).
 ///
-/// Choosing a new default rewrites every contact, archived ones too (a
-/// restored contact keeps its channel), whose channel is what
+/// Choosing a new default rewrites every contact the user didn't choose a
+/// channel for, archived ones too (a restored contact keeps its channel),
+/// whose channel is what
 /// the old default derives for that contact's card (a channel the user never
 /// chose, so it is still "from their contact card"). Each rewrite is a
 /// compare-and-set on the channel and writes the channel and its value
@@ -109,7 +110,9 @@ public final class DefaultChannelViewModel {
                 \(diagnostic.reason, privacy: .private)
                 """)
         }
-        for contact in report.contacts {
+        // A channel the user chose stays (R58). The compare-and-set refuses
+        // it too, for a pick that lands after this read.
+        for contact in report.contacts where !contact.preferredChannelIsChosen {
             let before = ChannelCatalog.derivedPreferred(
                 phoneNumbers: contact.phoneNumbers, emailAddresses: contact.emailAddresses, defaultChannel: old
             )

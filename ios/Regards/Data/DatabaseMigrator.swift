@@ -24,6 +24,9 @@ public enum RegardsSchema {
         m.registerMigration("v5") { db in
             try migrateToV5(db)
         }
+        m.registerMigration("v6") { db in
+            try migrateToV6(db)
+        }
         return m
     }
 
@@ -100,6 +103,18 @@ public enum RegardsSchema {
             t.add(column: "defaultChannel", .text).notNull().defaults(to: "sms")
         }
         try db.execute(sql: "UPDATE Contact SET preferredChannel = 'sms' WHERE preferredChannel = 'phone_call'")
+    }
+
+    // MARK: - v6 columns
+
+    /// TF-09: `Contact.preferredChannelChosen` is 1 when the user picked this
+    /// contact's channel in Contact Detail's channel sheet (R58). A default
+    /// change skips a chosen contact. No backfill: no build before v6 let a
+    /// user choose a contact's channel, so every stored channel is derived.
+    private static func migrateToV6(_ db: Database) throws {
+        try db.alter(table: "Contact") { t in
+            t.add(column: "preferredChannelChosen", .boolean).notNull().defaults(to: false)
+        }
     }
 
     // MARK: - v1 tables

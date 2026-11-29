@@ -37,7 +37,7 @@ Regards makes a strong privacy claim and backs it up with technical, legal, and 
   disabled. V1 billing will use the OS-provided StoreKit framework.
 - **Data at rest uses iOS Data Protection.** The local database uses
   `NSFileProtectionCompleteUntilFirstUserAuthentication`.
-- **Contacts are read on-device only.** Planned V1 writes are scoped to the fields you touch and go through `CNSaveRequest`. Regards never deletes, bulk-edits, or merges your system contacts.
+- **Contacts are read on-device only.** Editing a contact writes only the fields you change, through `CNSaveRequest`. Regards never deletes, bulk-edits, or merges your system contacts.
 - **Calendar access is optional, local-only, and read-only.** No OAuth calendar integrations — ever.
 - **Source is available for audit.** Every line of code is publicly readable under the license below.
 - **App Store declaration:** "Data Not Collected" across the board.

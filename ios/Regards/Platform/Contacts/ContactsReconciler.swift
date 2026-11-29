@@ -290,8 +290,9 @@ public struct ContactsReconciler: Sendable {
     /// reconciliation pass. `photoRef` is left alone too: no `ContactsSource`
     /// implementation fetches a photo today (deferred to PR30 with the rest
     /// of the calendar/birthday key additions), so there is nothing here to
-    /// refresh it from yet.
-    private static func refreshed(
+    /// refresh it from yet. Internal so the Edit Contact save refreshes the
+    /// mirror with this same rule (R51).
+    static func refreshed(
         _ existing: Contact,
         with systemContact: SystemContact,
         now: Date
@@ -338,13 +339,11 @@ public struct ContactsReconciler: Sendable {
     /// merely because it has a phone number, breaking idempotence.
     ///
     /// The "still present" check below is an exact string match against
-    /// `refreshedPhones`/`refreshedEmails`, which is safe only because
-    /// nothing today writes a user-edited `preferredChannelValue` that could
-    /// diverge in formatting from what `ContactsImporter.map` would derive
-    /// (e.g. a different but equivalent phone rendering). The first PR that
-    /// lets a user edit this value directly (`EditContactScreen`, per PR27 /
-    /// TF-09) must revisit this: an exact match may no longer reliably
-    /// recognize a still-valid, deliberately-edited value as "present."
+    /// `refreshedPhones`/`refreshedEmails`. That is sound because every
+    /// stored `preferredChannelValue` still comes from these arrays: the Edit
+    /// Contact form (TF-09) writes to the system card, and its save refreshes
+    /// the mirror from the card the store kept, through this same function
+    /// (R51).
     private static func redeterminedPreferredChannelValue(
         channel: Channel,
         existingValue: String,

@@ -107,4 +107,23 @@ extension MockStore {
         }
         return contacts
     }
+
+    /// REGARDS_UI_TEST_ZERO_CAPACITY_CONTACT fixture. Anakin is the first Contacts row, so the
+    /// Contact Detail UI tests open him. His override is valid, but its quiet hours cover its only
+    /// allowed range, so it has zero capacity (§9 contract 2). Both window editors refuse to save
+    /// such a window, so the UI can't reach the badge any other way.
+    static func withZeroCapacityAnakin(_ contacts: [UUID: Contact], timezoneIdentifier: String) -> [UUID: Contact] {
+        guard var anakin = contacts.values.first(where: { $0.systemContactRef == "sys-anakin" }) else {
+            return contacts
+        }
+        anakin.reminderWindowOverride = ReminderWindow(
+            allowedDays: .weekdays,
+            allowedTimeRanges: [TimeRange(start: TimeOfDay(hour: 12), end: TimeOfDay(hour: 13))],
+            quietHours: TimeRange(start: TimeOfDay(hour: 11), end: TimeOfDay(hour: 14)),
+            timezoneIdentifier: timezoneIdentifier
+        )
+        var seeded = contacts
+        seeded[anakin.id] = anakin
+        return seeded
+    }
 }
