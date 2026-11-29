@@ -33,7 +33,9 @@ public struct MergeDuplicatesScreen: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
-        .sheet(isPresented: $bindable.isLinkSheetPresented) {
+        // The link result is spoken once the sheet is gone and focus has
+        // moved back here, so the focus change can't flush it.
+        .sheet(isPresented: $bindable.isLinkSheetPresented, onDismiss: announceLinkResult) {
             LinkContactsSheet(viewModel: viewModel)
         }
         .alert(
@@ -194,6 +196,13 @@ public struct MergeDuplicatesScreen: View {
 
     private func announce(_ message: String) {
         AccessibilityNotification.Announcement(message).post()
+    }
+
+    private func announceLinkResult() {
+        Task {
+            await RowActionAccessibilityEffects.settleRunLoop()
+            viewModel.announcePendingLink()
+        }
     }
 
     private var linkButton: some View {

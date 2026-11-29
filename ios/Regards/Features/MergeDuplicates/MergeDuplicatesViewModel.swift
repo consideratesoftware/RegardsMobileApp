@@ -65,6 +65,10 @@ public final class MergeDuplicatesViewModel {
     private let clock: () -> Date
     /// Speaks the link result. Injected so a test can see what was said.
     private let announce: @MainActor (String) -> Void
+    /// The link result, held until the sheet is gone. Dismissing the sheet
+    /// moves VoiceOver focus, and a focus change flushes speech (see
+    /// `RowActionAnnouncer`), so an announcement posted before it is lost.
+    @ObservationIgnored private var pendingLinkAnnouncement: String?
     private let detector = DuplicateDetector()
     @ObservationIgnored private var hasLoaded = false
     @ObservationIgnored private var cardsById: [UUID: Contact] = [:]
@@ -82,7 +86,7 @@ public final class MergeDuplicatesViewModel {
         scheduler: SchedulingPass,
         entitlement: EntitlementStore? = nil,
         clock: @escaping () -> Date = { Date() },
-        announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+        announce: @escaping @MainActor (String) -> Void = { RowActionAccessibilityEffects.live.announce($0) }
     ) {
         self.contacts = contacts
         self.groups = groups
@@ -241,18 +245,28 @@ public final class MergeDuplicatesViewModel {
 
     /// Puts the 2 picked cards at the top of Suggestions, for the user to
     /// confirm with Merge. Writes nothing. A pair that is a suggestion
-    /// already moves to the top. Either way VoiceOver hears where it went.
-    /// A refused pair (a card went away, or both are in one group) says so.
+    /// already moves to the top. Either way VoiceOver hears where it went,
+    /// once the sheet is gone (`announcePendingLink`). A refused pair (a
+    /// card went away, or both are in one group) says so.
     func addPickedPair(_ first: UUID, _ second: UUID) {
         guard let state = candidate(first, second, match: nil, previous: primaryChoices()) else {
-            announce(Self.linkRefusedAnnouncement)
+            pendingLinkAnnouncement = Self.linkRefusedAnnouncement
             return
         }
         pickedKeys.removeAll { $0 == state.id }
         pickedKeys.insert(state.id, at: 0)
         candidates.removeAll { $0.id == state.id }
         candidates.insert(state, at: 0)
-        announce(Self.linkedAnnouncement(state))
+        pendingLinkAnnouncement = Self.linkedAnnouncement(state)
+    }
+
+    /// Speaks the held link result once. The screen calls it after the
+    /// link sheet is dismissed and the run loop has settled. Cancel holds
+    /// nothing, so it speaks nothing.
+    func announcePendingLink() {
+        guard let message = pendingLinkAnnouncement else { return }
+        pendingLinkAnnouncement = nil
+        announce(message)
     }
 
     nonisolated static let linkRefusedAnnouncement = "Couldn't link these 2 cards. They may be merged already."

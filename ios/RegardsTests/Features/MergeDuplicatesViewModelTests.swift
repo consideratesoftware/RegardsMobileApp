@@ -442,12 +442,21 @@ struct MergeDuplicatesViewModelTests {
         let viewModel = world.viewModel(announce: { spoken.lines.append($0) })
         await viewModel.load()
 
+        // Nothing is spoken while the sheet is still up: its dismissal
+        // moves focus, which would flush the announcement.
         viewModel.addPickedPair(mother.id, mum.id)
+        #expect(spoken.lines.isEmpty)
+        viewModel.announcePendingLink()
         #expect(spoken.lines == ["Linked Mum and Mother. They're at the top of Suggestions."])
+        // Spoken once. A later dismissal, such as Cancel, says nothing.
+        viewModel.announcePendingLink()
+        #expect(spoken.lines.count == 1)
 
         // A pair already in one group is refused, and the list is unchanged.
         let before = viewModel.candidates
         viewModel.addPickedPair(mum.id, mate.id)
+        #expect(spoken.lines.count == 1)
+        viewModel.announcePendingLink()
         #expect(spoken.lines.last == "Couldn't link these 2 cards. They may be merged already.")
         #expect(spoken.lines.count == 2)
         #expect(viewModel.candidates == before)
