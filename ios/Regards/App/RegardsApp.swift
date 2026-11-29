@@ -209,7 +209,8 @@ struct RegardsTabRoot: View {
                 profile: runtime.environment.profile,
                 contacts: runtime.environment.contacts,
                 reschedule: { try await runtime.scheduler.runFull() },
-                waitForReconciliation: waitForReconciliation
+                waitForReconciliation: waitForReconciliation,
+                entitlement: entitlement
             )
         )
         self._entitlement = State(initialValue: entitlement)

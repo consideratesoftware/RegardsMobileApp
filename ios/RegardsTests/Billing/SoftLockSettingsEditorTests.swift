@@ -213,4 +213,98 @@ struct SoftLockSettingsEditorTests {
         #expect(stored.cadenceDays == contact.cadenceDays)
         #expect(store.isPaywallPresented)
     }
+
+    // MARK: Default channel
+
+    /// A mock runtime with the default on SMS and one contact whose SMS came
+    /// from its card, so a change to Email rewrites it.
+    private static func defaultChannelWorld() async throws -> (runtime: AppRuntime, contact: Contact) {
+        let runtime = AppRuntime.makeMock()
+        var profile = try await runtime.environment.profile.fetch()
+        profile.defaultChannel = .sms
+        try await runtime.environment.profile.save(profile)
+        let phone = "+14155550100"
+        let contact = Contact(
+            systemContactRef: "lock-default-channel", displayName: "Dee",
+            preferredChannel: .sms, preferredChannelValue: phone,
+            phoneNumbers: [phone], emailAddresses: ["dee@example.com"],
+            createdAt: MockRepositories.defaultNow
+        )
+        try await runtime.environment.contacts.upsert(contact)
+        return (runtime, contact)
+    }
+
+    private static func defaultChannelModel(
+        _ runtime: AppRuntime, entitlement: EntitlementStore?, passes: PassCount
+    ) -> DefaultChannelViewModel {
+        DefaultChannelViewModel(
+            profile: runtime.environment.profile,
+            contacts: runtime.environment.contacts,
+            reschedule: { passes.runs += 1 },
+            entitlement: entitlement
+        )
+    }
+
+    @MainActor
+    final class PassCount {
+        var runs = 0
+    }
+
+    @Test("A default channel pick after the trial ended while the row was open writes nothing")
+    func defaultChannelPickAfterTrialEndedWritesNothing() async throws {
+        let (runtime, contact) = try await Self.defaultChannelWorld()
+        let (store, endTrial) = try await SoftLockEditorTests.trialStore()
+        let passes = PassCount()
+        let viewModel = Self.defaultChannelModel(runtime, entitlement: store, passes: passes)
+        await viewModel.load()
+        endTrial()
+
+        #expect(await viewModel.choose(.email) == false)
+
+        #expect(try await runtime.environment.profile.fetch().defaultChannel == .sms)
+        #expect(try await runtime.environment.contacts.fetch(id: contact.id)?.preferredChannel == .sms)
+        #expect(viewModel.selection == .sms)
+        #expect(viewModel.errorMessage == nil)
+        #expect(passes.runs == 0)
+        #expect(store.isPaywallPresented)
+    }
+
+    @Test("After buying the unlock, the same default channel row's pick writes")
+    func defaultChannelPickGoesThroughAfterUnlock() async throws {
+        let (runtime, contact) = try await Self.defaultChannelWorld()
+        let store = await lockedStore(.ended, now: MockRepositories.defaultNow).store
+        let passes = PassCount()
+        let viewModel = Self.defaultChannelModel(runtime, entitlement: store, passes: passes)
+        await viewModel.load()
+        #expect(await viewModel.choose(.email) == false)
+        #expect(try await runtime.environment.profile.fetch().defaultChannel == .sms)
+
+        #expect(await store.purchase(BillingProductID.lifetime) == .purchased)
+        #expect(await viewModel.choose(.email))
+
+        #expect(try await runtime.environment.profile.fetch().defaultChannel == .email)
+        #expect(try await runtime.environment.contacts.fetch(id: contact.id)?.preferredChannel == .email)
+        #expect(viewModel.selection == .email)
+        #expect(passes.runs == 1)
+    }
+
+    @Test(
+        "A default channel pick writes as before during the trial, with lifetime and with no store",
+        arguments: [DebugBilling.Scenario?.some(.trial), .some(.lifetime), nil]
+    )
+    func defaultChannelPickWritesWhenUnlocked(scenario: DebugBilling.Scenario?) async throws {
+        let (runtime, contact) = try await Self.defaultChannelWorld()
+        var store: EntitlementStore?
+        if let scenario { store = await lockedStore(scenario, now: MockRepositories.defaultNow).store }
+        let passes = PassCount()
+        let viewModel = Self.defaultChannelModel(runtime, entitlement: store, passes: passes)
+        await viewModel.load()
+
+        #expect(await viewModel.choose(.email))
+
+        #expect(try await runtime.environment.profile.fetch().defaultChannel == .email)
+        #expect(try await runtime.environment.contacts.fetch(id: contact.id)?.preferredChannel == .email)
+        #expect(passes.runs == 1)
+        #expect(store?.isPaywallPresented != true)
+    }
 }
