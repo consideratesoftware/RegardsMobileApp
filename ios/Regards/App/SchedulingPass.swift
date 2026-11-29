@@ -47,6 +47,7 @@ public actor SchedulingPass {
     let occasions: @Sendable ([Contact]) async -> [ContactOccasion]
     /// Awaited outside the lock before each entry that reads occasions (`lockAfterLoadingOccasions`).
     let loadOccasions: @Sendable () async -> Void
+    let unknownOccasionSources: @Sendable () async -> Set<OccasionSource>
     let notifications: (any NotificationScheduling)?
     let clock: @Sendable () -> Date
 
@@ -92,7 +93,7 @@ public actor SchedulingPass {
 
     /// `interactions`, `window` and `occasions` have no default: a silent fallback is the R9 bug. Production
     /// passes the `OccasionStore` cache (Contacts and Calendar), or `[]` without a store, and the store's
-    /// `loadIfNeeded` as `loadOccasions`. `notifications` nil means the pass makes no OS calls at all.
+    /// `loadIfNeeded` and `unknownSources`. `notifications` nil means the pass makes no OS calls at all.
     public init(
         reminders: any ReminderRepository,
         contacts: any ContactRepository,
@@ -100,6 +101,7 @@ public actor SchedulingPass {
         window: any ReminderWindowRepository,
         occasions: @escaping @Sendable ([Contact]) async -> [ContactOccasion],
         loadOccasions: @escaping @Sendable () async -> Void = {},
+        unknownOccasionSources: @escaping @Sendable () async -> Set<OccasionSource> = { [] },
         notifications: (any NotificationScheduling)? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
@@ -109,6 +111,7 @@ public actor SchedulingPass {
         self.window = window
         self.occasions = occasions
         self.loadOccasions = loadOccasions
+        self.unknownOccasionSources = unknownOccasionSources
         self.notifications = notifications
         self.clock = clock
     }
@@ -146,12 +149,11 @@ public actor SchedulingPass {
 
     /// A contact this run covers: every tracked, active contact in the snapshot, or only those in `contactId`'s
     /// group family (`ContactGrouping.family`). Marks its due pending rows fired, writes its rows, and cancels
-    /// pending rows it shouldn't have.
+    /// pending rows it shouldn't have, except held occasion rows (`heldOccasionKinds`), which it leaves alone.
     /// `delivering` collects each row this call wrote fired as a new delivery (`isNewDelivery`).
     private func deriveRows(only contactId: UUID?, now: Date, delivering: inout [ScheduledReminder]) async throws {
-        // One read holds the contacts, the pending and fired rows, and the
-        // window. A one-shot fetch, never the observation: GRDB delivers that
-        // on the main queue, and this await holds the lock (R66).
+        // One read holds the contacts, the pending and fired rows, and the window. A one-shot fetch, never
+        // the observation: GRDB delivers that on the main queue, and this await holds the lock (R66).
         let snapshot = try await reminders.fetchSchedule()
         let context = Context(now: now, global: snapshot.window)
         let (global, calendar) = (context.global, context.calendar)
@@ -160,16 +162,16 @@ public actor SchedulingPass {
         let targets = snapshot.contacts.filter { scope?.contains($0.id) ?? true }
         let targetIds = Set(targets.map(\.id))
         // §9 "Notification fired": a due covered pending row counts as delivered and is marked fired, and a
-        // due row this call writes is written fired, so after a run returns no covered pending row is due.
+        // due row this call writes is written fired, so after a run returns no covered pending row is due, a held one aside.
         // Marking changes only `state`. A cadence row keeps the cycle its writer stored, and the hold below
         // stamps a new one; a fired occasion row's own `scheduledFor` becomes its latest fire time (`lastFired`).
+        let (allOccasions, held) = await occasionsAndHeldKinds(for: targets, grouping: grouping)
         var rows = snapshot.reminders
-        for (index, row) in rows.enumerated()
-        where row.state == .pending && row.scheduledFor <= now && targetIds.contains(row.contactId) {
+        for (index, row) in rows.enumerated() where row.state == .pending && row.scheduledFor <= now
+            && targetIds.contains(row.contactId) && !Self.isHeld(row, held) {
             guard try await reminders.transitionState(id: row.id, from: .pending, to: .fired) else { continue }
             rows[index].state = .fired
         }
-        let allOccasions = await occasions(Self.occasionCards(for: targets, grouping: grouping))
         let existingById = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var desiredIds = Set<UUID>()
@@ -177,7 +179,8 @@ public actor SchedulingPass {
         for contact in targets {
             let effective = contact.reminderWindowOverride ?? global
             let occurrences = Self.nearestOccurrences(
-                of: Self.occasions(of: contact, from: allOccasions, grouping: grouping),
+                of: Self.occasions(of: contact, from: allOccasions, grouping: grouping)
+                    .filter { held[contact.id]?.contains($0.kind) != true },
                 context: context
             )
             for (occasion, occurrence) in occurrences {
@@ -226,15 +229,14 @@ public actor SchedulingPass {
             let existing = existingById[id]
             let anchor = grouping.anchor(of: contact)
             let overdueAt = anchor.addingTimeInterval(TimeInterval(cadenceDays) * 86_400)
-            // The floor governs only while its slot is still ahead; once that
-            // slot has started the snooze is spent.
+            // The floor governs only while its slot is still ahead; once that slot has started the snooze is spent.
             let floor = existing.flatMap { $0.state == .pending && $0.scheduledFor > now ? $0.snoozedUntil : nil }
             // Capacity first: zero capacity records the contact; the cancel loop cancels a future row.
             guard let slot = Self.cadenceSlot(
                 overdueAt: overdueAt,
                 floor: floor,
                 window: effective,
-                occurrences: occurrences.map(\.1),
+                occurrences: occurrences.map(\.1) + Self.heldDays(of: contact.id, in: rows, held: held),
                 context: context
             ) else {
                 // The covered-row cancel loop below cancels a future pending row, floor and all
@@ -284,8 +286,8 @@ public actor SchedulingPass {
         // Pending rows of covered contacts that no longer belong: a cadence
         // that went away, a zero-capacity window, an occasion that's gone, a
         // non-canonical id. Fired rows are history and stay.
-        for row in rows
-        where row.state == .pending && targetIds.contains(row.contactId) && !desiredIds.contains(row.id) {
+        for row in rows where row.state == .pending && targetIds.contains(row.contactId)
+            && !desiredIds.contains(row.id) && !Self.isHeld(row, held) {
             try await reminders.transitionState(id: row.id, from: .pending, to: .cancelled)
         }
         try await sweepOrphans(snapshotContactIds: Set(snapshot.contacts.map(\.id)), only: contactId, now: now)

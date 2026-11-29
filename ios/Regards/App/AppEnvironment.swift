@@ -98,6 +98,7 @@ public struct AppRuntime: Sendable {
             window: environment.window,
             occasions: occasions,
             loadOccasions: { await occasionStore?.loadIfNeeded() },
+            unknownOccasionSources: { await occasionStore?.unknownSources() ?? [] },
             notifications: notifications,
             clock: clock
         )

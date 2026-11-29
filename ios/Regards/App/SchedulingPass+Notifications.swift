@@ -35,6 +35,9 @@ extension SchedulingPass {
     ///    a fire date after `readAt`. One cutoff on both sides: whatever step 3 cancels because its plan
     ///    changed is added back in its new form, and a firing request is neither cancelled nor added.
     ///
+    /// A held occasion row's request (`heldOccasionKinds`) is left as it is: never added, never cancelled,
+    /// and counted against the budget.
+    ///
     /// Accepted residual: if the re-read throws, this run's immediate deliveries are lost (the contact
     /// still shows in Overdue), and the next run's sync fixes the future requests.
     func syncNotifications(now: Date, delivering: [ScheduledReminder]) async {
@@ -54,7 +57,7 @@ extension SchedulingPass {
         // notifies (§9 contract 4). Re-derived as the run derived it.
         let context = Context(now: now, global: fresh.window)
         let grouping = fresh.grouping
-        let allOccasions = await occasions(Self.occasionCards(for: fresh.contacts, grouping: grouping))
+        let (allOccasions, held) = await occasionsAndHeldKinds(for: fresh.contacts, grouping: grouping)
         var notifyingOccasionIds = Set<UUID>()
         for contact in fresh.contacts {
             let effective = contact.reminderWindowOverride ?? context.global
@@ -72,12 +75,14 @@ extension SchedulingPass {
 
         let futureRows = fresh.reminders.filter {
             $0.state == .pending && $0.scheduledFor > now
-                && ($0.kind == .cadence || notifyingOccasionIds.contains($0.id))
+                && ($0.kind == .cadence || notifyingOccasionIds.contains($0.id)) && !Self.isHeld($0, held)
         }
+        let heldIds = Set(
+            fresh.reminders.filter { $0.state == .pending && Self.isHeld($0, held) }.map(\.osNotificationId))
         let immediate = Self.notificationRequests(for: delivering, names: names)
         // The adds go out back to back, so iOS may still count an immediate one when the next add lands.
         // The future set leaves room for every immediate one under the 64 limit.
-        let budget = max(0, min(Self.pendingRequestBudget, Self.pendingRequestLimit - immediate.count))
+        let budget = max(0, min(Self.pendingRequestBudget, Self.pendingRequestLimit - immediate.count) - heldIds.count)
         let future = Array(Self.notificationRequests(for: futureRows, names: names).prefix(budget))
         let futureById = Dictionary(future.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -92,7 +97,7 @@ extension SchedulingPass {
         let readAt = clock()
         let pendingById = Dictionary(pending.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
         let cancels = pending
-            .filter { $0.fireDate > readAt && futureById[$0.identifier] != $0 }
+            .filter { $0.fireDate > readAt && futureById[$0.identifier] != $0 && !heldIds.contains($0.identifier) }
             .map(\.identifier)
             .sorted()
         if !cancels.isEmpty { await notifications.cancel(identifiers: cancels) }

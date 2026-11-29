@@ -15,8 +15,9 @@ import Foundation
 ///    a notification action) waits for it outside the lock, and never takes
 ///    "not read yet" for "no occasions" and cancels rows. A read that throws
 ///    doesn't count, so a failed first read is tried again by the next entry.
-///    Accepted residual: the entry whose own read of a source throws reads
-///    that source as empty for its pass, which can cancel its pending rows.
+///    Until a source's first good read lands, `unknownSources()` names it,
+///    and the pass leaves every occasion row and request that source could
+///    have written alone, so a failed read never cancels a reminder.
 /// 2. A source without permission gives nothing. Contacts needs `.authorized`
 ///    or `.limited`; Calendar needs `.fullAccess`. A read that throws keeps
 ///    that source's last good result.
@@ -74,6 +75,16 @@ public actor OccasionStore {
     /// Refreshes unless each source has had one good read (invariant 1). The pass awaits this outside its lock.
     public func loadIfNeeded() async {
         if !contactsLoaded || !calendarLoaded { await refresh() }
+    }
+
+    /// The sources with no known result this launch: no good read yet, and the last read failed or is still
+    /// running (invariant 1). A source without permission is known and empty (invariant 2). A source only
+    /// leaves this set, so a pass that reads it before `occasions(for:)` never takes an unknown source for empty.
+    public func unknownSources() -> Set<OccasionSource> {
+        var unknown: Set<OccasionSource> = []
+        if !contactsLoaded { unknown.insert(.contacts) }
+        if !calendarLoaded { unknown.insert(.calendar) }
+        return unknown
     }
 
     /// The occasions of `cards`, under each card's id, from the cache only (invariant 1).
