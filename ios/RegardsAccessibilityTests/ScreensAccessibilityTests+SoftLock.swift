@@ -90,4 +90,64 @@ extension ScreensAccessibilityTests {
         XCTAssertTrue(app.buttons["contact-detail.caught-up"].waitForExistence(timeout: 10))
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
     }
+
+    /// The form stays open for typing. Save says "Unlock to change.", opens
+    /// the paywall over the form, and Not now leaves the typed text in place.
+    @MainActor
+    func testLockedEditContactSaveOpensPaywallAndKeepsTyping() {
+        let app = openEditContact(environment: Self.endedEnvironment)
+        let banner = waitForBanner(in: app)
+        XCTAssertGreaterThanOrEqual(app.navigationBars.firstMatch.frame.minY, banner.frame.maxY,
+                                    "The banner must not cover a pushed screen's navigation bar.")
+        assertEditForm(in: app, firstName: "Leia")
+        let first = app.textFields["edit-contact.field-first"]
+        replaceText(in: first, with: "Bail")
+
+        let save = app.navigationBars.buttons["edit-contact.save"]
+        XCTAssertTrue(waitUntilLiveAndHittable(save, timeout: 10), "A changed form should offer Save.")
+        XCTAssertEqual(save.label, "Save. Unlock to change.")
+        assertPaywallOpens(from: save, in: app, "A locked Save should open the paywall.")
+        closePaywall(in: app)
+
+        XCTAssertTrue(app.descendants(matching: .any)["screen.edit-contact"].exists,
+                      "A locked Save must keep the form open.")
+        XCTAssertEqual(first.value as? String, "Bail", "A locked Save must keep the typed text.")
+    }
+
+    /// Buying from a locked Caught up's paywall unlocks the open screen: the
+    /// banner goes, the swipe label drops "Unlock to change." and Caught up
+    /// writes.
+    @MainActor
+    func testLockedCaughtUpUnlocksWithoutRelaunch() {
+        let app = launchToOverdue(extraLaunchEnvironment: Self.endedEnvironment)
+        let banner = waitForBanner(in: app)
+        let (row, name) = firstOverdueRow(in: app)
+
+        revealLeadingSwipeAction(on: row)
+        let locked = app.buttons.element(matching: NSPredicate(
+            format: "label == %@", "Mark \(name) caught up. Unlock to change."
+        ))
+        XCTAssertTrue(waitUntilLiveAndHittable(locked, timeout: 5), "Swiping right should reveal the locked Caught up.")
+        assertPaywallOpens(from: locked, in: app, "A locked Caught up should open the paywall.")
+        let unlock = app.buttons["paywall.unlock"]
+        expectation(for: NSPredicate(format: "label == %@", "Unlock for $4.99"), evaluatedWith: unlock)
+        waitForExpectations(timeout: 10)
+        unlock.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.paywall"].waitForNonExistence(timeout: 10),
+                      "A purchase should close the paywall.")
+        XCTAssertTrue(banner.waitForNonExistence(timeout: 10), "Lifetime access removes the banner.")
+
+        let unlockedRow = firstOverdueRow(in: app).row
+        revealLeadingSwipeAction(on: unlockedRow)
+        let caughtUp = app.buttons.element(matching: NSPredicate(format: "label == %@", "Mark \(name) caught up"))
+        XCTAssertTrue(waitUntilLiveAndHittable(caughtUp, timeout: 5),
+                      "The unlocked swipe should read Mark \(name) caught up.")
+        activate(caughtUp, attempt: 0)
+        let gone = NSPredicate { _, _ in
+            !app.descendants(matching: .any).matching(identifier: "overdue.row").allElementsBoundByIndex
+                .contains { $0.label.hasPrefix(name) }
+        }
+        expectation(for: gone, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+    }
 }

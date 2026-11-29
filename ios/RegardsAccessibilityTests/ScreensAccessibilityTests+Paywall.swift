@@ -248,7 +248,7 @@ extension ScreensAccessibilityTests {
     func testTrialEndedBannerOnEveryTabOpensPaywall() throws {
         let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
         let banner = waitForBanner(in: app)
-        XCTAssertEqual(banner.label, "Your free trial has ended. Reminders keep working. Unlock to change your setup.")
+        XCTAssertEqual(banner.label, "Your free trial has ended. Reminders keep working. Unlock to make changes.")
 
         // The banner sits above the tab view, so the first row sits below the
         // banner and is not covered by it.

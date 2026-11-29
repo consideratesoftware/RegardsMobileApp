@@ -29,7 +29,7 @@ struct PaywallScreen: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Pay once. No subscription.")
                     Text("Your contacts and history stay on this device.")
-                    Text("After the trial, changing your setup needs the unlock.")
+                    Text("After the trial, you can still see everything. Changes need the unlock.")
                 }
                 .font(.body)
                 .foregroundStyle(RegardsDS.ink)

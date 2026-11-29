@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The soft lock's banner (ARCHITECTURE.md §14 PR32). It sits above every tab
 /// while the tier is free and is one button that opens the paywall. It says
-/// that reminders keep working, because they do: only the setup editors in
-/// Settings are held back.
+/// that reminders keep working, because they do: the lock makes the app
+/// read-only and never stops a reminder.
 struct TrialEndedBanner: View {
     let onUnlock: () -> Void
 
@@ -13,7 +13,7 @@ struct TrialEndedBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Your free trial has ended.")
                         .font(.subheadline.weight(.semibold))
-                    Text("Reminders keep working. Unlock to change your setup.")
+                    Text("Reminders keep working. Unlock to make changes.")
                         .font(.footnote)
                 }
                 .foregroundStyle(RegardsDS.ink)
@@ -30,7 +30,7 @@ struct TrialEndedBanner: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Your free trial has ended. Reminders keep working. Unlock to change your setup.")
+        .accessibilityLabel("Your free trial has ended. Reminders keep working. Unlock to make changes.")
         .accessibilityHint("Opens the unlock screen.")
         .accessibilityIdentifier("trial-ended.banner")
     }
