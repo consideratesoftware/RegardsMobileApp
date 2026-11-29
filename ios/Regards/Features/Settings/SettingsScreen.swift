@@ -24,6 +24,8 @@ public struct SettingsScreen: View {
     /// billing (every UI-test fixture without `REGARDS_UI_TEST_ENTITLEMENT`,
     /// previews) shows today's screen.
     private let entitlement: EntitlementStore?
+    /// Nil hides the Your data card (previews and tests that don't compose it).
+    private let dataControls: DataControlsViewModel?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var notificationRowFocused: Bool
@@ -38,13 +40,15 @@ public struct SettingsScreen: View {
         contactsAccess: ContactsAccessViewModel? = nil,
         calendarAccess: CalendarAccessViewModel? = nil,
         defaultChannel: DefaultChannelViewModel? = nil,
-        entitlement: EntitlementStore? = nil
+        entitlement: EntitlementStore? = nil,
+        dataControls: DataControlsViewModel? = nil
     ) {
         self.notifications = notifications
         self.contactsAccess = contactsAccess
         self.calendarAccess = calendarAccess
         self.defaultChannel = defaultChannel
         self.entitlement = entitlement
+        self.dataControls = dataControls
     }
 
     // MARK: - Body
@@ -221,6 +225,10 @@ public struct SettingsScreen: View {
                             .padding(.top, 8)
                             .accessibilityIdentifier("settings.notifications.error")
                     }
+                }
+
+                if let dataControls {
+                    SettingsDataSection(viewModel: dataControls)
                 }
 
                 SectionHeader("Privacy")

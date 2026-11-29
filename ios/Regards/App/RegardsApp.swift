@@ -58,7 +58,8 @@ struct RootView: View {
                         contactsAccess: launch.makeContactsAccessViewModel(),
                         calendarAccess: launch.makeCalendarAccessViewModel(),
                         waitForReconciliation: { await launch.waitForReconciliation() },
-                        entitlement: launch.entitlement
+                        entitlement: launch.entitlement,
+                        dataControls: launch.makeDataControlsViewModel()
                     )
                     .transition(.opacity)
                 } else {
@@ -169,15 +170,17 @@ struct RegardsTabRoot: View {
     @State private var mergeDuplicatesVM: MergeDuplicatesViewModel
     /// Nil when the launch has no notification seam, which hides the Settings
     /// notifications section.
-    @State private var notificationPermissionVM: NotificationPermissionViewModel?
+    @State var notificationPermissionVM: NotificationPermissionViewModel?
     /// Nil when the launch has no Contacts (or Calendar) source, which hides
     /// that Settings row.
-    @State private var contactsAccessVM: ContactsAccessViewModel?
-    @State private var calendarAccessVM: CalendarAccessViewModel?
-    @State private var defaultChannelVM: DefaultChannelViewModel
+    @State var contactsAccessVM: ContactsAccessViewModel?
+    @State var calendarAccessVM: CalendarAccessViewModel?
+    @State var defaultChannelVM: DefaultChannelViewModel
     /// Nil when the launch has no billing, which hides the purchase cards.
     /// `AppLaunchCoordinator` owns it (+Entitlement).
-    @State private var entitlement: EntitlementStore?
+    @State var entitlement: EntitlementStore?
+    /// Nil when the launch has no data repository, which hides Your data.
+    @State var dataControlsVM: DataControlsViewModel?
     @State private var intentRouter = RegardsIntentRouter.shared
     @Namespace private var overdueContactTransition
     @Namespace private var upcomingContactTransition
@@ -190,7 +193,8 @@ struct RegardsTabRoot: View {
         contactsAccess: ContactsAccessViewModel? = nil,
         calendarAccess: CalendarAccessViewModel? = nil,
         waitForReconciliation: @escaping @MainActor () async -> Bool = { false },
-        entitlement: EntitlementStore? = nil
+        entitlement: EntitlementStore? = nil,
+        dataControls: DataControlsViewModel? = nil
     ) {
         self.runtime = runtime
         self.reconciliationGeneration = reconciliationGeneration
@@ -214,6 +218,7 @@ struct RegardsTabRoot: View {
             )
         )
         self._entitlement = State(initialValue: entitlement)
+        self._dataControlsVM = State(initialValue: dataControls)
     }
 
     // MARK: - View model composition
@@ -418,13 +423,7 @@ struct RegardsTabRoot: View {
 
     private var settingsRoot: some View {
         NavigationStack(path: $navigation.settingsPath) {
-            SettingsScreen(
-                notifications: notificationPermissionVM,
-                contactsAccess: contactsAccessVM,
-                calendarAccess: calendarAccessVM,
-                defaultChannel: defaultChannelVM,
-                entitlement: entitlement
-            )
+            settingsScreen
                 .navigationDestination(for: RegardsSettingsRoute.self) { route in
                     settingsDestination(for: route)
                 }

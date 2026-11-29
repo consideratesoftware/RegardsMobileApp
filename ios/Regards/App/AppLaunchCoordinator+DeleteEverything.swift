@@ -66,5 +66,19 @@ extension AppLaunchCoordinator {
         return true
     }
 
+    /// State for Settings' Your data card. Nil without a runtime or a data
+    /// repository, which hides the card. Erase is nil without dependencies
+    /// (the DEBUG mock launch, whose onboarding could not run), which hides
+    /// Delete everything. No side effects: `RootView`'s body calls this on
+    /// every render, and the tab root keeps the first one.
+    func makeDataControlsViewModel() -> DataControlsViewModel? {
+        guard let runtime, let data = runtime.environment.data else { return nil }
+        var erase: (@MainActor () async -> Bool)?
+        if dependencies != nil {
+            erase = { @MainActor [weak self] in await self?.deleteEverything() ?? false }
+        }
+        return DataControlsViewModel(data: data, clock: runtime.clock, erase: erase)
+    }
+
     private static let deleteLog = RegardsLogger.feature("AppLaunchCoordinator")
 }
