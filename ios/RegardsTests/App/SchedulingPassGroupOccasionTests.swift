@@ -195,8 +195,10 @@ struct SchedulingPassGroupOccasionTests {
         #expect(try await fixture.scheduleCalls(faceRequest).count == 1)
     }
 
-    /// Custom occasions are separate events, so a member's custom date takes its turn once the face's passes.
-    /// Fails on old code: the member's 09-15 was dropped and the row moved to the face's 2027-05-01.
+    /// Pin. Custom occasions are separate events, so a member's custom date takes its turn once the face's
+    /// passes. This passed before this pull request too, since the face then had every family date. It pins
+    /// the custom-occasion exemption from the owner filter: without the exemption, the member's 09-15 is
+    /// dropped and the row moves to the face's 2027-05-01.
     @Test("A member's custom occasion is reminded after the face's", arguments: RepositoryContractBackend.allCases)
     func membersCustomOccasionIsRemindedAfterTheFaces(backend: RepositoryContractBackend) async throws {
         let entries = [
@@ -218,8 +220,9 @@ struct SchedulingPassGroupOccasionTests {
         #expect(try await fixture.occasionRow(member, custom) == nil)
     }
 
-    /// Pin. Unmerge hands each card its own date back; this passed before the rule change and guards the
-    /// stand-alone path against it.
+    /// Unmerge hands each card its own date back. Fails on old code at the merged check: the face took the
+    /// nearest family date, the member's 06-20. The unmerge half is a pin of the stand-alone path, which the
+    /// owner rule leaves alone.
     @Test("An unmerge gives each card its own birthday back", arguments: RepositoryContractBackend.allCases)
     func unmergeGivesEachCardItsOwnBirthdayBack(backend: RepositoryContractBackend) async throws {
         let entries = [
@@ -373,9 +376,9 @@ struct SchedulingPassGroupOccasionTests {
 
 // In an extension to keep the struct body under `type_body_length`.
 extension SchedulingPassGroupOccasionTests {
-    /// A rename that reorders the members by name keeps the same card's birthday. Fails on old code: the owner
-    /// followed display-name order, so renaming "Pass 3" to "Al" on 08-01 handed the group 08-02, a second
-    /// birthday notification the next day.
+    /// A rename that reorders the members by name keeps the same card's birthday. Fails on old code: the face
+    /// took the nearest family date, so once 08-01 fired the group was reminded of 08-02 the next day. Fails
+    /// too under a display-name owner order: renaming "Pass 3" to "Al" on 08-01 hands the group 08-02.
     @Test("Renaming a member keeps the group's birthday", arguments: RepositoryContractBackend.allCases)
     func renamingAMemberKeepsTheGroupsBirthday(backend: RepositoryContractBackend) async throws {
         let entries = [
