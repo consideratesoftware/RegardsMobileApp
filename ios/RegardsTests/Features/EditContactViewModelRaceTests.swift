@@ -126,6 +126,36 @@ struct EditContactViewModelRaceTests {
         #expect(stored.displayName == "Bail Organa")
     }
 
+    @Test("Close stays up and counts after the card write, while the mirror refresh and the pass run")
+    func leavingAfterTheCardWriteIsStillMarked() async throws {
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(Self.contact)
+        let fake = FakeContactsWriter(cards: [Self.ref: Self.card])
+        let gate = AsyncGate()
+        let viewModel = EditContactViewModel(
+            contact: Self.contact, writer: fake,
+            contacts: repositories.contacts, profile: repositories.profile,
+            runPass: { _ in await gate.wait() }
+        )
+        await viewModel.load()
+        #expect(!viewModel.replacesBack, "A clean form keeps Back.")
+        viewModel.givenName = "Bail"
+
+        let saving = Task { await viewModel.save() }
+        await gate.waitUntilArrived()
+        // The card came back, so the form is clean, but the save still runs.
+        #expect(!viewModel.isDirty)
+        #expect(viewModel.isSaving)
+        #expect(viewModel.replacesBack, "Back must stay hidden so leaving goes through Close.")
+        viewModel.leaveDuringSave()
+        #expect(viewModel.leftDuringSave)
+
+        await gate.open()
+        #expect(await saving.value)
+        #expect(fake.receivedEdits.count == 1)
+        #expect(!viewModel.replacesBack, "After the save, Back returns.")
+    }
+
     @Test("A save that fails after the user left is announced without \"still here\"")
     func failureAfterLeavingIsAnnouncedPlainly() async throws {
         let repositories = try RepositoryContractBackend.grdb.makeRepositories()

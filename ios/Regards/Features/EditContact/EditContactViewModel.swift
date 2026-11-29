@@ -103,6 +103,13 @@ public final class EditContactViewModel {
 
     public var isSaving: Bool { state == .saving }
 
+    /// True while the screen replaces Back with Cancel or Close. A save
+    /// clears `isDirty` once Contacts returns the card, and the mirror
+    /// refresh and the pass still run after that, so Close must stay up
+    /// until the save ends. Back in that window would skip `leaveDuringSave`
+    /// and the screen would dismiss twice.
+    public var replacesBack: Bool { isDirty || isSaving }
+
     /// Reads the card once. Later calls keep the rows, so a screen that
     /// reappears (a tab switch) never loses what the user typed.
     public func load() async {

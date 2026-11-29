@@ -30,9 +30,9 @@ public struct EditContactScreen: View {
             .accessibilityIdentifier("screen.edit-contact")
             .navigationTitle("Edit Contact")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(viewModel.isDirty)
+            .navigationBarBackButtonHidden(viewModel.replacesBack)
             .toolbar {
-                if viewModel.isDirty {
+                if viewModel.replacesBack {
                     ToolbarItem(placement: .topBarLeading) {
                         // Cancel's Discard could race the write, so a save in
                         // flight offers Close, which leaves and lets it finish.
