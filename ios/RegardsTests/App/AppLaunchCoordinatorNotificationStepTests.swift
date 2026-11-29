@@ -59,7 +59,7 @@ extension AppLaunchCoordinatorTests {
         await launch.start()
         try await track(["Leia Organa"], in: environment)
         await launch.finishStarterStep()
-        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia"]))
         #expect(syncs.withLock { $0 } == 0)
         return (launch, environment, syncs)
     }
@@ -109,7 +109,7 @@ extension AppLaunchCoordinatorTests {
         try await track(["Leia Organa"], in: environment)
         await launch.finishStarterStep()
 
-        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia"]))
         #expect(launch.phase == .onboarding)
         #expect(await fake.requestCount == 0)
     }
@@ -182,10 +182,21 @@ extension AppLaunchCoordinatorTests {
     func starterDoneWithPicksShowsTheNotificationStep() async throws {
         let (launch, fake, environment) = try await reachNotificationStep(tracking: ["Leia Organa", "Han Solo"])
 
-        #expect(launch.onboardingStep == .notifications(starterNames: ["Han Solo", "Leia Organa"]))
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Han", "Leia"]))
         #expect(launch.phase == .onboarding)
         #expect(try await environment.profile.fetch().onboardingCompletedAt == nil)
         #expect(await fake.requestCount == 0)
+    }
+
+    /// TF-12: the step names each starter by first name (`Contact.firstName`),
+    /// as the notifications will. The import fills `givenName`.
+    @Test("The notification step names starters by first name")
+    func notificationStepNamesStartersByFirstName() async throws {
+        let (launch, _, environment) = try await reachNotificationStep(tracking: ["Leia Organa", "Luke Skywalker"])
+
+        let tracked = try await environment.contacts.fetchTracked()
+        #expect(Set(tracked.map(\.givenName)) == ["Leia", "Luke"])
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia", "Luke"]))
     }
 
     @Test("No scheduling pass runs while the step shows, and one runs after the answer")
@@ -208,7 +219,7 @@ extension AppLaunchCoordinatorTests {
 
         await launch.finishStarterStep()
 
-        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia"]))
         #expect(launch.phase == .onboarding)
         #expect(try await environment.profile.fetch().onboardingCompletedAt == nil)
         #expect(await fake.requestCount == 0)
@@ -278,7 +289,7 @@ extension AppLaunchCoordinatorTests {
 
         await relaunched.start()
 
-        #expect(relaunched.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(relaunched.onboardingStep == .notifications(starterNames: ["Leia"]))
         #expect(relaunched.phase == .onboarding)
         #expect(await fake.requestCount == 0)
     }
@@ -315,7 +326,7 @@ extension AppLaunchCoordinatorRecoveryTests {
         let leia = try #require(try await environment.contacts.fetchAll().first)
         #expect(try await environment.contacts.updateTracking(id: leia.id, cadenceDays: 14))
         await launch.finishStarterStep()
-        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia Organa"]))
+        #expect(launch.onboardingStep == .notifications(starterNames: ["Leia"]))
 
         await launch.answerNotificationStep(turnOn: false)
 

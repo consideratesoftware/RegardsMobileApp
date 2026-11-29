@@ -277,8 +277,8 @@ struct EditContactViewModelTests {
         #expect(await viewModel.save())
 
         let request = try #require(try await fixture.pendingRequest(requestId))
-        #expect(request.body.contains("Padme 1"))
-        #expect(!request.body.contains("Pass 1"))
+        // The first name, from the given name the save wrote (TF-12).
+        #expect(request.body == "Time to catch up with Padme.")
     }
 
     @Test("A pass failure after the Contacts write still reports saved")

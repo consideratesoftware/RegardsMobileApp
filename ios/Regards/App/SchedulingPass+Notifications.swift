@@ -48,7 +48,7 @@ extension SchedulingPass {
             Self.log.error("notification sync skipped: \(errorType, privacy: .public)")
             return
         }
-        let names = Dictionary(fresh.contacts.map { ($0.id, $0.displayName) }, uniquingKeysWith: { first, _ in first })
+        let names = Dictionary(fresh.contacts.map { ($0.id, $0.firstName) }, uniquingKeysWith: { first, _ in first })
 
         // An occasion row whose fire time falls in quiet hours past its day keeps its row and never
         // notifies (§9 contract 4). Re-derived as the run derived it.
@@ -120,7 +120,7 @@ extension SchedulingPass {
     /// tested without a pass. A row whose contact has no name in `names` is dropped. Every fire date is
     /// floored to the whole second, as the center stores it. Cadence rows sharing that second become one
     /// `digest-{epochSeconds}` request when there are 2 or more; occasions are never grouped. Titles are
-    /// empty (owner ruling: iOS shows "Regards"). Visible text holds display names only.
+    /// empty (owner ruling: iOS shows "Regards"). Visible text holds first names only (`Contact.firstName`).
     static func notificationRequests(
         for rows: [ScheduledReminder],
         names: [UUID: String]

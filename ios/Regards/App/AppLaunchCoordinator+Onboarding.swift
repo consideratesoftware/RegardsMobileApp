@@ -89,7 +89,7 @@ extension AppLaunchCoordinator {
         await finishOnboarding()
     }
 
-    /// The sorted display names of the tracked contacts when the notification
+    /// The sorted first names of the tracked contacts when the notification
     /// step should show: a notification seam exists, permission is undecided,
     /// and at least 1 contact is tracked. Nil otherwise, and on a read error.
     func notificationStepStarterNames() async -> [String]? {
@@ -97,7 +97,7 @@ extension AppLaunchCoordinator {
         guard await notifications.authorizationStatus() == .notDetermined else { return nil }
         guard let tracked = try? await runtime.environment.contacts.fetchTracked(),
               !tracked.isEmpty else { return nil }
-        return tracked.map(\.displayName)
+        return tracked.map(\.firstName)
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
