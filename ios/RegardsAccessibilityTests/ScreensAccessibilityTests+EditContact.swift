@@ -115,6 +115,8 @@ extension ScreensAccessibilityTests {
         let firstName = app.textFields["edit-contact.field-first"]
         assertEditForm(in: app, firstName: "Leia")
         replaceText(in: firstName, with: "Bail")
+        // Return ends editing, so the keyboard is gone before the audit.
+        firstName.typeText("\n")
 
         let save = app.navigationBars.buttons["edit-contact.save"]
         XCTAssertTrue(waitUntilLiveAndHittable(save, timeout: 10))
