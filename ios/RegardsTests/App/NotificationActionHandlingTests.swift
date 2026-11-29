@@ -387,7 +387,8 @@ extension NotificationActionHandlingTests {
             reminders: reminders ?? backendRepositories.reminders,
             interactions: interactions ?? backendRepositories.interactions,
             window: backendRepositories.window,
-            profile: backendRepositories.profile
+            profile: backendRepositories.profile,
+            data: backendRepositories.data
         )
         // Snooze reads the persisted window, not the runtime's copy.
         try await repositories.window.saveGlobal(ReminderWindow.defaultV1(timezone: windowZone))

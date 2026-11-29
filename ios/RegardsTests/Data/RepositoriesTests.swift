@@ -11,16 +11,16 @@ enum RepositoryContractBackend: String, CaseIterable, Sendable {
     func makeRepositories() throws -> RepositoryContractRepositories {
         switch self {
         case .grdb:
-            let repositories = GRDBRepositories(
-                dbQueue: try DatabaseFactory.makeInMemoryDatabase()
-            )
+            let database = try DatabaseFactory.makeInMemoryDatabase()
+            let repositories = GRDBRepositories(dbQueue: database)
             return RepositoryContractRepositories(
                 contacts: repositories.contacts,
                 groups: repositories.groups,
                 reminders: repositories.reminders,
                 interactions: repositories.interactions,
                 window: repositories.window,
-                profile: repositories.profile
+                profile: repositories.profile,
+                data: GRDBAppDataRepository(dbQueue: database)
             )
         case .mock:
             let repositories = MockRepositories(
@@ -32,7 +32,8 @@ enum RepositoryContractBackend: String, CaseIterable, Sendable {
                 reminders: repositories.reminders,
                 interactions: repositories.interactions,
                 window: repositories.window,
-                profile: repositories.profile
+                profile: repositories.profile,
+                data: repositories.data
             )
         }
     }
@@ -44,6 +45,7 @@ struct RepositoryContractRepositories: Sendable {
     let interactions: any InteractionRepository
     let window: any ReminderWindowRepository
     let profile: any UserProfileRepository
+    let data: any AppDataRepository
 }
 func contractUUID(_ suffix: Int) throws -> UUID {
     try #require(UUID(uuidString: String(

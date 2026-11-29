@@ -93,7 +93,8 @@ public enum ProductionRepositoryFactory {
             reminders: repositories.reminders,
             interactions: repositories.interactions,
             window: repositories.window,
-            profile: repositories.profile
+            profile: repositories.profile,
+            data: GRDBAppDataRepository(dbQueue: database)
         )
     }
 }

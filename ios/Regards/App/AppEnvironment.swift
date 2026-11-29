@@ -9,6 +9,9 @@ public struct AppEnvironment: Sendable {
     public let interactions: any InteractionRepository
     public let window: any ReminderWindowRepository
     public let profile: any UserProfileRepository
+    /// Export and erase over every table (TF-15). Nil hides Export my data
+    /// and Delete everything, and `deleteEverything()` refuses.
+    public let data: (any AppDataRepository)?
 
     public init(
         contacts: any ContactRepository,
@@ -16,7 +19,8 @@ public struct AppEnvironment: Sendable {
         reminders: any ReminderRepository,
         interactions: any InteractionRepository,
         window: any ReminderWindowRepository,
-        profile: any UserProfileRepository
+        profile: any UserProfileRepository,
+        data: (any AppDataRepository)? = nil
     ) {
         self.contacts = contacts
         self.groups = groups
@@ -24,6 +28,7 @@ public struct AppEnvironment: Sendable {
         self.interactions = interactions
         self.window = window
         self.profile = profile
+        self.data = data
     }
 
     /// Phase 0 default — MockRepositories seeded with the JSX cast. Used by
@@ -50,7 +55,8 @@ public struct AppEnvironment: Sendable {
             reminders: mocks.reminders,
             interactions: mocks.interactions,
             window: mocks.window,
-            profile: mocks.profile
+            profile: mocks.profile,
+            data: mocks.data
         )
     }
 }

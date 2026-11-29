@@ -11,10 +11,11 @@ import Foundation
 /// makeContactsAccessViewModel() after a Settings grant.
 extension AppLaunchCoordinator {
     /// Called when the scene becomes active again (app foregrounded). A
-    /// no-op before the runtime is ready or while onboarding is still in
-    /// progress.
+    /// no-op before the runtime is ready, while onboarding is still in
+    /// progress, or while Delete everything runs, so no reconcile starts
+    /// after it has waited for the one in flight.
     func handleSceneActivation() async {
-        guard phase == .ready, let runtime, let dependencies else { return }
+        guard phase == .ready, !isErasing, let runtime, let dependencies else { return }
         await reconcileNow(runtime: runtime, dependencies: dependencies)
         await runSchedulingPass(runtime: runtime)
     }

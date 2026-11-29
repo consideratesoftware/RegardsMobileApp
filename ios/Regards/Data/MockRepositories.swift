@@ -10,6 +10,7 @@ public struct MockRepositories: Sendable {
     public let interactions: any InteractionRepository
     public let window: any ReminderWindowRepository
     public let profile: any UserProfileRepository
+    public let data: any AppDataRepository
 
     public init(
         now: Date = MockRepositories.defaultNow,
@@ -33,6 +34,7 @@ public struct MockRepositories: Sendable {
         self.interactions = MockInteractionRepository(store: store)
         self.window = MockReminderWindowRepository(store: store)
         self.profile = MockUserProfileRepository(store: store)
+        self.data = MockAppDataRepository(store: store, initialWindow: window)
     }
 
     /// Matches the JSX mock's anchor timestamp (screen-home.jsx `NOW`).
