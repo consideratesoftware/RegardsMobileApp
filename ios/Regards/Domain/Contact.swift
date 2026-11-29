@@ -13,6 +13,10 @@ public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
     public var priorityTier: PriorityTier
     public var preferredChannel: Channel
     public var preferredChannelValue: String
+    /// True when the user picked this channel for this contact (R58, §7
+    /// `preferredChannelChosen`). A default change leaves a chosen channel
+    /// alone. False means the channel follows the global default.
+    public var preferredChannelIsChosen: Bool
     public var phoneNumbers: [String]
     public var emailAddresses: [String]
     public var reminderWindowOverride: ReminderWindow?
@@ -32,6 +36,7 @@ public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
         priorityTier: PriorityTier = .regular,
         preferredChannel: Channel = .phoneCall,
         preferredChannelValue: String = "",
+        preferredChannelIsChosen: Bool = false,
         phoneNumbers: [String] = [],
         emailAddresses: [String] = [],
         reminderWindowOverride: ReminderWindow? = nil,
@@ -50,6 +55,7 @@ public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
         self.priorityTier = priorityTier
         self.preferredChannel = preferredChannel
         self.preferredChannelValue = preferredChannelValue
+        self.preferredChannelIsChosen = preferredChannelIsChosen
         self.phoneNumbers = phoneNumbers
         self.emailAddresses = emailAddresses
         self.reminderWindowOverride = reminderWindowOverride

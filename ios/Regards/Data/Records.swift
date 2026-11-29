@@ -16,6 +16,7 @@ struct ContactRecord: Codable, FetchableRecord, PersistableRecord {
     var priorityTier: Int
     var preferredChannel: String
     var preferredChannelValue: String
+    var preferredChannelChosen: Bool
     var phonesJson: String
     var emailsJson: String
     var reminderWindowOverride: String?
@@ -36,6 +37,7 @@ struct ContactRecord: Codable, FetchableRecord, PersistableRecord {
         self.priorityTier = c.priorityTier.rawValue
         self.preferredChannel = c.preferredChannel.rawValue
         self.preferredChannelValue = c.preferredChannelValue
+        self.preferredChannelChosen = c.preferredChannelIsChosen
         self.phonesJson = try encodeJSON(c.phoneNumbers)
         self.emailsJson = try encodeJSON(c.emailAddresses)
         if let window = c.reminderWindowOverride {
@@ -72,6 +74,7 @@ struct ContactRecord: Codable, FetchableRecord, PersistableRecord {
             priorityTier: tier,
             preferredChannel: channel,
             preferredChannelValue: preferredChannelValue,
+            preferredChannelIsChosen: preferredChannelChosen,
             phoneNumbers: phoneNumbers,
             emailAddresses: emailAddresses,
             reminderWindowOverride: windowOverride,

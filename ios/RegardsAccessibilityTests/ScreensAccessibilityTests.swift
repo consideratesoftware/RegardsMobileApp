@@ -11,11 +11,12 @@ final class ScreensAccessibilityTests: XCTestCase {
     /// review round 11): it was excluded "by association" with the other
     /// sensory categories, with no individual justification of its own.
     /// Running it across every screen found two real, now-fixed undersized
-    /// targets (`EditContactScreen.field(_:)`'s read-only rows and
-    /// `LogOtherChannelSheet`'s Cancel button — both `.frame(minHeight: 44)`
-    /// with no `.contentShape`, which measured no different via
-    /// `XCUIElement.frame` than an unconstrained view; see either site's own
-    /// doc comment for the fix and how it was confirmed) and nothing else —
+    /// targets (the old read-only Edit Contact rows, which TF-09's form
+    /// replaced, and `LogOtherChannelSheet`'s Cancel button — both
+    /// `.frame(minHeight: 44)` with no `.contentShape`, which measured no
+    /// different via `XCUIElement.frame` than an unconstrained view; see
+    /// `LogOtherChannelSheet`'s doc comment for the fix and how it was
+    /// confirmed) and nothing else —
     /// worth keeping on, unlike `textClipped` below.
     ///
     /// `textClipped` was trialed the same way and reverted — not because it
@@ -146,7 +147,7 @@ final class ScreensAccessibilityTests: XCTestCase {
         ) {
             editButton(in: app)
         }
-        assertReadOnlyBanner(in: app)
+        assertEditForm(in: app)
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
     }
 
@@ -192,7 +193,7 @@ final class ScreensAccessibilityTests: XCTestCase {
         ) {
             editButton(in: app)
         }
-        assertReadOnlyBanner(in: app)
+        assertEditForm(in: app)
 
         navigateToTab(
             named: "Overdue",
@@ -206,16 +207,26 @@ final class ScreensAccessibilityTests: XCTestCase {
             to: "screen.edit-contact",
             in: app
         )
-        assertReadOnlyBanner(in: app)
+        assertEditForm(in: app)
 
-        navigate(
-            from: "screen.edit-contact",
-            to: "screen.contact-detail",
-            triggerDescription: "Contact back button",
-            in: app
-        ) {
-            app.navigationBars.buttons["Contact"]
-        }
+        // The form's model lives on Contact Detail, built once at Edit. Text
+        // typed here survives a tab round trip and a background and
+        // foreground, both of which redraw Contact Detail.
+        let lastName = app.textFields["edit-contact.field-last"]
+        XCTAssertTrue(waitUntilLiveAndHittable(lastName))
+        lastName.tap()
+        // Return ends editing, so the keyboard no longer covers the tab bar.
+        lastName.typeText("zz\n")
+        let typed = lastName.value as? String ?? ""
+        XCTAssertTrue(typed.hasSuffix("zz"), "The last-name field should hold the typed text.")
+        navigateToTab(named: "Overdue", from: "screen.edit-contact", to: "screen.overdue", in: app)
+        navigateToTab(named: "Contacts", from: "screen.overdue", to: "screen.edit-contact", in: app)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(lastName.waitForExistence(timeout: 10))
+        XCTAssertEqual(lastName.value as? String, typed, "Typed text should survive Contact Detail redraws.")
+
+        discardEdits(in: app)
         assertEditRoundTrip(in: app)
     }
 

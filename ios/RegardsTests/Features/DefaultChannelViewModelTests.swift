@@ -244,6 +244,28 @@ struct DefaultChannelViewModelTests {
         #expect(try await world.environment.profile.fetch().defaultChannel == .sms)
         #expect(world.passes.runs == 0)
     }
+
+    /// TF-09 (R58): a contact whose channel the user chose keeps it through a
+    /// default change, even when it equals what the old default derives.
+    @Test("A chosen channel survives a default change while a derived one moves")
+    func chosenChannelSurvivesADefaultChange() async throws {
+        let chosen = Self.person("Ann", channel: .sms, value: Self.phone, phones: [Self.phone], emails: [])
+        let derived = Self.person("Bea", channel: .sms, value: Self.phone, phones: [Self.phone], emails: [])
+        let world = try await Self.world([chosen, derived])
+        #expect(try await world.environment.contacts.choosePreferredChannel(
+            id: chosen.id, channel: .sms, value: Self.phone, chosen: true))
+        let viewModel = Self.model(world)
+        await viewModel.load()
+
+        #expect(await viewModel.choose(.whatsapp))
+
+        let keptChoice = try #require(try await world.environment.contacts.fetch(id: chosen.id))
+        #expect(keptChoice.preferredChannel == .sms)
+        #expect(keptChoice.preferredChannelIsChosen)
+        let moved = try #require(try await world.environment.contacts.fetch(id: derived.id))
+        #expect(moved.preferredChannel == .whatsapp)
+        #expect(!moved.preferredChannelIsChosen)
+    }
 }
 
 /// Passes everything through, counts `updatePreferredChannel` calls, and can

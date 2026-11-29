@@ -116,6 +116,73 @@ struct ContactsReconcilerFieldScopedWriteTests {
             #expect(after.priorityTier == before.priorityTier, "\(before.systemContactRef) priorityTier")
         }
     }
+
+    /// TF-09 (R58): a reconcile refresh keeps the user's channel choice. The
+    /// value follows the card's new phone, and the channel and flag stay.
+    @Test("Reconciling keeps a chosen channel and its flag while the value follows the card")
+    func reconcileKeepsTheChosenFlag() async throws {
+        let repo = GRDBRepositories(dbQueue: try DatabaseFactory.makeInMemoryDatabase()).contacts
+        let existing = Contact(
+            systemContactRef: "chosen-1", displayName: "Old Name", tracked: true,
+            preferredChannel: .sms, preferredChannelValue: "+15555550910", phoneNumbers: ["+15555550910"]
+        )
+        try await repo.upsert(existing)
+        #expect(try await repo.choosePreferredChannel(
+            id: existing.id, channel: .whatsapp, value: "+15555550910", chosen: true))
+        let source = MutableContactsSource(status: .authorized, contacts: [
+            SystemContact(identifier: "chosen-1", givenName: "New", familyName: "Name",
+                          phoneNumbers: ["+15555550911"], emailAddresses: []),
+        ])
+        let reconciler = ContactsReconciler(source: source, repo: repo, clock: { Self.now })
+
+        let result = try await reconciler.reconcile()
+
+        #expect(result == .init(refreshed: 1))
+        let reloaded = try #require(try await repo.fetch(id: existing.id))
+        #expect(reloaded.displayName == "New Name")
+        #expect(reloaded.preferredChannel == .whatsapp)
+        #expect(reloaded.preferredChannelValue == "+15555550911")
+        #expect(reloaded.preferredChannelIsChosen)
+    }
+
+    /// TF-09 review (R58): the refresh's value comes from the pass's snapshot.
+    /// A pick made between that read and the write keeps its own value.
+    @Test(
+        "A channel pick that lands mid-pass keeps its value, channel and chosen mark",
+        arguments: RepositoryContractBackend.allCases
+    )
+    func pickDuringThePassKeepsItsValue(backend: RepositoryContractBackend) async throws {
+        let repo = try backend.makeRepositories().contacts
+        let existing = Contact(
+            systemContactRef: "pick-mid-pass", displayName: "Old Name", tracked: true,
+            preferredChannel: .sms, preferredChannelValue: "+15555550910",
+            phoneNumbers: ["+15555550910"], emailAddresses: ["leia@example.com"]
+        )
+        try await repo.upsert(existing)
+        // The user picks Email on Contact Detail's channel sheet mid-pass. A
+        // failed pick is not lost silently: the Email checks below fail.
+        let interceptingRepo = InterceptingUpdateFieldsRepository(wrapping: repo) {
+            _ = try? await repo.choosePreferredChannel(
+                id: existing.id, channel: .email, value: "leia@example.com", chosen: true)
+        }
+        // A new phone makes the pass re-derive the SMS value.
+        let source = MutableContactsSource(status: .authorized, contacts: [
+            SystemContact(identifier: "pick-mid-pass", givenName: "New", familyName: "Name",
+                          phoneNumbers: ["+15555550911"], emailAddresses: ["leia@example.com"]),
+        ])
+        let reconciler = ContactsReconciler(source: source, repo: interceptingRepo, clock: { Self.now })
+
+        let result = try await reconciler.reconcile()
+
+        // The mock backend holds sample rows too, so only the refresh counts.
+        #expect(result.refreshed == 1)
+        let reloaded = try #require(try await repo.fetch(id: existing.id))
+        #expect(reloaded.displayName == "New Name")
+        #expect(reloaded.phoneNumbers == ["+15555550911"])
+        #expect(reloaded.preferredChannel == .email)
+        #expect(reloaded.preferredChannelValue == "leia@example.com")
+        #expect(reloaded.preferredChannelIsChosen)
+    }
 }
 
 /// Wraps a real `ContactRepository` and runs `onUpdateReconciledFields`

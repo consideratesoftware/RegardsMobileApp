@@ -450,10 +450,14 @@ public actor SchedulingPass {
     /// pending cadence row's `scheduledFor` when it carries a floor and is
     /// still ahead, so the screen and Overdue agree, else `nil` (a spent floor
     /// stays on its fired row). `.max()` so a stray row can't win by order.
+    /// It reads the snapshot, as `nextReminderDate` does, so an undecodable
+    /// row elsewhere can't fail the read (GRDB's `fetchPending` throws on
+    /// one). The snapshot carries fired rows too, hence the state filter.
     public func pendingSnoozeDate(contactId: UUID) async throws -> Date? {
         let now = clock()
-        return try await reminders.fetchPending(forContact: contactId)
-            .filter { $0.kind == .cadence && $0.snoozedUntil != nil && $0.scheduledFor > now }
+        return try await reminders.fetchSchedule().reminders
+            .filter { $0.contactId == contactId && $0.kind == .cadence && $0.state == .pending }
+            .filter { $0.snoozedUntil != nil && $0.scheduledFor > now }
             .map(\.scheduledFor)
             .max()
     }

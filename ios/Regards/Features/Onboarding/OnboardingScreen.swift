@@ -179,7 +179,7 @@ public struct OnboardingScreen: View {
     private var permissionBullets: some View {
         VStack(spacing: 0) {
             bullet(title: "Read contacts",
-                   body: "Used for the first import. Regards does not write to Contacts.")
+                   body: "Used for the first import. Contacts change only when you edit a contact and tap Save.")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)

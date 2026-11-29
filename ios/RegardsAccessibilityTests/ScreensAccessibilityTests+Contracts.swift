@@ -190,7 +190,10 @@ extension ScreensAccessibilityTests {
         assertStacked(logOther, below: snooze, "Log other must stack below Snooze.")
 
         let channelSummary = app.descendants(matching: .any)["contact-detail.channel-summary"]
+        let channelChange = app.descendants(matching: .any)["contact-detail.channel-change"]
         XCTAssertTrue(channelSummary.waitForExistence(timeout: 10))
+        XCTAssertTrue(channelChange.waitForExistence(timeout: 10))
+        assertStacked(channelChange, below: channelSummary, "The channel Change button must stack below the channel.")
 
         let windowValue = app.descendants(matching: .any)["contact-detail.detail-value-reminder-window"]
         let windowChange = app.descendants(matching: .any)["contact-detail.window-change"]

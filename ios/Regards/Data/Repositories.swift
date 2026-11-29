@@ -103,11 +103,15 @@ public protocol ContactRepository: Sendable {
     @discardableResult
     func updateTracking(id: UUID, cadenceDays: Int?) async throws -> Bool
     /// Compare-and-set for the default channel change (R58): sets the channel
-    /// and its value together (the value depends on the channel), only if the
-    /// current channel is still `expected`. `false` for a missing id or a
-    /// mismatch. Archived rows are written too. Touches no other column.
+    /// and value together, only if the channel is still `expected` and the
+    /// user didn't choose it. `false` for a missing id, a mismatch or a chosen
+    /// channel. Archived rows are written too. Touches no other column.
     @discardableResult
     func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) async throws -> Bool
+    /// The channel sheet's pick (R58): sets exactly the channel, its value and
+    /// `preferredChannelIsChosen`. `false` for a missing or archived id.
+    @discardableResult
+    func choosePreferredChannel(id: UUID, channel: Channel, value: String, chosen: Bool) async throws -> Bool
     /// Corruption-aware read (R50, `AllContactsViewModel`): every row that
     /// decodes, plus a diagnostic for each row that doesn't. Never mutates,
     /// deletes, or silently skips the corrupt row — it stays exactly as
@@ -163,28 +167,28 @@ public struct ContactFetchReport: Sendable, Equatable {
 }
 
 /// The exact column set `ContactRepository.updateReconciledFields` may touch
-/// — see that method's doc comment. A struct rather than five loose
-/// parameters keeps the call site under the lint parameter-count limit and
-/// makes "these five, no others" a type a caller can't accidentally widen.
+/// — see that method's doc comment. A struct keeps the call site under the
+/// lint parameter-count limit. With `channelChange` set (Edit Contact's
+/// save, the reconciler's refresh), `preferredChannelValue` is ignored and the channel columns move
+/// only through that compare-and-set (`PreferredChannelChange`).
 public struct ReconciledContactFields: Sendable, Equatable {
     public let displayName: String
     public let phoneNumbers: [String]
     public let emailAddresses: [String]
     public let preferredChannelValue: String
     public let archivedAt: Date?
+    public let channelChange: PreferredChannelChange?
 
     public init(
-        displayName: String,
-        phoneNumbers: [String],
-        emailAddresses: [String],
-        preferredChannelValue: String,
-        archivedAt: Date?
+        displayName: String, phoneNumbers: [String], emailAddresses: [String],
+        preferredChannelValue: String, archivedAt: Date?, channelChange: PreferredChannelChange? = nil
     ) {
         self.displayName = displayName
         self.phoneNumbers = phoneNumbers
         self.emailAddresses = emailAddresses
         self.preferredChannelValue = preferredChannelValue
         self.archivedAt = archivedAt
+        self.channelChange = channelChange
     }
 }
 
@@ -220,7 +224,7 @@ public extension ContactRepository {
         contact.displayName = fields.displayName
         contact.phoneNumbers = fields.phoneNumbers
         contact.emailAddresses = fields.emailAddresses
-        contact.preferredChannelValue = fields.preferredChannelValue
+        fields.applyChannel(to: &contact)
         contact.archivedAt = fields.archivedAt
         try await upsert(contact)
     }

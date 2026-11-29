@@ -15,13 +15,15 @@ public struct MockRepositories: Sendable {
         now: Date = MockRepositories.defaultNow,
         window: ReminderWindow = MockRepositories.defaultWindow,
         includeDuplicateFixture: Bool = false,
-        seedCorruptRow: Bool = false
+        seedCorruptRow: Bool = false,
+        seedZeroCapacityContact: Bool = false
     ) {
         let store = MockStore(
             now: now,
             window: window,
             includeDuplicateFixture: includeDuplicateFixture,
-            seedCorruptRow: seedCorruptRow
+            seedCorruptRow: seedCorruptRow,
+            seedZeroCapacityContact: seedZeroCapacityContact
         )
         self.contacts = MockContactRepository(store: store)
         self.groups = MockContactGroupRepository(store: store)
@@ -142,16 +144,14 @@ actor MockStore {
     private var scheduleObservers: [UUID: AsyncStream<ScheduleSnapshot>.Continuation] = [:]
     private var lastSchedule: ScheduleSnapshot?
 
-    init(now: Date, window: ReminderWindow, includeDuplicateFixture: Bool, seedCorruptRow: Bool = false) {
+    init(now: Date, window: ReminderWindow, includeDuplicateFixture: Bool,
+         seedCorruptRow: Bool = false, seedZeroCapacityContact: Bool = false) {
         self.window = window
         self.profile = UserProfile(onboardingCompletedAt: now.addingTimeInterval(-86_400 * 30),
                                    entitlementTier: .trial,
                                    entitlementRefreshedAt: now)
 
-        for contact in Self.seedCast(
-            now: now,
-            includeDuplicateFixture: includeDuplicateFixture
-        ) {
+        for contact in Self.seedCast(now: now, includeDuplicateFixture: includeDuplicateFixture) {
             self.contacts[contact.id] = contact
         }
 
@@ -161,13 +161,12 @@ actor MockStore {
         interactions = representative.interactions
 
         if seedCorruptRow {
-            corruptionDiagnostics = [
-                ContactCorruptionDiagnostic(
-                    rawId: "ui-test-corrupt-row",
-                    systemContactRef: "ui-test-corrupt-row",
-                    reason: "REGARDS_UI_TEST_SEED_CORRUPT_ROW fixture: simulates an undecodable stored row"
-                ),
-            ]
+            corruptionDiagnostics = [ContactCorruptionDiagnostic(
+                rawId: "ui-test-corrupt-row", systemContactRef: "ui-test-corrupt-row",
+                reason: "REGARDS_UI_TEST_SEED_CORRUPT_ROW fixture: simulates an undecodable stored row")]
+        }
+        if seedZeroCapacityContact {
+            contacts = Self.withZeroCapacityAnakin(contacts, timezoneIdentifier: window.timezoneIdentifier)
         }
     }
 
@@ -338,7 +337,7 @@ extension MockStore {
     }
 
     /// Mirrors `GRDBContactRepository.updateReconciledFields`: reads the *current* entry (actor-isolated, so no
-    /// stale snapshot) and overwrites only these five fields — parity for `ContactsReconciler` across backends.
+    /// stale snapshot) and overwrites only these fields — parity for `ContactsReconciler` across backends.
     /// `broadcastTrackedChange()` at the end is the same R23 parity `deleteGroup` below needs it for — see its
     /// comment for why a GRDB-matching mock has to broadcast here too.
     func updateReconciledFields(id: UUID, fields: ReconciledContactFields) {
@@ -346,7 +345,7 @@ extension MockStore {
         c.displayName = fields.displayName
         c.phoneNumbers = fields.phoneNumbers
         c.emailAddresses = fields.emailAddresses
-        c.preferredChannelValue = fields.preferredChannelValue
+        fields.applyChannel(to: &c)
         c.archivedAt = fields.archivedAt.map(mockStoredDate)
         contacts[id] = c
         broadcastTrackedChange()
@@ -396,11 +395,16 @@ extension MockStore {
         return true
     }
 
-    /// Mirrors `GRDBContactRepository.updatePreferredChannel`: compares and writes the channel pair on the current
-    /// entry in one actor step, and broadcasts for the same R23 parity as the writes above.
+    /// Mirrors GRDB's 2 channel writes in one actor step, with the same R23 broadcasts. `expected`: the default
+    /// change's compare-and-set, which skips a chosen channel. `chosen`: the channel sheet's pick, active only.
     @discardableResult
-    func updatePreferredChannel(id: UUID, expected: Channel, channel: Channel, value: String) -> Bool {
-        guard var c = contacts[id], c.preferredChannel == expected else { return false }
+    func writePreferredChannel(id: UUID, expected: Channel?, channel: Channel, value: String, chosen: Bool?) -> Bool {
+        guard var c = contacts[id] else { return false }
+        if let expected, c.preferredChannel != expected || c.preferredChannelIsChosen { return false }
+        if let chosen {
+            guard c.isActive else { return false }
+            c.preferredChannelIsChosen = chosen
+        }
         c.preferredChannel = channel
         c.preferredChannelValue = value
         contacts[id] = c
