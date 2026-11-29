@@ -7,7 +7,10 @@ public struct ContactDetailScreen: View {
     // `ContactDetailScreen+Cards.swift`, split out at SwiftLint's 500-line
     // file limit, and `private` is file-scoped.
     @State var viewModel: ContactDetailViewModel
-    @State private var previewContact: Contact?
+    // The Edit Contact form's model, built once when the user taps Edit and
+    // kept here, so a reload of this screen never replaces it and loses
+    // what the user typed.
+    @State private var editor: EditContactViewModel?
     // Set at tap time so every push gets a fresh editor view model (the
     // same reason `contactDetail(for:)` builds a fresh screen model per push).
     // Not `private`: the Cadence card's Change button lives in `+Cards`.
@@ -38,18 +41,22 @@ public struct ContactDetailScreen: View {
     let makeWindowEditor: @MainActor (UUID) -> ReminderWindowsViewModel
     // No default, for the same reason as `makeWindowEditor`.
     let makeChannelChoice: @MainActor (Contact) -> ChannelChoiceViewModel
+    // No default, for the same reason as `makeWindowEditor`.
+    let makeEditor: @MainActor (Contact) -> EditContactViewModel
 
     public init(
         viewModel: ContactDetailViewModel,
         accessibilityEffects: RowActionAccessibilityEffects,
         rowActionAnnouncer: RowActionAnnouncer,
         makeWindowEditor: @escaping @MainActor (UUID) -> ReminderWindowsViewModel,
-        makeChannelChoice: @escaping @MainActor (Contact) -> ChannelChoiceViewModel
+        makeChannelChoice: @escaping @MainActor (Contact) -> ChannelChoiceViewModel,
+        makeEditor: @escaping @MainActor (Contact) -> EditContactViewModel
     ) {
         self._viewModel = State(initialValue: viewModel)
         self.accessibilityEffects = accessibilityEffects
         self.makeWindowEditor = makeWindowEditor
         self.makeChannelChoice = makeChannelChoice
+        self.makeEditor = makeEditor
         self._rowActionAnnouncer = State(initialValue: rowActionAnnouncer)
     }
 
@@ -92,8 +99,17 @@ public struct ContactDetailScreen: View {
         .accessibilityIdentifier("screen.contact-detail")
         .navigationTitle("Contact")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $previewContact) { contact in
-            EditContactScreen(contact: contact)
+        .navigationDestination(isPresented: Binding(
+            get: { editor != nil },
+            set: { if !$0 { editor = nil } }
+        )) {
+            if let editor {
+                EditContactScreen(viewModel: editor) {
+                    await viewModel.load()
+                    // Status doesn't change, so focus stays put.
+                    announceRowAction("Saved to Contacts.", movesFocus: false)
+                }
+            }
         }
         .navigationDestination(isPresented: Binding(
             get: { windowEditor != nil },
@@ -149,7 +165,7 @@ public struct ContactDetailScreen: View {
             if viewModel.contact != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        previewContact = viewModel.contact
+                        if let contact = viewModel.contact { editor = makeEditor(contact) }
                     } label: {
                         Text("Edit")
                             .foregroundStyle(RegardsDS.accentInk)

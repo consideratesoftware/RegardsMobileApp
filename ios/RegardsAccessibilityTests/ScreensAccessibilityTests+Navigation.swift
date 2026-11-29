@@ -310,7 +310,7 @@ extension ScreensAccessibilityTests {
         ) {
             editButton(in: app)
         }
-        assertReadOnlyBanner(in: app)
+        assertEditForm(in: app)
         navigate(
             from: "screen.edit-contact",
             to: "screen.contact-detail",
@@ -322,14 +322,21 @@ extension ScreensAccessibilityTests {
         XCTAssertTrue(editButton(in: app).waitForExistence(timeout: 10))
     }
 
+    /// The Edit Contact form is showing: the first-name field exists and
+    /// holds a name loaded from the card, or `firstName` when given.
     @MainActor
-    func assertReadOnlyBanner(in app: XCUIApplication) {
-        let banner = app.staticTexts["edit-contact.read-only-banner"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 10))
-        XCTAssertEqual(
-            banner.label,
-            "Read-only preview. Contact editing is not available yet; your device Contacts stay unchanged."
-        )
+    func assertEditForm(in app: XCUIApplication, firstName: String? = nil) {
+        let field = app.textFields["edit-contact.field-first"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Edit Contact should show the first-name field.")
+        let value = field.value as? String ?? ""
+        if let firstName {
+            XCTAssertEqual(value, firstName)
+        } else {
+            XCTAssertFalse(value.isEmpty, "The first-name field should hold the contact's first name.")
+            XCTAssertNotEqual(value, "First name", "The field should hold a name, not its placeholder.")
+        }
+        XCTAssertTrue(app.textFields["edit-contact.field-last"].exists)
+        XCTAssertTrue(app.buttons["edit-contact.add-phone"].exists)
     }
 
     @MainActor

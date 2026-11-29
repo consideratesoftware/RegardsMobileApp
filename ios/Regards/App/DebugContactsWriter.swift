@@ -27,6 +27,15 @@ actor DebugContactsWriter: ContactsWriting {
     private var cards: [String: ContactCard]
     private var nextEntryNumber = 1
 
+    /// The one instance the UI-test runtimes share, or nil for any other
+    /// launch (which writes the real address book).
+    static let forCurrentProcess: DebugContactsWriter? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("--regards-mock-runtime")
+            || arguments.contains("--regards-first-launch-runtime") else { return nil }
+        return DebugContactsWriter(mode: Mode(environment: ProcessInfo.processInfo.environment))
+    }()
+
     init(mode: Mode, cards: [String: ContactCard] = [:]) {
         self.mode = mode
         self.cards = cards
@@ -84,6 +93,32 @@ actor DebugContactsWriter: ContactsWriting {
     private func newEntry(value: String, labelText: String) -> ContactCard.Entry {
         defer { nextEntryNumber += 1 }
         return ContactCard.Entry(id: "debug-entry-\(nextEntryNumber)", labelText: labelText, value: value)
+    }
+}
+
+/// The shared `DebugContactsWriter` for one Edit Contact form. It seeds the
+/// card from `contact` before every read or save, so the form opens on what
+/// the mirror stores. Seeding keeps a card that is already there.
+struct SeededDebugContactsWriter: ContactsWriting {
+    let writer: DebugContactsWriter
+    let contact: Contact
+
+    func authorization() async -> ContactsAuthorizationStatus {
+        await writer.authorization()
+    }
+
+    func requestAccess() async throws -> ContactsAuthorizationStatus {
+        try await writer.requestAccess()
+    }
+
+    func fetchCard(identifier: String) async throws -> ContactCard? {
+        await writer.seed(from: contact)
+        return try await writer.fetchCard(identifier: identifier)
+    }
+
+    func save(identifier: String, edit: ContactCardEdit) async throws -> ContactCard {
+        await writer.seed(from: contact)
+        return try await writer.save(identifier: identifier, edit: edit)
     }
 }
 #endif

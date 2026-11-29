@@ -1,0 +1,225 @@
+import Foundation
+import Observation
+
+/// State behind the Edit Contact form (ARCHITECTURE.md §7 write-back, §10
+/// item 5). It loads the system card, holds the rows the user types into, and
+/// saves only what changed: `edit` is the diff between the loaded card and
+/// the rows, and `ContactsWriting.save` applies it to a fresh read.
+///
+/// The Contacts write is the point of success. After it, the local mirror is
+/// refreshed from the card the store kept (with the reconciler's own rule)
+/// and the pass runs for this contact, so a reminder names the new name. A
+/// failure in either of those is logged and the save still reports success:
+/// the store-change reconcile and the next full pass catch up.
+@Observable @MainActor
+public final class EditContactViewModel {
+    public enum State: Equatable {
+        case loading
+        case form
+        case accessOff(ContactsAuthorizationStatus)
+        case contactNotFound
+        /// The card read failed for another reason. The screen offers Try again.
+        case loadFailed
+        case saving
+        /// The rows keep what the user typed.
+        case saveFailed(ContactsWriteError)
+    }
+
+    /// The one button an access problem can offer. None for `.restricted`,
+    /// where neither button could change anything.
+    public enum AccessAction: Equatable {
+        case openSettings
+        case allowAccess
+    }
+
+    public private(set) var state: State = .loading
+    /// The access status the last load read. The not-found state offers Open
+    /// Settings only under Limited, where the user can share the contact.
+    public private(set) var accessStatus: ContactsAuthorizationStatus = .notDetermined
+    /// Set when Save refuses a blank name.
+    public private(set) var nameMessage: String?
+
+    public var givenName = ""
+    public var familyName = ""
+    public var phones: [ContactCard.Entry] = []
+    public var emails: [ContactCard.Entry] = []
+
+    /// The Regards-local notes, shown read-only.
+    public let notes: String
+
+    private var base: ContactCard?
+    private let contactId: UUID
+    private let identifier: String
+    private let writer: any ContactsWriting
+    private let contacts: any ContactRepository
+    private let runPass: @MainActor (UUID) async throws -> Void
+    private static let log = RegardsLogger.feature("EditContact")
+
+    static let blankNameMessage = "Add a first or last name."
+
+    public init(
+        contact: Contact,
+        writer: any ContactsWriting,
+        contacts: any ContactRepository,
+        runPass: @escaping @MainActor (UUID) async throws -> Void
+    ) {
+        self.contactId = contact.id
+        self.identifier = contact.systemContactRef
+        self.notes = contact.notes
+        self.writer = writer
+        self.contacts = contacts
+        self.runPass = runPass
+    }
+
+    /// The rows as a card, for the diff.
+    private var form: ContactCard {
+        ContactCard(givenName: givenName, familyName: familyName, phones: phones, emails: emails)
+    }
+
+    /// What Save would write. Empty before the card loads.
+    public var edit: ContactCardEdit {
+        guard let base else { return ContactCardEdit() }
+        return ContactCardEdit.diff(base: base, form: form)
+    }
+
+    public var isDirty: Bool { !edit.isEmpty }
+
+    public var isSaving: Bool { state == .saving }
+
+    /// Reads the card once. Later calls keep the rows, so a screen that
+    /// reappears (a tab switch) never loses what the user typed.
+    public func load() async {
+        guard base == nil else { return }
+        state = .loading
+        let status = await writer.authorization()
+        accessStatus = status
+        guard status == .authorized || status == .limited else {
+            state = .accessOff(status)
+            return
+        }
+        do {
+            guard let card = try await writer.fetchCard(identifier: identifier) else {
+                state = .contactNotFound
+                return
+            }
+            show(card)
+            state = .form
+        } catch {
+            switch ContactsWriteError(mapping: error) {
+            case .accessOff(let status):
+                accessStatus = status
+                state = .accessOff(status)
+            case .contactNotFound:
+                state = .contactNotFound
+            case .saveFailed:
+                Self.log.error("card read failed: \(String(describing: type(of: error)), privacy: .public)")
+                state = .loadFailed
+            }
+        }
+    }
+
+    /// Asks for Contacts access (the system prompt), then reads the card.
+    public func allowAccess() async {
+        do {
+            _ = try await writer.requestAccess()
+        } catch {
+            Self.log.error("contacts request failed: \(String(describing: type(of: error)), privacy: .public)")
+        }
+        await load()
+    }
+
+    public func addPhone() {
+        phones.append(ContactCard.Entry(id: nil, labelText: "mobile", value: ""))
+    }
+
+    public func addEmail() {
+        emails.append(ContactCard.Entry(id: nil, labelText: "home", value: ""))
+    }
+
+    /// Saves the edited fields to Contacts. Returns true when Contacts kept
+    /// the edit. A second call while one is saving, a clean form, or a name
+    /// the user cleared on a card that had one returns false without a write.
+    @discardableResult
+    public func save() async -> Bool {
+        guard !isSaving, base != nil else { return false }
+        let edit = self.edit
+        guard !edit.isEmpty else { return false }
+        if let base, Self.clearsTheName(base: base, givenName: givenName, familyName: familyName) {
+            nameMessage = Self.blankNameMessage
+            return false
+        }
+        nameMessage = nil
+        state = .saving
+        let saved: ContactCard
+        do {
+            saved = try await writer.save(identifier: identifier, edit: edit)
+        } catch {
+            state = .saveFailed(ContactsWriteError(mapping: error))
+            return false
+        }
+        show(saved)
+        state = .form
+        await refreshMirror(from: saved)
+        do {
+            try await runPass(contactId)
+        } catch {
+            Self.log.error("pass after save failed: \(String(describing: type(of: error)), privacy: .public)")
+        }
+        return true
+    }
+
+    /// True when the loaded card had a name and both name fields are now
+    /// blank. A card with no name (a company card) stays saveable.
+    nonisolated static func clearsTheName(base: ContactCard, givenName: String, familyName: String) -> Bool {
+        let isBlank = { (value: String) in value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let hadName = !isBlank(base.givenName) || !isBlank(base.familyName)
+        return hadName && isBlank(givenName) && isBlank(familyName)
+    }
+
+    /// The button an access-off state offers.
+    nonisolated static func accessAction(for status: ContactsAuthorizationStatus) -> AccessAction? {
+        switch status {
+        case .notDetermined: return .allowAccess
+        case .denied, .limited: return .openSettings
+        case .restricted, .authorized: return nil
+        }
+    }
+
+    private func show(_ card: ContactCard) {
+        base = card
+        givenName = card.givenName
+        familyName = card.familyName
+        phones = card.phones
+        emails = card.emails
+    }
+
+    /// Writes the card the store kept into the local mirror with the
+    /// reconciler's refresh rule, field-scoped so a concurrent write to the
+    /// row (Caught up, a pass) isn't reverted (R51).
+    private func refreshMirror(from card: ContactCard) async {
+        do {
+            guard let existing = try await contacts.fetch(id: contactId) else { return }
+            let system = SystemContact(
+                identifier: identifier,
+                givenName: card.givenName,
+                familyName: card.familyName,
+                phoneNumbers: card.phones.map(\.value),
+                emailAddresses: card.emails.map(\.value)
+            )
+            // `now` only stamps fields of the mapped contact that `refreshed` drops.
+            let updated = ContactsReconciler.refreshed(existing, with: system, now: Date())
+            try await contacts.updateReconciledFields(
+                id: contactId,
+                fields: ReconciledContactFields(
+                    displayName: updated.displayName,
+                    phoneNumbers: updated.phoneNumbers,
+                    emailAddresses: updated.emailAddresses,
+                    preferredChannelValue: updated.preferredChannelValue,
+                    archivedAt: updated.archivedAt
+                )
+            )
+        } catch {
+            Self.log.error("mirror write after save failed: \(String(describing: type(of: error)), privacy: .public)")
+        }
+    }
+}

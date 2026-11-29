@@ -1,285 +1,254 @@
 import SwiftUI
+import UIKit
 
+/// The Edit Contact form (ARCHITECTURE.md §7 write-back, §10 item 5). It
+/// edits the first name, last name, phones and emails on the system card and
+/// shows the Regards-local notes read-only. Save appears only while the form
+/// holds a change. While it does, Cancel replaces Back and asks before
+/// dropping the change, so an escape route is always on screen (R13).
 public struct EditContactScreen: View {
-    let contact: Contact
+    @Bindable var viewModel: EditContactViewModel
+    /// Contact Detail's reload and announcement, run after a save.
+    let onSaved: @MainActor () async -> Void
 
-    public init(contact: Contact) {
-        self.contact = contact
+    @State private var showsDiscardAlert = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    public init(viewModel: EditContactViewModel, onSaved: @escaping @MainActor () async -> Void) {
+        self.viewModel = viewModel
+        self.onSaved = onSaved
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                header
-                heroAvatar
-                readOnlyBanner
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                nameSection
-                phoneSection
-                emailSection
-                postalSection
-                datesSection
-                notesSection
-
-                Color.clear.frame(height: 40)
+        content
+            .background(RegardsDS.background.ignoresSafeArea())
+            .scrollContentBackground(.hidden)
+            .accessibilityIdentifier("screen.edit-contact")
+            .navigationTitle("Edit Contact")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(viewModel.isDirty)
+            .toolbar {
+                if viewModel.isDirty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Cancel") { showsDiscardAlert = true }
+                            .accessibilityIdentifier("edit-contact.cancel")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(viewModel.isSaving ? "Saving…" : "Save") { save() }
+                            .fontWeight(.semibold)
+                            .disabled(viewModel.isSaving)
+                            .accessibilityIdentifier("edit-contact.save")
+                    }
+                }
             }
-        }
-        .background(RegardsDS.background.ignoresSafeArea())
-        .scrollContentBackground(.hidden)
-        .accessibilityIdentifier("screen.edit-contact")
-        .navigationTitle("Contact Preview")
-        .navigationBarTitleDisplayMode(.inline)
+            .alert("Discard your changes?", isPresented: $showsDiscardAlert) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            }
+            .task { await viewModel.load() }
     }
 
-    private var header: some View {
-        Text("Contact Preview")
-            .font(.headline)
-            .foregroundStyle(RegardsDS.ink)
-            .frame(maxWidth: .infinity)
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-    }
-
-    private var heroAvatar: some View {
-        VStack(spacing: 10) {
-            Avatar(name: contact.displayName, size: 76)
-            // Stub — Phase 1 wires the photo picker. Muted so it doesn't
-            // look tap-affordable.
-            Text("Change photo")
-                .font(.subheadline)
-                .foregroundStyle(RegardsDS.muted)
-        }
-        .padding(.top, 16)
-        .padding(.bottom, 6)
-        .frame(maxWidth: .infinity)
-    }
-
-    private var readOnlyBanner: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text("↪")
-                .font(RegardsFont.mono(.caption))
-                .foregroundStyle(RegardsDS.accentInk.opacity(0.8))
-                .padding(.top, 2)
-                .accessibilityHidden(true)
-            Text(
-                "Read-only preview. Contact editing is not available yet; "
-                + "your device Contacts stay unchanged."
+    @ViewBuilder
+    private var content: some View {
+        switch viewModel.state {
+        case .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .accessOff(let status):
+            message(Self.accessOffMessage, action: EditContactViewModel.accessAction(for: status))
+        case .contactNotFound:
+            message(
+                Self.notFoundMessage,
+                action: viewModel.accessStatus == .limited ? .openSettings : nil
             )
-            .font(.footnote)
-            .foregroundStyle(RegardsDS.accentInk)
-            .lineSpacing(2)
-            .accessibilityIdentifier("edit-contact.read-only-banner")
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RegardsDS.accentSoft, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    // MARK: - Field sections
-
-    private var nameSection: some View {
-        VStack(spacing: 0) {
-            SectionHeader("Name")
-            RegardsCard {
-                VStack(spacing: 0) {
-                    field("First", value: firstName)
-                    Hair(inset: 16)
-                    field("Last", value: lastName)
+        case .loadFailed:
+            ScrollView {
+                VStack(spacing: 16) {
+                    messageText("Couldn't read this contact from Contacts.")
+                    Button("Try again") { Task { await viewModel.load() } }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("edit-contact.try-again")
                 }
+                .padding(24)
+                .frame(maxWidth: .infinity)
             }
+        case .form, .saving, .saveFailed:
+            form
         }
     }
 
-    private var phoneSection: some View {
-        let isPhone = ContactValueAccessibility.usesPhoneField(
-            channel: contact.preferredChannel,
-            displayedValue: contact.preferredChannelValue
-        )
-        return VStack(spacing: 0) {
-            SectionHeader("Phone")
-            RegardsCard {
-                VStack(spacing: 0) {
-                    field("mobile",
-                          value: isPhone ? contact.preferredChannelValue : "",
-                          touched: isPhone,
-                          channel: isPhone ? contact.preferredChannel : nil)
-                    Hair(inset: 16)
-                    field("home", placeholder: "Add phone")
-                }
-            }
-        }
-    }
+    // MARK: - Form
 
-    private var emailSection: some View {
-        let isEmail = ContactValueAccessibility.usesEmailField(
-            channel: contact.preferredChannel,
-            displayedValue: contact.preferredChannelValue
-        )
-        return VStack(spacing: 0) {
-            SectionHeader("Email")
-            RegardsCard {
-                field("personal",
-                      value: isEmail ? contact.preferredChannelValue : "",
-                      placeholder: "Add email",
-                      touched: isEmail,
-                      channel: isEmail ? contact.preferredChannel : nil)
+    private var form: some View {
+        Form {
+            if case .saveFailed(let error) = viewModel.state {
+                Section { saveFailedBanner(error) }
             }
-        }
-    }
-
-    private var postalSection: some View {
-        VStack(spacing: 0) {
-            SectionHeader("Postal address · for holiday cards")
-            RegardsCard {
-                field("home", placeholder: "Add address")
-            }
-        }
-    }
-
-    private var datesSection: some View {
-        VStack(spacing: 0) {
-            SectionHeader("Dates")
-            RegardsCard {
-                VStack(spacing: 0) {
-                    field("Birthday", placeholder: "Add birthday")
-                    Hair(inset: 16)
-                    field("Anniversary", placeholder: "Add anniversary")
-                }
-            }
-        }
-    }
-
-    private var notesSection: some View {
-        VStack(spacing: 0) {
-            SectionHeader("Regards-local · not saved to Contacts")
-            RegardsCard {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Notes")
+            Section {
+                field("First name", text: $viewModel.givenName, identifier: "edit-contact.field-first")
+                    .textContentType(.givenName)
+                field("Last name", text: $viewModel.familyName, identifier: "edit-contact.field-last")
+                    .textContentType(.familyName)
+                if let nameMessage = viewModel.nameMessage {
+                    Text(nameMessage)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
-                    Text(contact.notes.isEmpty ? "No notes." : contact.notes)
-                        .font(.subheadline)
-                        .foregroundStyle(RegardsDS.ink)
-                        .lineSpacing(3)
+                        .foregroundStyle(RegardsDS.danger)
+                        .accessibilityIdentifier("edit-contact.name-message")
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            } header: {
+                Text("Name")
+            }
+            Section {
+                ForEach(viewModel.phones.indices, id: \.self) { index in
+                    let label = Self.rowLabel(viewModel.phones[index].labelText, fallback: "phone")
+                    field(
+                        label,
+                        spoken: "Phone, \(label)",
+                        text: $viewModel.phones[index].value,
+                        identifier: "edit-contact.field-phone-\(index)"
+                    )
+                    .keyboardType(.phonePad)
+                    .textContentType(.telephoneNumber)
+                }
+                Button("Add phone") { viewModel.addPhone() }
+                    .accessibilityIdentifier("edit-contact.add-phone")
+            } header: {
+                Text("Phone")
+            } footer: {
+                Text("Clear a number to remove it.")
+            }
+            Section {
+                ForEach(viewModel.emails.indices, id: \.self) { index in
+                    let label = Self.rowLabel(viewModel.emails[index].labelText, fallback: "email")
+                    field(
+                        label,
+                        spoken: "Email, \(label)",
+                        text: $viewModel.emails[index].value,
+                        identifier: "edit-contact.field-email-\(index)"
+                    )
+                    .keyboardType(.emailAddress)
+                    .textContentType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                }
+                Button("Add email") { viewModel.addEmail() }
+                    .accessibilityIdentifier("edit-contact.add-email")
+            } header: {
+                Text("Email")
+            } footer: {
+                Text("Clear an address to remove it.")
+            }
+            Section {
+                Text(viewModel.notes.isEmpty ? "No notes." : viewModel.notes)
+                    .foregroundStyle(viewModel.notes.isEmpty ? RegardsDS.muted : RegardsDS.ink)
+                    .accessibilityIdentifier("edit-contact.notes")
+            } header: {
+                Text("Notes")
+            } footer: {
+                Text("Notes stay on this device. They are never saved to Contacts.")
             }
         }
+        .disabled(viewModel.isSaving)
     }
 
-    // MARK: - Field row
-
-    private func field(_ label: String,
-                       value: String = "",
-                       placeholder: String = "",
-                       touched: Bool = false,
-                       channel: Channel? = nil) -> some View {
-        let hasValue = !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let displayedValue = hasValue ? value : placeholder
-        let isPreferred = touched && hasValue
-        return AccessibilityAdaptiveLayout {
-            HStack(alignment: .center, spacing: 16) {
-                fieldLabel(label, fixedWidth: 84)
-                fieldValue(displayedValue, hasValue: hasValue, touched: isPreferred)
-                Spacer()
-            }
-        } accessibility: {
-            VStack(alignment: .leading, spacing: 6) {
-                fieldLabel(label)
-                fieldValue(displayedValue, hasValue: hasValue, touched: isPreferred)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(minHeight: 44)
-        // `.contentShape` (staged review round 11, `.hitRegion` audit
-        // finding): plain `.frame(minHeight: 44)` alone measured no
-        // different via `XCUIElement.frame` — verified directly, twice, with
-        // a throwaway diagnostic test, both at the outer container and on
-        // the content itself; the reported accessibility frame stayed ~17pt
-        // tall either way, tracking the text glyphs' own tight bounds rather
-        // than the padded/framed container. `.frame` alone sets the layout
-        // size, not the hit-testing/accessibility shape, and without an
-        // explicit shape SwiftUI can fall back to content bounds for a
-        // custom (non-standard-chrome) view — the same finding recurred on
-        // `LogOtherChannelSheet`'s plain-style Cancel `Button`, so this
-        // isn't specific to `.accessibilityElement(children: .ignore)`.
-        // `.contentShape(Rectangle())` explicitly declares the shape instead
-        // of leaving it implicit, and measurably changed the reported frame
-        // in the same diagnostic. Placed after `.frame(minHeight: 44)` so
-        // the shape it declares is the full 44pt-minimum box, not the
-        // tighter content box.
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            Self.accessibilityFieldLabel(
-                label,
-                displayedValue: displayedValue,
-                touched: isPreferred,
-                channel: channel
-            )
-        )
-        .accessibilityIdentifier(
-            "edit-contact.field-\(label.lowercased().replacingOccurrences(of: " ", with: "-"))"
-        )
-    }
-
-    static func accessibilityFieldLabel(
+    /// A text field with its label shown above it. VoiceOver reads `spoken`
+    /// (or the label) from the field itself, so the caption is hidden from it.
+    private func field(
         _ label: String,
-        displayedValue: String,
-        touched: Bool,
-        channel: Channel?
-    ) -> String {
-        if let channel {
-            return ContactValueAccessibility.label(
-                label,
-                displayedValue: displayedValue,
-                channel: channel,
-                annotation: touched ? "preferred" : nil
-            )
+        spoken: String? = nil,
+        text: Binding<String>,
+        identifier: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(RegardsDS.muted)
+                .accessibilityHidden(true)
+            TextField(label, text: text)
+                .foregroundStyle(RegardsDS.ink)
+                .accessibilityLabel(spoken ?? label)
+                .accessibilityIdentifier(identifier)
         }
-
-        return ContactValueAccessibility.label(
-            label,
-            displayedValue: displayedValue,
-            speech: .verbatim,
-            annotation: touched ? "preferred" : nil
-        )
+        .padding(.vertical, 2)
     }
 
-    private func fieldLabel(_ label: String, fixedWidth: CGFloat? = nil) -> some View {
-        Text(label)
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(RegardsDS.muted)
-            .frame(width: fixedWidth, alignment: .leading)
-    }
-
-    private func fieldValue(_ value: String, hasValue: Bool, touched: Bool) -> some View {
-        HStack(spacing: 6) {
-            Text(value)
-                .font(.body)
-                .foregroundStyle(hasValue ? RegardsDS.ink : RegardsDS.muted)
-            if touched {
-                Circle()
-                    .fill(RegardsDS.accent)
-                    .frame(width: 6, height: 6)
+    private func saveFailedBanner(_ error: ContactsWriteError) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(Self.saveFailedMessage(error))
+                .font(.footnote)
+                .foregroundStyle(RegardsDS.accentInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("edit-contact.save-failed")
+            if case .accessOff(let status) = error, let action = EditContactViewModel.accessAction(for: status) {
+                accessButton(action)
             }
         }
+        .padding(.vertical, 4)
     }
 
-    private var firstName: String {
-        let parts = contact.displayName.split(whereSeparator: { $0.isWhitespace })
-        return parts.first.map(String.init) ?? ""
+    // MARK: - Messages
+
+    /// In a `ScrollView`, which also keeps the screen's identifier off the
+    /// message's own elements, and lets long text scroll at large sizes.
+    private func message(_ text: String, action: EditContactViewModel.AccessAction?) -> some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                messageText(text)
+                if let action { accessButton(action) }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
     }
 
-    private var lastName: String {
-        let parts = contact.displayName.split(whereSeparator: { $0.isWhitespace })
-        return parts.dropFirst().joined(separator: " ")
+    private func messageText(_ text: String) -> some View {
+        Text(text)
+            .font(.body)
+            .foregroundStyle(RegardsDS.ink)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("edit-contact.message")
+    }
+
+    @ViewBuilder
+    private func accessButton(_ action: EditContactViewModel.AccessAction) -> some View {
+        switch action {
+        case .openSettings:
+            Button("Open Settings") {
+                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                openURL(url)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("edit-contact.open-settings")
+        case .allowAccess:
+            Button("Allow Contacts access") { Task { await viewModel.allowAccess() } }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("edit-contact.allow-access")
+        }
+    }
+
+    private func save() {
+        Task {
+            guard await viewModel.save() else { return }
+            dismiss()
+            await onSaved()
+        }
+    }
+
+    nonisolated static let accessOffMessage = "Contacts access is off, so changes can't be saved to Contacts."
+    nonisolated static let notFoundMessage =
+        "This contact can't be found in Contacts. It may have been deleted, or it isn't shared with this app."
+
+    nonisolated static func saveFailedMessage(_ error: ContactsWriteError) -> String {
+        switch error {
+        case .accessOff: return "\(accessOffMessage) Your changes are still here."
+        case .contactNotFound: return "This contact can't be found in Contacts. Your changes are still here."
+        case .saveFailed: return "Couldn't save to Contacts. Your changes are still here. Try again."
+        }
+    }
+
+    nonisolated static func rowLabel(_ labelText: String, fallback: String) -> String {
+        labelText.isEmpty ? fallback : labelText
     }
 }
