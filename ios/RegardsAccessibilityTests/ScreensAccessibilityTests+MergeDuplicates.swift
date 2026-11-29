@@ -34,6 +34,10 @@ extension ScreensAccessibilityTests {
         XCTAssertTrue(app.buttons["merge-duplicates.link"].exists)
         XCTAssertFalse(app.buttons["merge-duplicates.unmerge"].exists)
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
+        XCTAssertEqual(
+            app.buttons["merge-duplicates.primary-a"].children(matching: .any).count, 0,
+            "A card tile is one element (R52)."
+        )
     }
 
     @MainActor
@@ -42,6 +46,7 @@ extension ScreensAccessibilityTests {
         let unmerge = app.buttons["merge-duplicates.unmerge"]
         tap(app.buttons["merge-duplicates.merge"], until: unmerge)
         XCTAssertEqual(unmerge.label, "Unmerge Luke Skywalker and Luke Skywalker")
+        XCTAssertEqual(unmerge.children(matching: .any).count, 0, "Unmerge is one element (R52).")
         XCTAssertFalse(app.buttons["merge-duplicates.merge"].exists, "The merged pair is no longer a suggestion.")
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
 
@@ -78,6 +83,7 @@ extension ScreensAccessibilityTests {
         let first = rows.element(boundBy: 0)
         let second = rows.element(boundBy: 1)
         XCTAssertTrue(waitUntilLiveAndHittable(first))
+        XCTAssertEqual(first.children(matching: .any).count, 0, "A link row is one element (R52).")
         activate(first, attempt: 0)
         XCTAssertTrue(waitUntilLiveAndHittable(second))
         activate(second, attempt: 0)

@@ -80,7 +80,17 @@ struct LinkContactsSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(CandidateCard.memberLabel(member, isPrimary: false))
+        // `.accessibilityRepresentation`, as on `OverdueRow` (R52): in a
+        // `List`, a `Button`-rooted row leaked its name, handle and avatar
+        // as 4 child elements with only `.accessibilityLabel`. A `Button`
+        // representation keeps the button trait and leaves 0 children.
+        .accessibilityRepresentation {
+            Button {
+                toggle(contact.id)
+            } label: {
+                Text(CandidateCard.memberLabel(member, isPrimary: false))
+            }
+        }
         .accessibilityAddTraits(isPicked ? .isSelected : [])
         .accessibilityIdentifier("link-contacts.row")
     }

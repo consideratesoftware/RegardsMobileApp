@@ -50,6 +50,10 @@ extension ScreensAccessibilityTests {
         }
         XCTAssertTrue(app.buttons["Luke Skywalker, card 1"].exists)
         XCTAssertTrue(app.buttons["Luke Skywalker, card 2"].exists)
+        XCTAssertEqual(
+            app.buttons["Luke Skywalker, card 1"].children(matching: .any).count, 0,
+            "A card choice is one element (R52)."
+        )
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
         XCTAssertTrue(waitUntilLiveAndHittable(cancel))
         activate(cancel, attempt: 0)

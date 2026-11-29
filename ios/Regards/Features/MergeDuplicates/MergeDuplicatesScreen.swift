@@ -392,8 +392,17 @@ struct CandidateCard: View {
         }
         .buttonStyle(.plain)
         .disabled(isSaving)
+        // `.accessibilityRepresentation`, as on `OverdueRow` (R52): with only
+        // `.accessibilityLabel`, the tile leaked 5 child elements (avatar,
+        // name, handles, cadence). A `Button` representation keeps the
+        // button trait and leaves 0 children.
+        .accessibilityRepresentation {
+            Button(action: onTap) {
+                Text(Self.memberLabel(member, isPrimary: isPrimary))
+            }
+            .disabled(isSaving)
+        }
         .accessibilityIdentifier(identifier)
-        .accessibilityLabel(Self.memberLabel(member, isPrimary: isPrimary))
         .accessibilityHint(isPrimary ? "Currently set as primary." : "Double-tap to make primary.")
     }
 
