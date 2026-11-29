@@ -154,4 +154,79 @@ struct EditContactViewModelSaveTests {
         await viewModel.reloadIfBlocked()
         #expect(viewModel.givenName == "Ben")
     }
+
+    // MARK: - Channel value after an edit
+
+    private static func saved(
+        _ contact: Contact,
+        card: ContactCard,
+        edit: (EditContactViewModel) -> Void
+    ) async throws -> Contact {
+        let repositories = try RepositoryContractBackend.grdb.makeRepositories()
+        try await repositories.contacts.upsert(contact)
+        let viewModel = EditContactViewModel(
+            contact: contact, writer: FakeContactsWriter(cards: [contact.systemContactRef: card]),
+            contacts: repositories.contacts, runPass: { _ in }
+        )
+        await viewModel.load()
+        edit(viewModel)
+        #expect(await viewModel.save())
+        return try #require(try await repositories.contacts.fetch(id: contact.id))
+    }
+
+    @Test("Adding the first phone fills an empty channel value")
+    func addingAPhoneFillsAnEmptyChannelValue() async throws {
+        let nameOnly = Contact(
+            systemContactRef: Self.ref, displayName: "Leia Organa", tracked: true, cadenceDays: 14,
+            preferredChannel: .sms, preferredChannelValue: "",
+            createdAt: Date(timeIntervalSince1970: 1_790_000_000)
+        )
+        let stored = try await Self.saved(nameOnly, card: ContactCard(givenName: "Leia", familyName: "Organa")) {
+            $0.addPhone()
+            $0.phones[0].value = Self.phone
+        }
+        #expect(stored.phoneNumbers == [Self.phone])
+        #expect(stored.preferredChannel == .sms)
+        #expect(stored.preferredChannelValue == Self.phone)
+        #expect(!stored.preferredChannelIsChosen)
+    }
+
+    @Test("Removing the only phone moves a chosen SMS to the email and clears the chosen mark")
+    func removingTheOnlyPhoneMovesAChosenChannel() async throws {
+        let email = "leia@example.com"
+        let chosen = Contact(
+            systemContactRef: Self.ref, displayName: "Leia Organa", tracked: true, cadenceDays: 14,
+            preferredChannel: .sms, preferredChannelValue: Self.phone, preferredChannelIsChosen: true,
+            phoneNumbers: [Self.phone], emailAddresses: [email],
+            createdAt: Date(timeIntervalSince1970: 1_790_000_000)
+        )
+        var card = Self.card
+        card.emails = [ContactCard.Entry(id: "e1", labelText: "home", value: email)]
+        let stored = try await Self.saved(chosen, card: card) { $0.phones[0].value = "" }
+        #expect(stored.phoneNumbers.isEmpty)
+        #expect(stored.preferredChannel == .email)
+        #expect(stored.preferredChannelValue == email)
+        #expect(!stored.preferredChannelIsChosen)
+    }
+
+    @Test("Removing every phone and email clears a chosen channel's mark")
+    func removingEverythingClearsTheChosenMark() async throws {
+        var chosen = Self.contact
+        chosen.preferredChannelIsChosen = true
+        let stored = try await Self.saved(chosen, card: Self.card) { $0.phones[0].value = "" }
+        #expect(stored.preferredChannel == .sms)
+        #expect(stored.preferredChannelValue == "")
+        #expect(!stored.preferredChannelIsChosen)
+    }
+
+    @Test("A chosen channel the card still fills keeps its mark and follows the new number")
+    func chosenChannelFollowsANewNumber() async throws {
+        var chosen = Self.contact
+        chosen.preferredChannel = .whatsapp
+        chosen.preferredChannelIsChosen = true
+        let stored = try await Self.saved(chosen, card: Self.card) { $0.phones[0].value = "+15550001111" }
+        #expect(stored.preferredChannel == .whatsapp)
+        #expect(stored.preferredChannelValue == "+15550001111")
+        #expect(stored.preferredChannelIsChosen)
+    }
 }
