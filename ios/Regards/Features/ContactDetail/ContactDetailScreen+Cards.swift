@@ -55,16 +55,21 @@ extension ContactDetailScreen {
     func reminderWindowRow(contact: Contact) -> some View {
         let value = contact.reminderWindowOverride == nil ? "Default window" : "Custom window"
         let change = Button {
+            guard viewModel.allowsChange() else { return }
             windowEditor = makeWindowEditor(contact.id)
         } label: {
-            Text("Change")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(RegardsDS.accentInk)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            HStack(spacing: 4) {
+                lockGlyph
+                Text("Change")
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(RegardsDS.accentInk)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Change reminder window")
+        .accessibilityLabel(lockable("Change reminder window"))
+        .accessibilityHint(viewModel.isLocked ? EntitlementStore.lockedHint : "")
         .accessibilityIdentifier("contact-detail.window-change")
         return VStack(alignment: .leading, spacing: 4) {
             AccessibilityAdaptiveLayout {
@@ -124,17 +129,41 @@ extension ContactDetailScreen {
 
     func channelChangeButton(contact: Contact) -> some View {
         Button {
+            guard viewModel.allowsChange() else { return }
             channelChoice = makeChannelChoice(contact)
         } label: {
-            Text("Change")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(RegardsDS.accentInk)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            HStack(spacing: 4) {
+                lockGlyph
+                Text("Change")
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(RegardsDS.accentInk)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Change preferred channel")
+        .accessibilityLabel(lockable("Change preferred channel"))
+        .accessibilityHint(viewModel.isLocked ? EntitlementStore.lockedHint : "")
         .accessibilityIdentifier("contact-detail.channel-change")
+    }
+
+    // MARK: - Soft lock (TF-14)
+
+    /// A small lock in front of a write control's title while the trial has
+    /// ended. VoiceOver skips it; the label says "Unlock to change." instead.
+    @ViewBuilder
+    var lockGlyph: some View {
+        if viewModel.isLocked {
+            Image(systemName: "lock.fill")
+                .imageScale(.small)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// A write control's VoiceOver label, with "Unlock to change." while
+    /// locked.
+    func lockable(_ title: String) -> String {
+        viewModel.isLocked ? EntitlementStore.lockedLabel(title) : title
     }
 
     func channelSummary(contact: Contact) -> some View {
@@ -235,5 +264,16 @@ extension ContactDetailScreen {
         Text(value)
             .font(.footnote)
             .foregroundStyle(RegardsDS.ink)
+    }
+
+    /// What VoiceOver hears after a Log other pick. nil when the pick failed
+    /// because the app is locked: the paywall opened, and "Couldn't log"
+    /// would report a fault that didn't happen. Not `private` so a test can
+    /// check it.
+    nonisolated static func logOtherAnnouncement(
+        succeeded: Bool, isLocked: Bool, channel: Channel, name: String
+    ) -> String? {
+        if succeeded { return "Logged \(channel.displayName) with \(name)" }
+        return isLocked ? nil : "Couldn't log \(channel.displayName) with \(name)."
     }
 }

@@ -3,9 +3,12 @@ import SwiftUI
 
 @main @MainActor
 struct RegardsApp: App {
-    @State private var launch = AppLaunchCoordinator.configuredForCurrentProcess()
+    @State private var launch: AppLaunchCoordinator
 
     init() {
+        let launch = AppLaunchCoordinator.configuredForCurrentProcess()
+        launch.attach(billing: BillingConfiguration.forCurrentProcess())
+        _launch = State(initialValue: launch)
         // Before launch finishes: an action that launched the app is
         // delivered to the adapter's delegate, so the delegate must be set.
         UserNotificationsAdapter.shared.install()
@@ -53,7 +56,8 @@ struct RootView: View {
                         reconciliationGeneration: launch.reconciliationCount,
                         notifications: launch.notifications,
                         contactsAccess: launch.makeContactsAccessViewModel(),
-                        waitForReconciliation: { await launch.waitForReconciliation() }
+                        waitForReconciliation: { await launch.waitForReconciliation() },
+                        entitlement: launch.entitlement
                     )
                     .transition(.opacity)
                 } else {
@@ -149,27 +153,6 @@ struct RootView: View {
     }
 }
 
-struct LaunchFailureAccessibilityEffects {
-    let announce: @MainActor (String) -> Void
-    let didFocusRetry: @MainActor () -> Void
-    let yieldControl: @MainActor () async -> Void
-
-    init(
-        announce: @escaping @MainActor (String) -> Void,
-        didFocusRetry: @escaping @MainActor () -> Void,
-        yieldControl: @escaping @MainActor () async -> Void = { await Task.yield() }
-    ) {
-        self.announce = announce
-        self.didFocusRetry = didFocusRetry
-        self.yieldControl = yieldControl
-    }
-
-    static let live = LaunchFailureAccessibilityEffects(
-        announce: { AccessibilityNotification.Announcement($0).post() },
-        didFocusRetry: {}
-    )
-}
-
 /// The tab-bar root. Every feature screen reaches users through one of the
 /// four tabs. Each tab wraps its content in a `NavigationStack` so pushes
 /// (Contact Detail, Edit, Transparency, …) stay local to the tab.
@@ -190,6 +173,9 @@ struct RegardsTabRoot: View {
     /// Contacts access row.
     @State private var contactsAccessVM: ContactsAccessViewModel?
     @State private var defaultChannelVM: DefaultChannelViewModel
+    /// Nil when the launch has no billing, which hides the purchase cards.
+    /// `AppLaunchCoordinator` owns it (+Entitlement).
+    @State private var entitlement: EntitlementStore?
     @State private var intentRouter = RegardsIntentRouter.shared
     @Namespace private var overdueContactTransition
     @Namespace private var upcomingContactTransition
@@ -200,15 +186,16 @@ struct RegardsTabRoot: View {
         reconciliationGeneration: Int = 0,
         notifications: (any NotificationScheduling)? = nil,
         contactsAccess: ContactsAccessViewModel? = nil,
-        waitForReconciliation: @escaping @MainActor () async -> Bool = { false }
+        waitForReconciliation: @escaping @MainActor () async -> Bool = { false },
+        entitlement: EntitlementStore? = nil
     ) {
         self.runtime = runtime
         self.reconciliationGeneration = reconciliationGeneration
         self._overdueVM = State(
-            initialValue: Self.makeOverdueViewModel(runtime: runtime)
+            initialValue: Self.makeOverdueViewModel(runtime: runtime, entitlement: entitlement)
         )
         self._upcomingVM = State(
-            initialValue: Self.makeUpcomingViewModel(runtime: runtime)
+            initialValue: Self.makeUpcomingViewModel(runtime: runtime, entitlement: entitlement)
         )
         self._mergeDuplicatesVM = State(
             initialValue: MergeDuplicatesViewModel(contacts: runtime.environment.contacts)
@@ -225,6 +212,7 @@ struct RegardsTabRoot: View {
                 waitForReconciliation: waitForReconciliation
             )
         )
+        self._entitlement = State(initialValue: entitlement)
     }
 
     // MARK: - View model composition
@@ -243,24 +231,26 @@ struct RegardsTabRoot: View {
     // place instead of two.
 
     @MainActor
-    static func makeOverdueViewModel(runtime: AppRuntime) -> OverdueViewModel {
+    static func makeOverdueViewModel(runtime: AppRuntime, entitlement: EntitlementStore? = nil) -> OverdueViewModel {
         OverdueViewModel(
             contacts: runtime.environment.contacts,
             reminders: runtime.environment.reminders,
             scheduler: runtime.scheduler,
             clock: runtime.clock,
-            calendar: runtime.userCalendar
+            calendar: runtime.userCalendar,
+            entitlement: entitlement
         )
     }
 
     @MainActor
-    static func makeUpcomingViewModel(runtime: AppRuntime) -> UpcomingViewModel {
+    static func makeUpcomingViewModel(runtime: AppRuntime, entitlement: EntitlementStore? = nil) -> UpcomingViewModel {
         UpcomingViewModel(
             contacts: runtime.environment.contacts,
             reminders: runtime.environment.reminders,
             scheduler: runtime.scheduler,
             window: runtime.window,
-            clock: runtime.clock
+            clock: runtime.clock,
+            entitlement: entitlement
         )
     }
 
@@ -275,7 +265,8 @@ struct RegardsTabRoot: View {
     @MainActor
     static func makeContactDetailViewModel(
         contactId: UUID,
-        runtime: AppRuntime
+        runtime: AppRuntime,
+        entitlement: EntitlementStore? = nil
     ) -> ContactDetailViewModel {
         ContactDetailViewModel(
             contactId: contactId,
@@ -283,7 +274,8 @@ struct RegardsTabRoot: View {
             interactionsRepo: runtime.environment.interactions,
             scheduler: runtime.scheduler,
             clock: runtime.clock,
-            calendar: runtime.userCalendar
+            calendar: runtime.userCalendar,
+            entitlement: entitlement
         )
     }
 
@@ -315,6 +307,9 @@ struct RegardsTabRoot: View {
             _ = await (overdueLoad, upcomingLoad)
         }
         .accessibilityIdentifier("root.tabs")
+        // After the identifier: the banner sits outside the tab view, and an
+        // identifier on its container would replace the banner's own.
+        .modifier(EntitlementChrome(store: entitlement))
     }
 
     @available(iOS 18.0, *)
@@ -425,7 +420,8 @@ struct RegardsTabRoot: View {
             SettingsScreen(
                 notifications: notificationPermissionVM,
                 contactsAccess: contactsAccessVM,
-                defaultChannel: defaultChannelVM
+                defaultChannel: defaultChannelVM,
+                entitlement: entitlement
             )
                 .navigationDestination(for: RegardsSettingsRoute.self) { route in
                     settingsDestination(for: route)
@@ -476,13 +472,18 @@ struct RegardsTabRoot: View {
         ContactDetailScreen(
             viewModel: Self.makeContactDetailViewModel(
                 contactId: contactId,
-                runtime: runtime
+                runtime: runtime,
+                entitlement: entitlement
             ),
             accessibilityEffects: .live,
             rowActionAnnouncer: RowActionAnnouncer(),
-            makeWindowEditor: { Self.makeContactWindowEditor(contactId: $0, runtime: runtime) },
-            makeChannelChoice: { Self.makeChannelChoiceViewModel(contact: $0, runtime: runtime) },
-            makeEditor: { Self.makeEditContactViewModel(contact: $0, runtime: runtime) }
+            makeWindowEditor: {
+                Self.makeContactWindowEditor(contactId: $0, runtime: runtime, entitlement: entitlement)
+            },
+            makeChannelChoice: {
+                Self.makeChannelChoiceViewModel(contact: $0, runtime: runtime, entitlement: entitlement)
+            },
+            makeEditor: { Self.makeEditContactViewModel(contact: $0, runtime: runtime, entitlement: entitlement) }
         )
     }
 }

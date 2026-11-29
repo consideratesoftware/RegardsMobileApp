@@ -11,7 +11,7 @@ extension ScreensAccessibilityTests {
     private static let channelCancelIdentifier = "contact-detail.channel-choice-cancel"
 
     @MainActor
-    private func openChannelChoice(in app: XCUIApplication) {
+    func openChannelChoice(in app: XCUIApplication) {
         let change = app.buttons[Self.channelChangeIdentifier]
         XCTAssertTrue(change.waitForExistence(timeout: 10), "The channel card should offer Change.")
         for _ in 0..<6 where !change.isHittable {

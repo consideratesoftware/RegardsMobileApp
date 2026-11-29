@@ -46,13 +46,15 @@ extension RegardsTabRoot {
     @MainActor
     static func makeContactWindowEditor(
         contactId: UUID,
-        runtime: AppRuntime
+        runtime: AppRuntime,
+        entitlement: EntitlementStore? = nil
     ) -> ReminderWindowsViewModel {
         ReminderWindowsViewModel(
             target: .contact(contactId),
             window: runtime.environment.window,
             contacts: runtime.environment.contacts,
             clock: runtime.clock,
+            entitlement: entitlement,
             onSaved: { _ in
                 do {
                     try await runtime.scheduler.run(for: contactId)

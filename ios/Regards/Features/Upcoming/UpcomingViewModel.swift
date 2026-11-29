@@ -90,6 +90,8 @@ public final class UpcomingViewModel {
     /// writer and calls `updateWindow`.
     private(set) var window: ReminderWindow
     private let clock: () -> Date
+    /// Nil when the launch has no billing, which never locks (TF-14).
+    private let entitlement: EntitlementStore?
     private var loadGeneration = 0
     /// Contacts whose Caught up write is still running. A snapshot that lands
     /// before the write commits (another pass run or notification action
@@ -114,17 +116,27 @@ public final class UpcomingViewModel {
     /// `scheduler` would construct one over a throwaway store disconnected
     /// from `reminders`. Requiring all three makes a missed injection a
     /// compile error instead of a screen that lies.
-    public init(contacts: any ContactRepository,
-                reminders: any ReminderRepository,
-                scheduler: SchedulingPass,
-                window: ReminderWindow,
-                clock: @escaping () -> Date = { Date() }) {
+    ///
+    /// Internal, not public: `EntitlementStore` is internal.
+    init(contacts: any ContactRepository,
+         reminders: any ReminderRepository,
+         scheduler: SchedulingPass,
+         window: ReminderWindow,
+         clock: @escaping () -> Date = { Date() },
+         entitlement: EntitlementStore? = nil) {
         self.contacts = contacts
         self.reminders = reminders
         self.scheduler = scheduler
         self.window = window
         self.clock = clock
+        self.entitlement = entitlement
     }
+
+    /// True while the trial has ended (TF-14). Labels and hints read it.
+    var isLocked: Bool { entitlement?.isLocked ?? false }
+
+    /// The write gate. False while locked, and then the paywall opens.
+    func allowsChange() -> Bool { entitlement?.allowsChange() ?? true }
 
     public func load() async {
         await startObservingIfNeeded()
@@ -207,10 +219,11 @@ public final class UpcomingViewModel {
 
     /// Opens the contact's preferred channel from a row tap, with the same
     /// rules as `OverdueViewModel.openChannel`. The contact is fetched fresh
-    /// and the list reloads either way.
+    /// and the list reloads either way. While locked nothing is logged.
     func openChannel(contactId: UUID, using deepLinker: DeepLinker) async -> ChannelAlert? {
         let alert = await ChannelAction.open(
-            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker
+            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker,
+            recordsInteraction: !isLocked
         )
         await performLoad()
         return alert
@@ -247,6 +260,7 @@ public final class UpcomingViewModel {
     /// flash back for a frame before that happens.
     @discardableResult
     public func markCaughtUp(contactId: UUID) async -> Bool {
+        guard allowsChange() else { return false }
         loadGeneration += 1
         caughtUpInFlight.insert(contactId)
         groups = groups.map { header, rows in

@@ -47,23 +47,36 @@ public final class ContactDetailViewModel {
     private let contactId: UUID
     private let clock: () -> Date
     private let calendar: Calendar
+    /// Nil when the launch has no billing, which never locks (TF-14).
+    private let entitlement: EntitlementStore?
 
     /// `calendar` is injected so tests can pin the day math to a fixed TZ;
     /// see sibling note in `OverdueViewModel` on the intentional
-    /// user-local-vs-window-TZ split.
-    public init(contactId: UUID,
-                contacts: any ContactRepository,
-                interactionsRepo: any InteractionRepository,
-                scheduler: SchedulingPass,
-                clock: @escaping () -> Date = { Date() },
-                calendar: Calendar = .current) {
+    /// user-local-vs-window-TZ split. Internal, not public:
+    /// `EntitlementStore` is internal.
+    init(contactId: UUID,
+         contacts: any ContactRepository,
+         interactionsRepo: any InteractionRepository,
+         scheduler: SchedulingPass,
+         clock: @escaping () -> Date = { Date() },
+         calendar: Calendar = .current,
+         entitlement: EntitlementStore? = nil) {
         self.contactId = contactId
         self.contacts = contacts
         self.interactionsRepo = interactionsRepo
         self.scheduler = scheduler
         self.clock = clock
         self.calendar = calendar
+        self.entitlement = entitlement
     }
+
+    /// True while the trial has ended (TF-14). Labels and hints read it.
+    var isLocked: Bool { entitlement?.isLocked ?? false }
+
+    /// The write gate. False while locked, and then the paywall opens. The
+    /// screen also calls it before opening Log other's sheet, the window
+    /// editor and the channel sheet.
+    func allowsChange() -> Bool { entitlement?.allowsChange() ?? true }
 
     public var contactID: UUID {
         contactId
@@ -170,6 +183,7 @@ public final class ContactDetailViewModel {
     /// something that didn't happen.
     @discardableResult
     public func markCaughtUp() async -> Bool {
+        guard allowsChange() else { return false }
         do {
             try await scheduler.recordInteraction(contactId: contactId, .caughtUp)
             await load()
@@ -188,6 +202,7 @@ public final class ContactDetailViewModel {
     /// Same pass call, reloads and return value as `markCaughtUp`.
     @discardableResult
     public func logOther(channel: Channel) async -> Bool {
+        guard allowsChange() else { return false }
         do {
             try await scheduler.recordInteraction(contactId: contactId, .other(channel))
             await load()
@@ -204,9 +219,11 @@ public final class ContactDetailViewModel {
     /// "Open <Channel>": opens the preferred channel through
     /// `ChannelAction`, then reloads so a logged open shows in the
     /// interactions list and the status. Returns the alert to show, or nil.
+    /// While locked nothing is logged.
     func openChannel(contactId: UUID, using deepLinker: DeepLinker) async -> ChannelAlert? {
         let alert = await ChannelAction.open(
-            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker
+            contactId: contactId, contacts: contacts, scheduler: scheduler, deepLinker: deepLinker,
+            recordsInteraction: !isLocked
         )
         await load()
         return alert
@@ -249,6 +266,7 @@ public final class ContactDetailViewModel {
     /// no-op.
     @discardableResult
     public func snooze() async -> Bool {
+        guard allowsChange() else { return false }
         let freshContact: Contact?
         do {
             freshContact = try await contacts.fetch(id: contactId)

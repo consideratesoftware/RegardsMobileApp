@@ -17,6 +17,10 @@ public struct SettingsScreen: View {
     /// Nil hides the Channels section (previews and tests that don't compose
     /// the store).
     private let defaultChannel: DefaultChannelViewModel?
+    /// Nil hides the Lifetime access and Support cards: a launch with no
+    /// billing (every UI-test fixture without `REGARDS_UI_TEST_ENTITLEMENT`,
+    /// previews) shows today's screen.
+    private let entitlement: EntitlementStore?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var notificationRowFocused: Bool
@@ -25,14 +29,16 @@ public struct SettingsScreen: View {
     /// screen covers it, and focus must not move on a screen the user isn't on.
     @State private var isOnScreen = false
 
-    public init(
+    init(
         notifications: NotificationPermissionViewModel?,
         contactsAccess: ContactsAccessViewModel? = nil,
-        defaultChannel: DefaultChannelViewModel? = nil
+        defaultChannel: DefaultChannelViewModel? = nil,
+        entitlement: EntitlementStore? = nil
     ) {
         self.notifications = notifications
         self.contactsAccess = contactsAccess
         self.defaultChannel = defaultChannel
+        self.entitlement = entitlement
     }
 
     // MARK: - Body
@@ -42,15 +48,23 @@ public struct SettingsScreen: View {
             VStack(spacing: 0) {
                 header
 
+                if let entitlement {
+                    PurchaseSection(store: entitlement)
+                }
+
                 SectionHeader("Reminders")
                 RegardsCard {
                     VStack(spacing: 0) {
-                        navRow(
-                            id: "reminder-windows",
-                            title: "Reminder windows",
-                            subtitle: "When it's OK to nudge you.",
-                            route: .reminderWindows
-                        )
+                        if let entitlement, entitlement.isLocked {
+                            lockedRow(id: "reminder-windows", title: "Reminder windows", store: entitlement)
+                        } else {
+                            navRow(
+                                id: "reminder-windows",
+                                title: "Reminder windows",
+                                subtitle: "When it's OK to nudge you.",
+                                route: .reminderWindows
+                            )
+                        }
                         Hair(inset: 16)
                         navRow(
                             id: "find-duplicate-contacts",
@@ -67,19 +81,31 @@ public struct SettingsScreen: View {
                         if let contactsAccess {
                             ContactsAccessRow(viewModel: contactsAccess, isFocused: $contactsRowFocused)
                         }
-                        navRow(
-                            id: "choose-starters",
-                            title: "Choose people to keep in touch with",
-                            subtitle: "Pick up to 3, and how often.",
-                            route: .starterContacts
-                        )
+                        if let entitlement, entitlement.isLocked {
+                            lockedRow(
+                                id: "choose-starters",
+                                title: "Choose people to keep in touch with",
+                                store: entitlement
+                            )
+                        } else {
+                            navRow(
+                                id: "choose-starters",
+                                title: "Choose people to keep in touch with",
+                                subtitle: "Pick up to 3, and how often.",
+                                route: .starterContacts
+                            )
+                        }
                     }
                 }
 
                 if let defaultChannel, defaultChannel.selection != nil {
                     SectionHeader("Channels")
                     RegardsCard {
-                        DefaultChannelRow(viewModel: defaultChannel)
+                        if let entitlement, entitlement.isLocked {
+                            lockedRow(id: "default-channel", title: "Default channel", store: entitlement)
+                        } else {
+                            DefaultChannelRow(viewModel: defaultChannel)
+                        }
                     }
                     Text("Regards uses this for contacts whose channel came from their contact card.")
                         .font(.footnote)
@@ -252,6 +278,40 @@ public struct SettingsScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.top, 8)
+    }
+
+    /// A setup editor held back by the soft lock (ARCHITECTURE.md §14 PR32).
+    /// It keeps the row's identifier and title and opens the paywall, so it
+    /// is never inert. The reason is in the label, so VoiceOver says it with
+    /// hints turned off.
+    private func lockedRow(id: String, title: String, store: EntitlementStore) -> some View {
+        Button {
+            store.requestPaywall()
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(RegardsDS.ink)
+                    Text("Unlock to change.")
+                        .font(.footnote)
+                        .foregroundStyle(RegardsDS.muted)
+                }
+                Spacer()
+                Image(systemName: "lock")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(RegardsDS.muted)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings.\(id)")
+        .accessibilityLabel("\(title). Unlock to change.")
+        .accessibilityHint("Opens the unlock screen.")
     }
 
     /// `id` is an explicit stable accessibility identifier so the UI tests in

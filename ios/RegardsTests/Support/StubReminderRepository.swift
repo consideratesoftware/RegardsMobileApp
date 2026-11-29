@@ -30,10 +30,6 @@ actor StubReminderRepository: ReminderRepository {
     /// behavior: no snapshot (the stream finishes, a fetch throws).
     private let schedule: StubContactRepository?
     private let window: ReminderWindow
-    /// The tracked contacts from the latest `observeTracked()` emission (or
-    /// the read at subscribe), so a reminder write builds its snapshot with no
-    /// suspension and two broadcasts can't land out of order.
-    private var observedContacts: [Contact] = []
     private var scheduleObservers: [UUID: AsyncStream<ScheduleSnapshot>.Continuation] = [:]
     private var lastSchedule: [UUID: ScheduleSnapshot] = [:]
     private var scheduleSubscribeCount = 0
@@ -134,7 +130,11 @@ actor StubReminderRepository: ReminderRepository {
     /// `ScheduleSnapshot` from, so the stream finishes at once, as a failed
     /// snapshot read does. With one, it mirrors `MockStore.observeSchedule()`:
     /// the current snapshot on subscribe, then one per contact emission and
-    /// per reminder write that changes it. It awaits
+    /// per reminder write that changes it. Every snapshot reads
+    /// `schedule.currentTracked()` with no suspension, so two broadcasts can't
+    /// land out of order. It used to read a copy the contact relay below
+    /// updated, and a reminder write that beat the relay emitted the
+    /// contact's old `lastInteractedAt`. It awaits
     /// `schedule.observeTracked()` before returning, so a write made after
     /// this returns is never missed. `failure` finishes it at once, and so
     /// does a failed contact read, as GRDB's `onError` does. An empty
@@ -144,7 +144,7 @@ actor StubReminderRepository: ReminderRepository {
         guard let schedule, failure == nil else { return AsyncStream { $0.finish() } }
         let contactUpdates = await schedule.observeTracked()
         do {
-            observedContacts = try await schedule.fetchTracked()
+            _ = try await schedule.fetchTracked()
         } catch {
             return AsyncStream { $0.finish() }
         }
@@ -153,15 +153,15 @@ actor StubReminderRepository: ReminderRepository {
         let token = UUID()
         scheduleObservers[token] = continuation
         let relay = Task { [weak self] in
-            for await contacts in contactUpdates {
-                await self?.contactsChanged(contacts)
+            for await _ in contactUpdates {
+                await self?.broadcastSchedule()
             }
         }
         continuation.onTermination = { [weak self] _ in
             relay.cancel()
             Task { await self?.removeScheduleObserver(token) }
         }
-        let current = snapshot(contacts: observedContacts)
+        let current = snapshot(contacts: schedule.currentTracked())
         lastSchedule[token] = current
         continuation.yield(current)
         return stream
@@ -198,11 +198,6 @@ actor StubReminderRepository: ReminderRepository {
         return ScheduleSnapshot(contacts: contacts, reminders: rows, window: window)
     }
 
-    private func contactsChanged(_ contacts: [Contact]) {
-        observedContacts = contacts
-        broadcastSchedule()
-    }
-
     private func removeScheduleObserver(_ token: UUID) {
         scheduleObservers.removeValue(forKey: token)
         lastSchedule.removeValue(forKey: token)
@@ -211,8 +206,8 @@ actor StubReminderRepository: ReminderRepository {
     /// Yields only a snapshot that differs from the last one each observer
     /// got, as both production streams do.
     private func broadcastSchedule() {
-        guard !scheduleObservers.isEmpty else { return }
-        let current = snapshot(contacts: observedContacts)
+        guard !scheduleObservers.isEmpty, let schedule else { return }
+        let current = snapshot(contacts: schedule.currentTracked())
         for (token, continuation) in scheduleObservers where lastSchedule[token] != current {
             lastSchedule[token] = current
             continuation.yield(current)

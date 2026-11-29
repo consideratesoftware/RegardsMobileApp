@@ -49,9 +49,14 @@ public struct EditContactScreen: View {
                         }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(viewModel.isSaving ? "Saving…" : "Save") { save() }
+                        // While locked, Save keeps its text and opens the
+                        // paywall over the form, so nothing typed is lost.
+                        let title = viewModel.isSaving ? "Saving…" : "Save"
+                        Button(title) { save() }
                             .fontWeight(.semibold)
                             .disabled(viewModel.isSaving)
+                            .accessibilityLabel(viewModel.isLocked ? EntitlementStore.lockedLabel(title) : title)
+                            .accessibilityHint(viewModel.isLocked ? EntitlementStore.lockedHint : "")
                             .accessibilityIdentifier("edit-contact.save")
                     }
                 }
@@ -263,6 +268,7 @@ public struct EditContactScreen: View {
     }
 
     private func save() {
+        guard viewModel.allowsChange() else { return }
         Task {
             guard await viewModel.save() else { return }
             // Close already left; a second dismiss could pop Contact Detail.

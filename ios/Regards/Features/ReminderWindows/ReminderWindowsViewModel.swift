@@ -73,6 +73,7 @@ public final class ReminderWindowsViewModel {
     /// for its "now" marker, so both agree.
     let clock: () -> Date
     private let onSaved: @MainActor (ReminderWindow) async -> Bool
+    private let entitlement: EntitlementStore?
     @ObservationIgnored private var loadedDraft: Draft?
     /// A write landed but its reschedule didn't (`onSaved` returned false or
     /// a reset couldn't re-read the global window). The next Save reruns it.
@@ -91,12 +92,16 @@ public final class ReminderWindowsViewModel {
     /// the global window the contact now follows. It returns whether
     /// reminders were rescheduled; `false` keeps the editor open with
     /// `notRescheduledMessage`, since the write itself landed.
-    public init(target: Target,
-                window: any ReminderWindowRepository,
-                contacts: any ContactRepository,
-                clock: @escaping () -> Date = { Date() },
-                onSaved: @escaping @MainActor (ReminderWindow) async -> Bool) {
+    /// `entitlement` nil gives no lock (TF-14). Not `public`:
+    /// `EntitlementStore` is internal.
+    init(target: Target,
+         window: any ReminderWindowRepository,
+         contacts: any ContactRepository,
+         clock: @escaping () -> Date = { Date() },
+         entitlement: EntitlementStore? = nil,
+         onSaved: @escaping @MainActor (ReminderWindow) async -> Bool) {
         self.target = target
+        self.entitlement = entitlement
         self.window = window
         self.contacts = contacts
         self.clock = clock
@@ -235,7 +240,9 @@ public final class ReminderWindowsViewModel {
     /// `fail`.
     @discardableResult
     public func save() async -> Bool {
-        guard loadState == .loaded, !isSaving else { return false }
+        // While locked it writes nothing and opens the paywall, which keeps
+        // the draft: the trial can end while the editor is open.
+        guard loadState == .loaded, !isSaving, entitlement?.allowsChange() ?? true else { return false }
         isSaving = true
         defer { isSaving = false }
         do {
@@ -293,7 +300,8 @@ public final class ReminderWindowsViewModel {
     /// Returns whether the editor can close, with `save()`'s invariant.
     @discardableResult
     public func resetToDefault() async -> Bool {
-        guard case .contact(let id) = target, loadState == .loaded, !isSaving else { return false }
+        guard case .contact(let id) = target, loadState == .loaded, !isSaving,
+              entitlement?.allowsChange() ?? true else { return false }
         isSaving = true
         defer { isSaving = false }
         do {

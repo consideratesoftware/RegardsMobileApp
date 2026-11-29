@@ -6,12 +6,17 @@ extension RegardsTabRoot {
     /// Composed here, like `makeContactWindowEditor`, because
     /// `RegardsApp.swift` is near SwiftLint's 500-line limit.
     @MainActor
-    static func makeChannelChoiceViewModel(contact: Contact, runtime: AppRuntime) -> ChannelChoiceViewModel {
+    static func makeChannelChoiceViewModel(
+        contact: Contact,
+        runtime: AppRuntime,
+        entitlement: EntitlementStore? = nil
+    ) -> ChannelChoiceViewModel {
         ChannelChoiceViewModel(
             contact: contact,
             contacts: runtime.environment.contacts,
             profile: runtime.environment.profile,
-            runPass: { try await runtime.scheduler.run(for: $0) }
+            runPass: { try await runtime.scheduler.run(for: $0) },
+            entitlement: entitlement
         )
     }
 
@@ -20,13 +25,18 @@ extension RegardsTabRoot {
     /// new name. The UI-test runtimes get the in-memory DEBUG writer, so no
     /// UI test writes the simulator's address book.
     @MainActor
-    static func makeEditContactViewModel(contact: Contact, runtime: AppRuntime) -> EditContactViewModel {
+    static func makeEditContactViewModel(
+        contact: Contact,
+        runtime: AppRuntime,
+        entitlement: EntitlementStore? = nil
+    ) -> EditContactViewModel {
         EditContactViewModel(
             contact: contact,
             writer: contactsWriter(for: contact),
             contacts: runtime.environment.contacts,
             profile: runtime.environment.profile,
-            runPass: { try await runtime.scheduler.run(for: $0) }
+            runPass: { try await runtime.scheduler.run(for: $0) },
+            entitlement: entitlement
         )
     }
 

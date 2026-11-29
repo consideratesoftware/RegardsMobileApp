@@ -63,6 +63,8 @@ public final class EditContactViewModel {
     /// Speaks a refused or failed save, whose message appears away from the
     /// Save button VoiceOver is on.
     private let announce: @MainActor (String) -> Void
+    /// Nil when the launch has no billing, which never locks (TF-14).
+    private let entitlement: EntitlementStore?
     private static let log = RegardsLogger.feature("EditContact")
 
     static let blankNameMessage = "Add a first or last name."
@@ -70,13 +72,15 @@ public final class EditContactViewModel {
     /// the banner's "Your changes are still here" would be wrong.
     static let failedAfterLeavingMessage = "Couldn't save your changes to Contacts."
 
-    public init(
+    /// Internal, not public: `EntitlementStore` is internal.
+    init(
         contact: Contact,
         writer: any ContactsWriting,
         contacts: any ContactRepository,
         profile: any UserProfileRepository,
         runPass: @escaping @MainActor (UUID) async throws -> Void,
-        announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+        announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() },
+        entitlement: EntitlementStore? = nil
     ) {
         self.contactId = contact.id
         self.identifier = contact.systemContactRef
@@ -86,7 +90,14 @@ public final class EditContactViewModel {
         self.profile = profile
         self.runPass = runPass
         self.announce = announce
+        self.entitlement = entitlement
     }
+
+    /// True while the trial has ended (TF-14). Save's label and hint read it.
+    var isLocked: Bool { entitlement?.isLocked ?? false }
+
+    /// The write gate. False while locked, and then the paywall opens.
+    func allowsChange() -> Bool { entitlement?.allowsChange() ?? true }
 
     /// The rows as a card, for the diff.
     private var form: ContactCard {
@@ -191,11 +202,14 @@ public final class EditContactViewModel {
     /// Saves the edited fields to Contacts. Returns true when Contacts kept
     /// the edit. A second call while one is saving, a clean form, or a name
     /// the user cleared on a card that had one returns false without a write.
+    /// While locked it opens the paywall and keeps every typed value, so the
+    /// same Save writes after the unlock.
     @discardableResult
     public func save() async -> Bool {
         guard !isSaving, base != nil else { return false }
         let edit = self.edit
         guard !edit.isEmpty else { return false }
+        guard allowsChange() else { return false }
         if let base, Self.clearsTheName(base: base, givenName: givenName, familyName: familyName) {
             nameMessage = Self.blankNameMessage
             announce(Self.blankNameMessage)

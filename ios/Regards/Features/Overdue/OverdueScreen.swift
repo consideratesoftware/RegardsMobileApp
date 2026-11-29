@@ -90,9 +90,12 @@ public struct OverdueScreen: View {
         guard !isOpeningChannel else { return }
         isOpeningChannel = true
         Task {
+            // Read before the open: a locked open logs nothing, so there is
+            // nothing to announce.
+            let wasLocked = viewModel.isLocked
             channelAlert = await viewModel.openChannel(contactId: row.contactId, using: deepLinker)
             isOpeningChannel = false
-            if channelAlert == nil,
+            if channelAlert == nil, !wasLocked,
                let message = ChannelAction.openedAnnouncement(channel: row.channel, name: row.name) {
                 announceRowAction(message)
             }
@@ -224,6 +227,7 @@ public struct OverdueScreen: View {
                 OverdueRow(
                     row: row,
                     isInnerCircle: innerCircle,
+                    isLocked: viewModel.isLocked,
                     onTapContact: { openChannel(for: row) },
                     // Failure copy names only the action, never the
                     // contact's state (hosted review, post-#49 re-run): a
@@ -233,7 +237,9 @@ public struct OverdueScreen: View {
                     // mid-tap, so "Still overdue" was false on both. The
                     // reloaded list shows the true state; Upcoming and
                     // Contact Detail already phrase theirs this way.
+                    // A locked tap opens the paywall and says nothing more.
                     onMarkCaughtUp: {
+                        guard viewModel.allowsChange() else { return }
                         Task {
                             let succeeded = await viewModel.markCaughtUp(contactId: row.contactId)
                             if succeeded {
@@ -244,6 +250,7 @@ public struct OverdueScreen: View {
                         }
                     },
                     onSnooze: {
+                        guard viewModel.allowsChange() else { return }
                         Task {
                             let succeeded = await viewModel.snooze(contactId: row.contactId)
                             if succeeded {

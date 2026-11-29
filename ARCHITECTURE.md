@@ -130,7 +130,7 @@ The app is local-only with no server costs, so a subscription would be dishonest
 
 - **StoreKit 2** (iOS) / **Play Billing Library 7** (Android). Billing handled entirely by platform; no developer-run server.
 - **Entitlement check is on-device.** StoreKit transaction / Play Billing query. "Restore Purchases" button in Settings.
-- **Trial:** 7-day grace recorded on `UserProfile` at first launch (iOS and Android identical mechanism — local, honest, trivially bypassable by reinstall, and we accept that; the person willing to reinstall every week was never a customer).
+- **Trial:** 7-day grace recorded on `UserProfile` at first launch (iOS and Android identical mechanism — local, honest, trivially bypassable by reinstall, and we accept that; the person willing to reinstall every week was never a customer). On iOS the trial also starts no later than the App Store first-download date (a verified production `AppTransaction`), so a reinstall of an App Store build does not restart it.
 - **Enroll in Apple Small Business Program + Google Play equivalent before launch** (§20 checklist).
 
 ### Revenue risks to flag
@@ -643,14 +643,14 @@ ios/
                                     landed in TF-07e3; SchedulingPass calls them (TF-07e slice 4).
       Calendar/                   — [PR30] CalendarSource (EventKit)
       DeepLinks/                  — [PR26] DeepLinker (UIApplication.open)
-      Billing/                    — [PR32] StoreKit 2 entitlement service
+      Billing/                    — StoreKit 2 billing (StoreKitBilling, the only StoreKit import)
     DesignSystem/                 — RegardsDS tokens, RegardsColors (+contrastPairs), Primitives/,
                                     availability-gated navigation-transition effects
     Features/
       Overdue/  Upcoming/  Contacts/  ContactDetail/  EditContact/
       MergeDuplicates/  ReminderWindows/  Onboarding/  Settings/ (incl. TransparencyScreen)
       Shared/                     — RegardsSegmentedControl etc.
-      Paywall/                    — [PR32]
+      Paywall/                    — lifetime unlock sheet and the purchase view model
     Resources/                    — Info.plist (generated), Assets.xcassets
     PrivacyInfo.xcprivacy         — privacy manifest (note: lives at Regards/ root, not Resources/)
   RegardsWidget/                  — [PR31] WidgetKit extension target (App Group, read-only DB)
@@ -694,7 +694,7 @@ Each screen folder owns `*Screen.swift` + `*ViewModel.swift` where stateful. All
   row's spoken label; the rest of ContactDetail and the remaining Upcoming
   behaviors stay open under R24.
 - **Snapshot tests (PR34, decision #34):** adopt `pointfreeco/swift-snapshot-testing` (test-target-only dependency — it never enters app sources, so no privacy-grep implications) for the 9 screens × key states (empty / populated / all-caught-up / trial-expired / post-purchase). The `ios-ci.yml` snapshot placeholder comment becomes a real job.
-- **StoreKit (PR32):** StoreKitTest configuration file + sandbox smoke: purchase, restore-from-fresh-install, trial expiry math.
+- **StoreKit (PR32):** `RegardsTests/StoreKit/Products.storekit` + sandbox smoke: purchase, restore-from-fresh-install, trial expiry math. `EntitlementTests` covers the trial math, `EntitlementStoreTests` the store, and `StoreKitBillingTests` (opt-in with `REGARDS_STOREKIT_TESTS=1`, because `xcodebuild test` on the iOS 26.5 runtime can't load a `.storekit` file) the real StoreKit calls.
 - **Accessibility:** run the focused `RegardsAccessibilityTests` cases affected by a UI or UI-test diff. Do not require a repeated local sweep for routine PRs. In CI both broad audits live off the pull-request path (see §10): the 1x audit runs on merges to main, while the 5x sweep runs nightly and on demand before a release. Use `ios/scripts/audit-stress.sh` only to investigate a reproduced flake or an explicitly requested release candidate. Test-pattern rule (learned the hard way, PR #11/#12): don't `waitForExistence` on predicate-matched queries; plain element queries for waits, predicates for read-after-known.
 - **TF-11 suites (PR29, slices 1 to 5):** `ios/RegardsTests/Data/ContactTrackingContractTests.swift` runs `updateTracking` on both backends and has a GRDB trigger test that only the two tracking columns change. `trackingOldImportAnchorsAtCreatedAt` pins R64. `ContactsReconcilerFieldScopedWriteTests.reconcileNeverChangesTrackingColumns` covers the reconcile side. `StarterContactsViewModelTests` and `StarterContactsViewModelSaveTests` cover the picker. `AppLaunchCoordinatorOnboardingFlowTests` (an extension of `AppLaunchCoordinatorTests`) and `AppLaunchCoordinatorCompletionTests` (an extension of `AppLaunchCoordinatorRecoveryTests`) cover the launch flow. `SettingsContactsRowTests` and `SettingsContactsReentryCoordinatorTests` cover the Settings row. XCUI: `ScreensAccessibilityTests+Onboarding.swift`, `ScreensAccessibilityTests+ContactsAccess.swift`, `ScreensAccessibilityTests+StarterRows.swift`, and `LaunchAccessibilityTests.swift`. Slice 5 adds `AppLaunchCoordinatorNotificationStepTests` (an extension of `AppLaunchCoordinatorTests`, with a recovery case in `AppLaunchCoordinatorRecoveryTests`), `OnboardingNotificationsScreenTests`, and `ScreensAccessibilityTests+NotificationStep.swift`. Nine `AppLaunchCoordinator` tests now expect the starter step. None were deleted. Scheduling (TF-11 integration): `StarterContactsViewModelRescheduleTests` (`settingsStarterSaveRunsThePassForChangedContacts`, `cadenceChangeAloneRunsThePassForThatContact`, `partialSaveFailureStillReschedulesLandedWrites`, `archivedPickIsNotRescheduled`, `skipRunsNoPass`, `onSavedFinishesBeforeSaveReturns`, `noLandedWriteRunsNoPass`); `AppRuntimeTests.settingsStarterPickerSchedulesAndCancelsThroughThePass` (production composition) and `AppRuntimeTests.settingsStarterSaveReschedulesRemainingContactsWhenOneRunThrows` (one contact's run fails, the other is still scheduled); `StarterContactsScreenAnnouncementTests` (`savingIsAnnouncedOnceWhenASaveWithWritesStarts`, `skipAndNoOpSaveAnnounceNothing`); `AppLaunchCoordinatorOnboardingFlowTests.onboardingStarterIsScheduledWhenOnboardingFinishes` and `finishOnboardingImportsContactsAddedDuringTheStarterStep`. Changed expectation: `SchedulingPassTriggerOrderTests.onboardingAfterImportRunsThePass` now expects the starter step with no cadence row after import, and `.ready` with a row after Finish. The test is kept, not deleted.
 - **Manual:** VoiceOver smoke per `ios/docs/accessibility-smoke.md` in the
@@ -778,7 +778,7 @@ boundaries.
 | PR | Scope | Key acceptance criteria |
 |---|---|---|
 | **PR31** | Widget target: `RegardsWidget` in project.yml, App Group (`group.com.consideratesoftware.regards`), DB relocation to group container (+ migration of existing store), read-only widget queries, small/medium/lock variants, `reloadAllTimelines()` after SchedulingPass | Widgets live on device; app-group migration preserves data across update |
-| **PR32** | StoreKit 2: entitlement service (`Platform/Billing`), trial state machine (`trialStartedAt`), Paywall screen, soft-lock on expiry (read-only + banner, never data loss), tip jar, Restore, StoreKitTest suite | Sandbox purchase/restore/expiry all pass; zero StoreKit imports outside `Platform/Billing` + Paywall |
+| **PR32** | StoreKit 2: entitlement service (`Platform/Billing`), trial state machine (`trialStartedAt`), Paywall screen, soft-lock on expiry (read-only: a banner on every tab opens the paywall. Every control that changes data or the address book opens the paywall and writes nothing, including Caught up, Snooze and Log other in the app and on a notification. A channel open still opens the app but logs nothing. Reminders keep firing and no data is lost. The rule lives in `EntitlementStore.isLocked` and `allowsChange()`), tip jar, Restore, StoreKitTest suite | Sandbox purchase/restore/expiry all pass; zero StoreKit imports outside `Platform/Billing` + Paywall |
 | **PR33** | Settings completion: export JSON, delete-everything (+ confirmation), support mailto with diagnostics, Behind-the-App link, entitlement card | Export produces valid JSON of all 6 tables; delete returns to onboarding |
 | **PR34** | Accessibility + visual hardening: fix sensory findings (ScaledMetric on fixed-size glyphs, contrast leftovers, hit regions), flip audit to **all** categories, snapshot tests (9 screens × states) + CI job, Dynamic Type pass to accessibility5 | Full-category audit green ×5 stress runs; snapshot job gating |
 | **PR35** | Localization scaffolding (String Catalog, en at launch), final copy pass, and launch polish before accessibility and snapshot baselines freeze | String Catalog covers user-facing copy; launch surfaces contain no placeholder or clipped text |
@@ -1050,7 +1050,7 @@ flows do not persist. Reminder Windows is a live editor as of TF-05 (see above).
 
 deep-link
 execution, reconciliation/re-import, write-back, merge persistence, calendar
-ingestion, widgets, StoreKit/paywall enforcement,
+ingestion, widgets,
 export/delete, snapshot tests, App Store listing metadata (name/bundle/SKU
 reserved 2026-04-15: `Regards: Stay in Touch`,
 `com.consideratesoftware.regards`, `regards-ios` — fields empty otherwise).
@@ -1178,7 +1178,7 @@ Created 2026-04-15: name **"Regards: Stay in Touch"** (bare "Regards" was taken)
 11. Screenshots: 6.9"/6.7" set (1320×2868 / 1290×2796), 3–10 shots: Overdue, Upcoming, Contact Detail (deep-link button visible), Reminder Windows editor, Transparency screen, widget. Frame with one-line captions; the Transparency shot is the differentiator — don't bury it.
 12. App icon 1024×1024 (no alpha/rounded corners) — export from Bakery per the asset plan.
 13. Copyright `© 2026 Considerate Software LLC`. Trade rep info (Korea) skip unless targeting KR at launch.
-14. Pricing: Tier-A $4.99 anchor + auto-pricing per storefront per §4 tiers; verify IN/BR land ₹99-class/R$9.90-class. IAPs: `com.consideratesoftware.regards.unlock` (non-consumable), `.tip.coffee`, `.tip.thanks`, `.tip.feature` — created, localized, attached to the submission build. **Small Business Program enrollment confirmed before launch.**
+14. Pricing: Tier-A $4.99 anchor + auto-pricing per storefront per §4 tiers; verify IN/BR land ₹99-class/R$9.90-class. IAPs: `unlock.lifetime`, `tip.coffee`, `tip.thanks`, `tip.feature`, all non-consumable (ids in `BillingProductID.swift`), created, localized, attached to the submission build. **Small Business Program enrollment confirmed before launch.**
 15. App Review notes: no account needed; no demo credentials; "This app contains no networking code by design (ATS uses strict defaults with every exception disabled; source is public at github.com/consideratesoftware/RegardsMobileApp). You will observe zero outbound traffic. Contacts write access is used only for user-initiated single-field edits."
 
 ### Pre-submission verification (run at freeze AND at submission)

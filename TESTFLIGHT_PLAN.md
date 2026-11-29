@@ -13,20 +13,20 @@ never pick up Android work.
 ## Current checkpoint
 
 - Updated: 2026-11-28
-- Baseline: `main` at `dd2dd5f`. PR #76 (`TF-08`) and PR #77 (`TF-07e` slice 4 plus `TF-11` slice 5) merged on 2026-11-28. PR #72 (tooling batch 2) merged as `c79348d`. PR #71 (`TF-07e` slice 3) merged as `31291fb` on 2026-11-07 (Pacific). PR #67 (`TF-07c`) merged as `55c3d16` on 2026-10-30 (Pacific).
+- Baseline: `main` at `18dc73f`. PR #79 (`TF-09`) merged on 2026-11-28. PR #76 (`TF-08`) and PR #77 (`TF-07e` slice 4 plus `TF-11` slice 5) merged on 2026-11-28. PR #72 (tooling batch 2) merged as `c79348d`. PR #71 (`TF-07e` slice 3) merged as `31291fb` on 2026-11-07 (Pacific). PR #67 (`TF-07c`) merged as `55c3d16` on 2026-10-30 (Pacific).
   PR #66 (`TF-07a`) merged as `0b784d7` on 2026-10-28. PR #65 (`TF-07b`) merged as
   `a09138d` on 2026-10-17. PR #64, the `TF-05` and `TF-06` fast-follow, merged as
   `3ebe90e`. `TF-05` merged as PR #63 (`a887ece`), and `TF-06` merged as PR #62
   (`de33098`).
-- Active work: none. `TF-07f` and `TF-07g` are done on `claude/tf-07f-reactive-lists`, which closes `TF-07`. `TF-07e` slice 4 wired the pass to the OS and resolved R57. `TF-08` and `TF-11` are DONE on `main`. With `TF-07`, `TF-08` and `TF-11` done, the internal TestFlight gate is open.
+- Active work: `TF-14` on `claude/tf-14-storekit`. This branch is its pull request, and it holds `main` at `18dc73f`. `TF-07f` and `TF-07g` are done on `claude/tf-07f-reactive-lists`, which closes `TF-07`. `TF-07e` slice 4 wired the pass to the OS and resolved R57. `TF-08` and `TF-11` are DONE on `main`. With `TF-07`, `TF-08` and `TF-11` done, the internal TestFlight gate is open.
   Owner ruling 8 moved every device-only check to the pre-release device pass (see
   `Owner gates`), so TF-03's device acceptance no longer blocks `TF-07` or `TF-11`.
   `TF-03`'s code is merged in PR #48.
-- Next ready work: `TF-09`, `TF-10` and `TF-14`. Every dependency they list is DONE.
+- Next ready work: `TF-10`. Every dependency it lists is DONE. `TF-09` is DONE on `main` (PR #79). `TF-14` is DONE on this branch. `TF-15` becomes ready when `TF-13` is done; `TF-13` waits on `TF-12`, which waits on `TF-10`.
 - Blocked: none on `TF-03`. Each `BLOCKED` row still waits on its own
   dependency column.
-- Open pull requests: PR #75 (Android package move, `claude/android-package-considerate-software`). This branch opens next. PR #76 and PR #77 merged on 2026-11-28. #74, #73, #72, #71, #70, #69 and #68 merged before them.
-- Schema lock: PR #73 holds schema v4 (`ScheduledReminder.firedCycle`, round 12) until it merges, so TF-08 takes v5, TF-09 takes v6 (`Contact.preferredChannelChosen`), and PR30's given-name column becomes v7.
+- Open pull requests: PR #75 (Android package move, `claude/android-package-considerate-software`). This branch (`TF-14`) opens next. PR #79, PR #76 and PR #77 merged on 2026-11-28. #74, #73, #72, #71, #70, #69 and #68 merged before them.
+- Schema lock: the schema stays v6. v4 is `ScheduledReminder.firedCycle` (PR #73), v5 is TF-08's, and v6 is TF-09's `Contact.preferredChannelChosen`. PR30's given-name column is v7. `TF-14` adds no migration.
 - Worktree hazard: a file-sync process in this worktree creates byte-identical
   `"* 2"` copies of recently written files, and `git add -A` sweeps them into
   commits. PR #43 carried twelve before review caught them; `main` has none.
@@ -212,7 +212,7 @@ numbers.
 | TF-11 | DONE | TF-06 | Onboarding: concept, Contacts step, starter picker (onboarding and Settings), limited path, relaunch resume, and the Settings Contacts access row. **PR29 slices 1 to 4 are merged as PR #68 (`a301d83`).** TF-03 is no longer a dependency (owner ruling of 2026-10-28, device deferral). Slice 5 (notification ask, a conditional fourth step) ships on `claude/tf-11-notification-ask`. Settings starter saves call `scheduler.run(for:)` for each changed contact, and onboarding starters are covered by the `runFull()` at completion: wired in PR #68 after TF-07c (tech-lead ruling, 2026-10-28). Device checks: Pre-release device pass. | PR29; R11, R14 (R14 closed by slice 5) |
 | TF-12 | BLOCKED | TF-09, TF-10 | Read-only EventKit occasions merge with Contacts precedence; revocation degrades safely; purpose string and tests are complete | PR30; R17 |
 | TF-13 | BLOCKED | TF-12 | Widget target and App Group migration preserve the DB; read-only small/medium/lock widgets refresh from SchedulingPass | PR31 |
-| TF-14 | READY | TF-02, TF-11 | StoreKit trial/lifetime entitlement, paywall, soft lock, tips, restore, and StoreKitTest suite pass without eroding no-network app code | PR32 |
+| TF-14 | DONE | TF-02, TF-11 | StoreKit trial/lifetime entitlement, paywall, soft lock, tips, restore, and StoreKitTest suite pass without eroding no-network app code. Ships on `claude/tf-14-storekit` in 3 slices: billing core, paywall and Settings cards, soft lock. Part 2 makes the lock read-only: every write control and notification Caught up or Snooze opens the paywall; reminders keep firing (`testLockedOverdueCaughtUpOpensPaywall`). App Store Connect products and the sandbox checks wait for the owner and the pre-release device pass. | PR32 |
 | TF-15 | BLOCKED | TF-11, TF-13, TF-14 | Settings export/delete/support/transparency/entitlement surfaces work; JSON covers every table and delete returns to onboarding | PR33; R11, R15 |
 | TF-16 | BLOCKED | TF-08, TF-09, TF-15, TF-17 | Full accessibility categories and 5× stress pass, snapshot gate, contrast registry, privacy required-reason entries, category/export keys, and Dynamic Type smoke | PR34; R18, R41, R44 |
 | TF-17 | BLOCKED | TF-15 | String Catalog, final copy, and launch polish are complete before snapshot and accessibility baselines freeze | PR35 |

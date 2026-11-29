@@ -63,9 +63,12 @@ public struct UpcomingScreen: View {
         guard !isOpeningChannel else { return }
         isOpeningChannel = true
         Task {
+            // Read before the open: a locked open logs nothing, so there is
+            // nothing to announce.
+            let wasLocked = viewModel.isLocked
             channelAlert = await viewModel.openChannel(contactId: row.contactId, using: deepLinker)
             isOpeningChannel = false
-            if channelAlert == nil,
+            if channelAlert == nil, !wasLocked,
                let message = ChannelAction.openedAnnouncement(channel: row.channel, name: row.name) {
                 announceRowAction(message)
             }
@@ -123,8 +126,11 @@ public struct UpcomingScreen: View {
                     ForEach(group.rows) { row in
                         UpcomingRow(
                             row: row,
+                            isLocked: viewModel.isLocked,
                             onTap: { openChannel(for: row) },
+                            // A locked tap opens the paywall and says nothing more.
                             onMarkCaughtUp: {
+                                guard viewModel.allowsChange() else { return }
                                 Task {
                                     let succeeded = await viewModel.markCaughtUp(contactId: row.contactId)
                                     if succeeded {
@@ -187,6 +193,8 @@ public struct UpcomingScreen: View {
 
 struct UpcomingRow: View {
     let row: UpcomingRowState
+    /// True while the trial has ended (TF-14). See `OverdueRow.isLocked`.
+    let isLocked: Bool
     let onTap: () -> Void
     let onMarkCaughtUp: () -> Void
 
@@ -243,7 +251,7 @@ struct UpcomingRow: View {
             }
         }
         // Matches what tap does — see the `Button` doc comment above.
-        .accessibilityHint(row.channel.rowTapHint(for: row.name))
+        .accessibilityHint(row.channel.rowTapHint(for: row.name, countsAsCaughtUp: !isLocked))
         // Stable identifier for UI tests that need to target a row
         // specifically (vs. nav-bar actions or segmented-control
         // buttons that also live on this screen).
@@ -260,7 +268,9 @@ struct UpcomingRow: View {
         // Upcoming has never had a Snooze control of its own (§10); adding
         // one now would be new functionality nobody asked for, not part of
         // this redesign.
-        .modifier(CaughtUpSwipeAction(isEnabled: row.kind == .cadence, name: row.name, onMarkCaughtUp: onMarkCaughtUp))
+        .modifier(CaughtUpSwipeAction(
+            isEnabled: row.kind == .cadence, isLocked: isLocked, name: row.name, onMarkCaughtUp: onMarkCaughtUp
+        ))
     }
 
     private var nameAndTag: some View {
@@ -323,6 +333,7 @@ struct UpcomingRow: View {
 /// into two near-duplicate branches for cadence vs. occasion rows.
 private struct CaughtUpSwipeAction: ViewModifier {
     let isEnabled: Bool
+    let isLocked: Bool
     let name: String
     let onMarkCaughtUp: () -> Void
 
@@ -332,11 +343,13 @@ private struct CaughtUpSwipeAction: ViewModifier {
                 Button {
                     onMarkCaughtUp()
                 } label: {
-                    Label("Caught up", systemImage: "checkmark")
+                    Label("Caught up", systemImage: isLocked ? "lock" : "checkmark")
                 }
                 .tint(RegardsDS.accentInk)
-                .accessibilityLabel("Mark \(name) caught up")
-                .accessibilityHint("Removes this reminder from Upcoming.")
+                .accessibilityLabel(
+                    isLocked ? EntitlementStore.lockedLabel("Mark \(name) caught up") : "Mark \(name) caught up"
+                )
+                .accessibilityHint(isLocked ? EntitlementStore.lockedHint : "Removes this reminder from Upcoming.")
             }
         } else {
             content

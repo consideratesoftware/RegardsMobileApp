@@ -26,11 +26,15 @@ enum ChannelAction {
     ///
     /// `canOpen` is asked for `.discord` only (§8): it is the one channel
     /// whose scheme is declared in `LSApplicationQueriesSchemes`.
+    ///
+    /// `recordsInteraction` is false while the trial has ended (TF-14): the
+    /// app still opens, but nothing is logged, so the contact stays overdue.
     static func perform(
         channel: Channel,
         value: String,
         name: String,
         deepLinker: DeepLinker,
+        recordsInteraction: Bool = true,
         record: @MainActor () async throws -> Void
     ) async -> ChannelAlert? {
         guard let phrase = channel.actionPhrase(for: name) else {
@@ -60,7 +64,7 @@ enum ChannelAction {
         // `open` returns true before the user chooses. A Cancel would log a
         // contact that never happened, so these two leave the contact for the
         // user to mark caught up.
-        guard channel.recordsOnOpen else { return nil }
+        guard channel.recordsOnOpen, recordsInteraction else { return nil }
         do {
             try await record()
             return nil
@@ -88,7 +92,8 @@ enum ChannelAction {
         contactId: UUID,
         contacts: any ContactRepository,
         scheduler: SchedulingPass,
-        deepLinker: DeepLinker
+        deepLinker: DeepLinker,
+        recordsInteraction: Bool = true
     ) async -> ChannelAlert? {
         let fetched: Contact?
         do {
@@ -103,6 +108,7 @@ enum ChannelAction {
             value: contact.preferredChannelValue,
             name: contact.displayName,
             deepLinker: deepLinker,
+            recordsInteraction: recordsInteraction,
             record: { try await scheduler.recordInteraction(contactId: contactId, .opened(channel)) }
         )
     }
@@ -126,10 +132,12 @@ extension Channel {
     /// a successful open does not mean the user reached the contact.
     var recordsOnOpen: Bool { self != .phoneCall && self != .facetime }
 
-    /// The VoiceOver hint for an Overdue or Upcoming row.
-    func rowTapHint(for name: String) -> String {
+    /// The VoiceOver hint for an Overdue or Upcoming row. `countsAsCaughtUp`
+    /// is false while the trial has ended, when an open logs nothing.
+    func rowTapHint(for name: String, countsAsCaughtUp: Bool = true) -> String {
         guard let phrase = actionPhrase(for: name) else { return "Double-tap to see how to reach \(name) in person." }
         guard recordsOnOpen else { return "Double-tap to \(phrase). Then mark them caught up." }
+        guard countsAsCaughtUp else { return "Double-tap to \(phrase). Unlock to count it as caught up." }
         return "Double-tap to \(phrase). Counts as caught up."
     }
 }
