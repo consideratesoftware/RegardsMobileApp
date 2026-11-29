@@ -152,6 +152,46 @@ struct PurchaseViewModelTests {
         #expect(store.tier == .lifetime)
     }
 
+    @Test("A purchased lifetime unlock announces the thank-you line")
+    func purchasedLifetimeAnnouncesUnlocked() async {
+        let store = store(debugBilling(.ended))
+        let announced = AnnouncementLog()
+        let viewModel = viewModel(store, announced: announced)
+        #expect(await viewModel.buy(BillingProductID.lifetime) == .purchased)
+        #expect(viewModel.message == PurchaseViewModel.unlockedText)
+        #expect(announced.messages == [PurchaseViewModel.unlockedText])
+        #expect(store.tier == .lifetime)
+    }
+
+    @Test("A failed tip says try again, leaves every tip buyable, and keeps lifetime")
+    func failedTipSaysTryAgain() async {
+        let billing = debugBilling(.lifetime)
+        billing.purchaseOutcome = .failed
+        let store = store(billing)
+        await store.refresh()
+        let announced = AnnouncementLog()
+        let viewModel = viewModel(store, productIDs: BillingProductID.tips, announced: announced)
+        await viewModel.buy(BillingProductID.tipThanks)
+        #expect(viewModel.message == PurchaseViewModel.failedText)
+        #expect(announced.messages == [PurchaseViewModel.failedText])
+        for id in BillingProductID.tips {
+            #expect(viewModel.rowState(for: id) == .available)
+        }
+        #expect(store.tier == .lifetime)
+    }
+
+    @Test("A restore in lifetime finds the unlock and keeps the tier")
+    func restoreInLifetimeSaysRestored() async {
+        let store = store(debugBilling(.lifetime))
+        await store.refresh()
+        let announced = AnnouncementLog()
+        let viewModel = viewModel(store, productIDs: [], announced: announced)
+        await viewModel.restore()
+        #expect(viewModel.message == PurchaseViewModel.restoredText)
+        #expect(announced.messages == [PurchaseViewModel.restoredText])
+        #expect(store.tier == .lifetime)
+    }
+
     @Test("The status line counts the days left and names each tier")
     func statusLineNamesEachTier() {
         #expect(PurchaseViewModel.statusLine(tier: .trial, daysLeft: 3) == "Free trial: 3 days left")

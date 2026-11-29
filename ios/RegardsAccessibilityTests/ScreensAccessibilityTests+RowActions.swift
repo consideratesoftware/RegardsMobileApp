@@ -114,7 +114,7 @@ extension ScreensAccessibilityTests {
     /// Snooze, Upcoming's is leading-only (see `UpcomingRow.body`'s doc
     /// comment for why it has no trailing action at all).
     @MainActor
-    private func revealTrailingSwipeAction(on row: XCUIElement) {
+    func revealTrailingSwipeAction(on row: XCUIElement) {
         let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5))
         let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: end)

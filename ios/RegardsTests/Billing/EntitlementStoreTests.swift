@@ -112,6 +112,51 @@ struct EntitlementStoreTests {
         #expect(restoring.tier == .lifetime)
     }
 
+    // A refund reaches the store only through the update stream. Mutation:
+    // skip the refresh in the listener and the tier stays lifetime.
+    @Test("A refund through the update stream returns lifetime to trial or free")
+    func refundReturnsLifetimeToTrialOrFree() async {
+        for (scenario, expected) in [(DebugBilling.Scenario.trial, EntitlementTier.trial), (.ended, .free)] {
+            let billing = debugBilling(scenario)
+            billing.owned = [BillingProductID.lifetime, BillingProductID.tipCoffee]
+            let store = store(billing)
+            await store.start()
+            #expect(store.tier == .lifetime)
+
+            billing.owned = [BillingProductID.tipCoffee]
+            billing.send()
+            #expect(await waitUntil { store.tier == expected })
+            #expect(store.ownedProductIDs == [BillingProductID.tipCoffee])
+        }
+    }
+
+    @Test("A reinstall can't restart the trial: an older first-download date beats a fresh profile start")
+    func olderFirstDownloadBeatsFreshProfileStart() async {
+        let profile = ScriptedProfileRepository(trialStartedAt: now)
+        let store = store(debugBilling(.ended), profile: profile)
+        await store.refresh()
+        #expect(store.tier == .free)
+        #expect(store.trialEndsAt == now - 8 * 86_400 + Entitlement.trialLength)
+
+        // The other direction: a profile start older than the download date wins.
+        let olderProfile = ScriptedProfileRepository(trialStartedAt: now - 9 * 86_400)
+        let older = self.store(debugBilling(.trial), profile: olderProfile)
+        await older.refresh()
+        #expect(older.tier == .free)
+    }
+
+    @Test("A refresh and a purchase never write the profile")
+    func billingNeverWritesTheProfile() async throws {
+        let started = now - 2 * 86_400
+        let profile = ScriptedProfileRepository(trialStartedAt: started)
+        let before = try await profile.fetch()
+        let store = store(debugBilling(.ended), profile: profile)
+        await store.refresh()
+        #expect(await store.purchase(BillingProductID.lifetime) == .purchased)
+        #expect(store.tier == .lifetime)
+        #expect(try await profile.fetch() == before)
+    }
+
     @Test("requestPaywall presents the paywall")
     func requestPaywallPresents() {
         let store = store(debugBilling(.ended))

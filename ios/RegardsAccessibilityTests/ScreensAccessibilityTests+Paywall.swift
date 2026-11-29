@@ -165,6 +165,41 @@ extension ScreensAccessibilityTests {
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
     }
 
+    @MainActor
+    func testSettingsRestoreWithNothingBoughtSaysSo() throws {
+        let app = launchToBillingSettings("trial")
+        let restore = app.buttons["settings.restore"]
+        XCTAssertTrue(waitUntilLiveAndHittable(restore, timeout: 10))
+        activate(restore, attempt: 0)
+        let message = app.staticTexts["settings.restore.message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertEqual(message.label, "No purchase found for this Apple Account.")
+        XCTAssertEqual(app.staticTexts["settings.lifetime-status"].label, "Free trial: 3 days left",
+                       "A restore that finds nothing leaves the tier alone.")
+    }
+
+    @MainActor
+    func testPaywallRestoreWithNothingBoughtSaysSo() throws {
+        let app = launchToBillingSettings("trial")
+        let paywall = openPaywall(in: app)
+        let restore = app.buttons["paywall.restore"]
+        XCTAssertTrue(waitUntilLiveAndHittable(restore, timeout: 10))
+        restore.tap()
+        let message = app.staticTexts["paywall.message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertEqual(message.label, "No purchase found for this Apple Account.")
+        XCTAssertTrue(paywall.exists, "A restore that finds nothing keeps the paywall open.")
+    }
+
+    @MainActor
+    func testTrialShowsNoBannerAndKeepsSetupEditorsOpen() throws {
+        let app = launchToBillingSettings("trial")
+        XCTAssertFalse(app.buttons["trial-ended.banner"].exists, "A running trial shows no banner.")
+        let row = app.buttons["settings.reminder-windows"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertEqual(row.label, "Reminder windows", "A running trial keeps the setup editors open.")
+    }
+
     /// A mock launch without the entitlement variable has no billing, so every
     /// other UI test runs on the Settings screen it was written against.
     @MainActor
@@ -289,6 +324,83 @@ extension ScreensAccessibilityTests {
         waitForExpectations(timeout: 10)
         XCTAssertFalse(app.descendants(matching: .any)["screen.paywall"].exists,
                        "Caught up must not open the paywall.")
+    }
+
+    @MainActor
+    func testEndedSettingsShowsTrialEndedAndUnlockOpensPaywall() throws {
+        let app = launchToBillingSettings("ended")
+        XCTAssertEqual(app.staticTexts["settings.lifetime-status"].label, "Free trial ended")
+        XCTAssertEqual(app.buttons["settings.unlock"].label, "Unlock lifetime access")
+        XCTAssertTrue(app.buttons["settings.restore"].exists)
+        _ = openPaywall(in: app)
+        XCTAssertEqual(app.staticTexts["paywall.status"].label, "Free trial ended")
+    }
+
+    /// Buying from the banner's paywall clears the lock: the banner goes and
+    /// the 3 setup rows are editors again.
+    @MainActor
+    func testPurchaseWhileLockedRemovesBannerAndReopensEditors() throws {
+        let app = launchToSettings(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        let banner = waitForBanner(in: app)
+        XCTAssertTrue(app.buttons["settings.reminder-windows"].waitForExistence(timeout: 10))
+        assertPaywallOpens(from: banner, in: app, "The banner should open the paywall.")
+        let unlock = app.buttons["paywall.unlock"]
+        let priced = NSPredicate(format: "label == %@", "Unlock for $4.99")
+        expectation(for: priced, evaluatedWith: unlock)
+        waitForExpectations(timeout: 10)
+        unlock.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["screen.paywall"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(banner.waitForNonExistence(timeout: 10), "Lifetime access removes the banner.")
+        let rows = ["settings.reminder-windows", "settings.choose-starters", "settings.default-channel"]
+        let editors = NSPredicate { _, _ in
+            !rows.contains { app.buttons[$0].exists && app.buttons[$0].label.hasSuffix("Unlock to change.") }
+        }
+        expectation(for: editors, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+    }
+
+    /// A pending purchase (Ask to Buy) keeps the lock and the banner.
+    @MainActor
+    func testPendingPurchaseWhileLockedKeepsBanner() throws {
+        let app = launchToSettings(extraLaunchEnvironment: [
+            "REGARDS_UI_TEST_ENTITLEMENT": "ended",
+            "REGARDS_UI_TEST_PURCHASE_OUTCOME": "pending",
+        ])
+        let banner = waitForBanner(in: app)
+        assertPaywallOpens(from: banner, in: app, "The banner should open the paywall.")
+        let unlock = app.buttons["paywall.unlock"]
+        let priced = NSPredicate(format: "label == %@", "Unlock for $4.99")
+        expectation(for: priced, evaluatedWith: unlock)
+        waitForExpectations(timeout: 10)
+        unlock.tap()
+        XCTAssertTrue(app.staticTexts["paywall.message"].waitForExistence(timeout: 10))
+        closePaywall(in: app)
+        XCTAssertTrue(banner.exists, "A pending purchase doesn't unlock.")
+    }
+
+    /// Snooze, like Caught up, keeps working and persists while locked.
+    @MainActor
+    func testTrialEndedSnoozeStillPersists() {
+        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        _ = waitForBanner(in: app)
+        let row = app.descendants(matching: .any).matching(identifier: "overdue.row").firstMatch
+        XCTAssertTrue(waitUntilLiveAndHittable(row, timeout: 10))
+        let name = String(row.label.split(separator: ",").first ?? Substring(row.label))
+
+        revealTrailingSwipeAction(on: row)
+        let snooze = app.buttons.element(matching: NSPredicate(format: "label == %@", "Snooze \(name) 1 week"))
+        XCTAssertTrue(waitUntilLiveAndHittable(snooze, timeout: 5),
+                      "Swiping left should reveal Snooze while locked.")
+        activate(snooze, attempt: 0)
+        let gone = NSPredicate { _, _ in
+            !app.descendants(matching: .any).matching(identifier: "overdue.row").allElementsBoundByIndex
+                .contains(where: { $0.label.hasPrefix(name) })
+        }
+        expectation(for: gone, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.descendants(matching: .any)["screen.paywall"].exists,
+                       "Snooze must not open the paywall.")
     }
 
     @MainActor
