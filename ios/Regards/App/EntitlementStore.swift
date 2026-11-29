@@ -8,7 +8,8 @@ import Observation
 /// Invariants:
 /// 1. `isLocked` is true only for a tier that was read as `free`. An unread
 ///    store, a failed profile read, or a failed StoreKit read never locks; a
-///    failed read keeps the last applied tier.
+///    failed read keeps the last applied tier, except that an owned lifetime
+///    unlock applies without the profile.
 /// 2. Only the most recently started refresh applies its result, so a slow
 ///    launch read can't undo a purchase that a later refresh saw.
 /// 3. Tips never change the tier.
@@ -62,19 +63,24 @@ final class EntitlementStore {
         let current = generation
         let owned = await billing.ownedProductIDs()
         let firstDownload = await billing.firstDownloadDate()
+        let ownsLifetime = owned.contains(BillingProductID.lifetime)
         let profileStart: Date?
         do {
             profileStart = try await profile.fetch().trialStartedAt
         } catch {
             // Invariant 1: keep the last applied tier. The next scene
-            // activation or transaction update tries again.
+            // activation or transaction update tries again. An owned
+            // lifetime unlock doesn't need the profile, so it still applies.
+            guard ownsLifetime, current == generation else { return }
+            tier = .lifetime
+            ownedProductIDs = owned
             return
         }
         guard current == generation else { return }
         let start = Entitlement.trialStart(profile: profileStart, firstDownload: firstDownload)
         let now = clock()
         tier = Entitlement.tier(
-            ownsLifetime: owned.contains(BillingProductID.lifetime),
+            ownsLifetime: ownsLifetime,
             trialStart: start,
             now: now
         )

@@ -32,20 +32,23 @@ struct EntitlementStoreTests {
         #expect(store.trialEndsAt == now - 8 * 86_400 + Entitlement.trialLength)
     }
 
-    // Mutation: applying the result when the profile read throws (with a nil
-    // start) makes the tier lifetime here, and nil the first time.
+    // The profile start (9 days ago) ended the trial; the download date alone
+    // (4 days ago) would not. Mutation: applying the result when the profile
+    // read throws (with a nil start) makes the tier trial here, and nil the
+    // first time.
     @Test("A failed profile read keeps the last tier, and a first failed read leaves the store unlocked")
     func failedProfileReadKeepsLastTier() async {
         let billing = debugBilling(.trial)
-        let profile = ScriptedProfileRepository(trialStartedAt: nil)
+        let profile = ScriptedProfileRepository(trialStartedAt: now - 9 * 86_400)
         let store = store(billing, profile: profile)
         await store.refresh()
-        #expect(store.tier == .trial)
+        #expect(store.tier == .free)
 
         await profile.setFails(true)
-        billing.owned.insert(BillingProductID.lifetime)
+        billing.owned.insert(BillingProductID.tipCoffee)
         await store.refresh()
-        #expect(store.tier == .trial)
+        #expect(store.tier == .free)
+        #expect(store.ownedProductIDs.isEmpty)
 
         let failingProfile = ScriptedProfileRepository(trialStartedAt: nil)
         await failingProfile.setFails(true)
@@ -53,6 +56,23 @@ struct EntitlementStoreTests {
         await unread.refresh()
         #expect(unread.tier == nil)
         #expect(!unread.isLocked)
+    }
+
+    // A failed profile read used to drop the whole refresh, so a paying user
+    // stayed locked until the next foreground.
+    @Test("A lifetime purchase unlocks even when the profile read fails")
+    func lifetimeAppliesWhenProfileReadFails() async {
+        let billing = debugBilling(.ended)
+        let profile = ScriptedProfileRepository(trialStartedAt: nil)
+        let store = store(billing, profile: profile)
+        await store.refresh()
+        #expect(store.isLocked)
+
+        await profile.setFails(true)
+        #expect(await store.purchase(BillingProductID.lifetime) == .purchased)
+        #expect(store.tier == .lifetime)
+        #expect(!store.isLocked)
+        #expect(store.ownedProductIDs == [BillingProductID.lifetime])
     }
 
     // Mutation: remove the `current == generation` guard and the stale read
