@@ -26,7 +26,12 @@ extension AppLaunchCoordinator {
     /// (§9 "App launch/foreground"). A failure is logged, not shown. Writes the
     /// failed run made before it stopped may already have landed; the next
     /// trigger runs the pass again.
+    ///
+    /// The occasion refresh runs first and outside the pass lock (R66), so the
+    /// pass reads cached occasions and Snooze or Caught up never waits on a
+    /// Contacts or Calendar read.
     func runSchedulingPass(runtime: AppRuntime) async {
+        await runtime.occasionStore?.refresh()
         do {
             try await runtime.scheduler.runFull()
         } catch {
