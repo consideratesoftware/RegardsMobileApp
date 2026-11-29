@@ -290,6 +290,17 @@ extension ScreensAccessibilityTests {
         XCTAssertFalse(app.descendants(matching: .any)[Self.conceptScreenID].exists)
     }
 
+    /// Pin. The pre-prompt names birthdays and other dates before the iOS Contacts prompt reads them.
+    @MainActor
+    func testOnboardingContactsPrePromptNamesBirthdaysAndOtherDates() {
+        let app = launchFirstLaunch()
+
+        app.passOnboardingConcept()
+
+        let pitch = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "birthdays and other dates"))
+        XCTAssertTrue(pitch.firstMatch.exists, "The pre-prompt should say birthdays and other dates are read.")
+    }
+
     @MainActor
     func testOnboardingStarterPassesAudit() throws {
         let app = launchFirstLaunch()
