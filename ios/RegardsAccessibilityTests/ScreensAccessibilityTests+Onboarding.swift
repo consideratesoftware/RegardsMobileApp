@@ -99,11 +99,14 @@ extension ScreensAccessibilityTests {
     private func launchFirstLaunchToSettings(dynamicTypeSize: String? = nil) -> XCUIApplication {
         let app = launchFirstLaunch(dynamicTypeSize: dynamicTypeSize)
         app.reachOnboardingStarterStep()
-        let skip = app.buttons[Self.starterSkipID]
-        XCTAssertTrue(skip.waitForExistence(timeout: 5))
-        skip.tap()
-        let overdue = app.descendants(matching: .any)["screen.overdue"]
-        XCTAssertTrue(overdue.waitForExistence(timeout: 10), "Skipping the starter step should reveal the tabs.")
+        navigate(
+            from: "screen.starter-contacts",
+            to: "screen.overdue",
+            triggerDescription: "Skip for now",
+            in: app
+        ) {
+            app.buttons[Self.starterSkipID]
+        }
         navigateToTab(named: "Settings", from: "screen.overdue", to: "screen.settings", in: app)
         return app
     }
@@ -339,10 +342,14 @@ extension ScreensAccessibilityTests {
     func testOnboardingStarterSkipRevealsTabsAndTracksNoOne() {
         let app = launchFirstLaunch()
         app.reachOnboardingStarterStep()
-        app.buttons[Self.starterSkipID].tap()
-
-        let overdue = app.descendants(matching: .any)["screen.overdue"]
-        XCTAssertTrue(overdue.waitForExistence(timeout: 10), "Skip should finish onboarding and reveal the tabs.")
+        navigate(
+            from: "screen.starter-contacts",
+            to: "screen.overdue",
+            triggerDescription: "Skip for now",
+            in: app
+        ) {
+            app.buttons[Self.starterSkipID]
+        }
         navigateToTab(named: "Contacts", from: "screen.overdue", to: "screen.contacts", in: app)
 
         XCTAssertTrue(app.staticTexts["Leia Organa"].waitForExistence(timeout: 10), "The import should still show.")

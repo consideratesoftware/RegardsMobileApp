@@ -83,11 +83,14 @@ extension ScreensAccessibilityTests {
         app.launchArguments.append("--regards-first-launch-runtime")
         app.launch()
         app.reachOnboardingStarterStep()
-        let skip = app.buttons["starter.skip"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 5))
-        skip.tap()
-        let overdue = app.descendants(matching: .any)["screen.overdue"]
-        XCTAssertTrue(overdue.waitForExistence(timeout: 10), "Skipping the starter step should reveal the tabs.")
+        navigate(
+            from: "screen.starter-contacts",
+            to: "screen.overdue",
+            triggerDescription: "Skip for now",
+            in: app
+        ) {
+            app.buttons["starter.skip"]
+        }
         navigateToTab(named: "Settings", from: "screen.overdue", to: "screen.settings", in: app)
 
         let row = contactsRow(in: app)

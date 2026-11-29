@@ -123,10 +123,14 @@ extension ScreensAccessibilityTests {
         app.launch()
         app.reachOnboardingStarterStep()
 
-        app.buttons["starter.skip"].tap()
-
-        let overdue = app.descendants(matching: .any)["screen.overdue"]
-        XCTAssertTrue(overdue.waitForExistence(timeout: 10), "Skip with no pick should reach the tabs.")
+        navigate(
+            from: "screen.starter-contacts",
+            to: "screen.overdue",
+            triggerDescription: "Skip for now",
+            in: app
+        ) {
+            app.buttons["starter.skip"]
+        }
         XCTAssertFalse(app.descendants(matching: .any)[Self.notificationStepID].exists)
     }
 }

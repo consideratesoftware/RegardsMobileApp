@@ -27,14 +27,15 @@ extension ScreensAccessibilityTests {
         }
         app.launch()
         app.reachOnboardingStarterStep()
-        let skip = app.buttons["starter.skip"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 5))
-        skip.tap()
         let next = calendar == "not-determined" ? Self.calendarStepID : "screen.overdue"
-        XCTAssertTrue(
-            app.descendants(matching: .any)[next].waitForExistence(timeout: 10),
-            "Skipping the starter step should show \(next)."
-        )
+        navigate(
+            from: "screen.starter-contacts",
+            to: next,
+            triggerDescription: "Skip for now",
+            in: app
+        ) {
+            app.buttons["starter.skip"]
+        }
         return app
     }
 
