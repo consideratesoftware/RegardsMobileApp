@@ -131,13 +131,13 @@ public struct OnboardingScreen: View {
     private var wordmarkHeader: some View {
         VStack(spacing: 10) {
             Wordmark(size: 48)
-            Text("Keep your people in your regards".uppercased())
+            Text("Stay in touch with the people who matter".uppercased())
                 .font(.caption2.weight(.medium))
                 .kerning(1.5)
                 .foregroundStyle(FondestDS.muted)
                 .multilineTextAlignment(.center)
                 // Spoken in natural case: VoiceOver can read all-caps text letter by letter.
-                .accessibilityLabel("Keep your people in your regards")
+                .accessibilityLabel("Stay in touch with the people who matter")
         }
         .frame(maxWidth: .infinity)
     }

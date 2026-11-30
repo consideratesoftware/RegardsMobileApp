@@ -5,7 +5,7 @@
 **Audience:** Claude Code / Claude agent implementation sessions + human reviewers
 **Scope:** Native iOS (Swift/SwiftUI) first, native Android (Kotlin/Compose) second. Local-first. No backend. No network code. One-time purchase.
 
-> **Name:** Regards. The word means "warm remembrance sent to someone" — the exact feeling the app is designed to produce. Tagline: *"Send your regards before it's been too long."*
+> **Name:** Fondest. The app was renamed on 2026-11-29 (decision #61). Tagline: *"Stay in touch with the people who matter."*
 
 **What changed in v1.0 (read this if you knew v0.5):**
 
@@ -901,6 +901,7 @@ Decisions #1–#22 (2026-04-15 → 2026-04-19) are unchanged from v0.5 and remai
 | 58 | The concept screen keeps "Regards reminds you when it's been too long." until TF-07e ships notifications. Nothing ships to testers before notifications work | 2026-10-29 | Owner decision in review round 2. |
 | 59 | Settings order: Reminders first, then People (Contacts access and Choose people) below | 2026-10-29 | Owner decision in review round 2. |
 | 60 | A Settings starter save that finishes after Back and reopening the picker can pop the new copy. PR #68 ships with this gap. The per-screen token is a follow-up task, tracked as R65 | 2026-10-29 | Owner decision in review round 2 (follow-up task). |
+| 61 | Renamed the app from Regards to Fondest: display name Fondest, App Store name "Fondest: Stay in Touch", bundle id `com.consideratesoftware.fondest` | 2026-11-29 | Another app with the old name reached the store first. The owner chose the name. |
 
 ## 17. Working rules for implementation agents
 
@@ -1062,8 +1063,8 @@ deep-link
 execution, reconciliation/re-import, write-back, calendar
 ingestion, widgets,
 export/delete, snapshot tests, App Store listing metadata (name/bundle/SKU
-reserved 2026-04-15: `Regards: Stay in Touch`,
-`com.consideratesoftware.regards`, `regards-ios` — fields empty otherwise).
+for the record: `Fondest: Stay in Touch`,
+`com.consideratesoftware.fondest`, SKU set by the owner; fields empty otherwise).
 
 ## 19. Remediation register
 
@@ -1170,7 +1171,7 @@ Every known defect, drift, or stale artifact in the repo as of 2026-07-01, numbe
 
 ### App Store Connect — record state & required fields
 
-Created 2026-04-15: name **"Regards: Stay in Touch"** (bare "Regards" was taken), bundle `com.consideratesoftware.regards`, SKU `regards-ios`, iOS platform. Everything else is empty. Fill order:
+Record: name **"Fondest: Stay in Touch"**, bundle `com.consideratesoftware.fondest`, SKU set by the owner, iOS platform. The bundle id changed with the rename (decision #61), so the renamed app is a new install with its own container: no stored data has to stay readable and no migration is needed. Everything else is empty. Fill order:
 
 **Before first TestFlight upload:**
 1. Subtitle (30 chars): `Private personal CRM` (fallbacks: `Local-first contact reminders`, `No cloud. No account. No ads.`).

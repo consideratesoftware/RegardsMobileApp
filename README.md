@@ -1,6 +1,6 @@
 # Fondest
 
-**Keep your people in your regards.**
+**Stay in touch with the people who matter.**
 
 Fondest is a local-first mobile app that reminds you to stay in touch with the people who matter — at times that respect your day, with one tap into your preferred way to reach out.
 
