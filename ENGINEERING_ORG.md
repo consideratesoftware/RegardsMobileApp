@@ -1,6 +1,6 @@
 # Engineering org
 
-Regards is built by a small engineering organization made of Claude Code
+Fondest is built by a small engineering organization made of Claude Code
 agents plus 2 Codex roles, with Sid as owner. This file is the org contract: who does what,
 which model each role runs on, how work moves between roles, and what the
 owner alone decides. `AGENTS.md`, `ARCHITECTURE.md`, and
@@ -110,7 +110,7 @@ restarts.
   or `/tmp`, and a restart reads the folder before asking a role to redo its
   work. The branch, the PR, and `TESTFLIGHT_PLAN.md` win when a file disagrees
   with them.
-- Lock files (from `TESTFLIGHT_PLAN.md`): `AppEnvironment`, `RegardsApp`,
+- Lock files (from `TESTFLIGHT_PLAN.md`): `AppEnvironment`, `FondestApp`,
   repository and migration files, `project.yml` and the generated project,
   SchedulingPass, Upcoming/Overdue/Contact Detail, Onboarding/Settings,
   shared accessibility helpers, execution docs. One lane per lock at a time.
@@ -182,7 +182,7 @@ merged PR appears in the engineering manager's report as one line, not as a
 notification.
 
 The release manager executes the merge with
-`gh pr merge <n> --repo consideratesoftware/RegardsMobileApp --merge
+`gh pr merge <n> --repo consideratesoftware/FondestMobileApp --merge
 --delete-branch --match-head-commit <sha>` (this repository merges with merge
 commits; `--repo` skips the local branch delete that fails while the kept
 lane worktree has the branch checked out), then confirms with `gh pr view

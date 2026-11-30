@@ -1,7 +1,7 @@
 {
   "targets": [
     {
-      "name": "RegardsTests.xctest",
+      "name": "FondestTests.xctest",
       "files": []
     }
   ]

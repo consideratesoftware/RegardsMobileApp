@@ -14,7 +14,7 @@ nightly, and before release.
 1. Boot the iPhone 17 Pro simulator (`xcrun simctl boot "iPhone 17 Pro"` or open from
    Xcode).
 2. Install the Debug build.
-3. On Simulator, open **Accessibility Inspector**, select the running Regards
+3. On Simulator, open **Accessibility Inspector**, select the running Fondest
    process, and use point inspection plus its narration controls to emulate
    VoiceOver. Simulator can expose a VoiceOver toggle through its Settings app,
    but it is not reliable for gesture testing; use a physical device for native
@@ -25,7 +25,7 @@ nightly, and before release.
 
 ## Launch and tab shell
 
-- [ ] Launch app. VoiceOver announces "Regards. Loading." as a header.
+- [ ] Launch app. VoiceOver announces "Fondest. Loading." as a header.
 - [ ] Force a production database-open failure. VoiceOver announces the error,
       focuses “Try Again”, and activation recovers to onboarding without a trap.
 - [ ] On a fresh install, VoiceOver reaches the concept heading and the "Get
@@ -71,7 +71,7 @@ These steps belong to the pre-release device pass. They are not merge gates
       through the reschedule, announces the same "Saved" text, then Settings
       pops. On a real-sized contact list, note how long Done reads "Saving…".
 - [ ] Settings → Choose people with Contacts access off (not determined, denied,
-      or restricted) and no contacts: the empty state reads "Regards can't see
+      or restricted) and no contacts: the empty state reads "Fondest can't see
       your contacts. Go back and turn on Contacts access to choose people."
 - [ ] Settings → Choose people under Limited access: the limited note
       (`starter.limited-note`) is visible, and VoiceOver reads it.
@@ -84,7 +84,7 @@ These steps belong to the pre-release device pass. They are not merge gates
       Activating it shows the iOS prompt.
 - [ ] Denied: the row is labelled "Contacts access off. Open iOS Settings".
       Activating it opens iOS Settings.
-- [ ] Limited: the row shows "Contacts access limited" and "Regards can read
+- [ ] Limited: the row shows "Contacts access limited" and "Fondest can read
       only the contacts you shared." It has no button.
 - [ ] Restricted: the row shows "Contacts access restricted" and "Contacts
       access is restricted on this iPhone." It has no button.
@@ -106,7 +106,7 @@ so check the label. When the permission state changes while Settings is on
 screen, VoiceOver focus moves to the new status line.
 
 Deny and grant each start from not determined, and iOS asks only once per
-install. Delete and reinstall Regards between the deny steps and the grant
+install. Delete and reinstall Fondest between the deny steps and the grant
 step.
 
 - [ ] Not determined: the row shows "Turn on notifications", which VoiceOver
@@ -115,8 +115,8 @@ step.
 - [ ] Decide the prompt, grant or deny: VoiceOver focus lands on the new status
       line.
 - [ ] Denied: the visible text is "Open iOS Settings" over "Notifications are
-      off for Regards." VoiceOver reads "Notifications off. Open iOS Settings"
-      as a button. Activating it opens Regards' notification settings in iOS
+      off for Fondest." VoiceOver reads "Notifications off. Open iOS Settings"
+      as a button. Activating it opens Fondest's notification settings in iOS
       Settings.
 - [ ] At Dynamic Type `accessibility5`, the denied row wraps without clipping,
       and its button stays tappable.
@@ -126,31 +126,31 @@ step.
       permission. Try again." under the Settings notifications card
       (`settings.notifications.error`), and VoiceOver announces the same text.
       The line clears on the next successful request or a real status change.
-      Recipe: DEBUG build, scheme launch argument `--regards-mock-runtime`, and
-      environment `REGARDS_UI_TEST_NOTIFICATION_STATUS=notDetermined` and
-      `REGARDS_UI_TEST_NOTIFICATION_REQUEST_OUTCOME=fail`. The XCUI test
+      Recipe: DEBUG build, scheme launch argument `--fondest-mock-runtime`, and
+      environment `FONDEST_UI_TEST_NOTIFICATION_STATUS=notDetermined` and
+      `FONDEST_UI_TEST_NOTIFICATION_REQUEST_OUTCOME=fail`. The XCUI test
       `testSettingsNotificationRequestFailureShowsErrorLine` covers the visible
       line. This step checks only what VoiceOver says.
 - [ ] Focus does not jump from a pushed screen (negative check): start from
       the granted state. From Settings, push Transparency. Turn notifications
-      off for Regards in iOS Settings, then return to Regards. The announcement
+      off for Fondest in iOS Settings, then return to Fondest. The announcement
       still plays; only focus must stay put. VoiceOver focus stays on
       Transparency and does not move to the notifications status line. Go back
       to Settings afterwards.
-- [ ] First Settings open after launch (owner ruling 11, [PR #62 comment](https://github.com/consideratesoftware/RegardsMobileApp/pull/62#issuecomment-6175786339)):
+- [ ] First Settings open after launch (owner ruling 11, [PR #62 comment](https://github.com/consideratesoftware/FondestMobileApp/pull/62#issuecomment-6175786339)):
       note whether the notifications row pops in and pushes Privacy and Help
       down. Record the answer in the smoke record. Reserve the row's height only
       if the shift is visible.
 - [ ] Return from iOS Settings after a change: VoiceOver announces the new
       state. This step continues from the denied state that the negative check
-      above leaves behind. Turn notifications on for Regards in iOS Settings,
+      above leaves behind. Turn notifications on for Fondest in iOS Settings,
       then return. The row then
       reads "Notifications on" as text with no button.
 
 ## Paywall and trial-ended banner
 
-Recipe: DEBUG build, launch argument `--regards-mock-runtime`, and environment
-`REGARDS_UI_TEST_ENTITLEMENT` set to `trial`, `ended` or `lifetime`.
+Recipe: DEBUG build, launch argument `--fondest-mock-runtime`, and environment
+`FONDEST_UI_TEST_ENTITLEMENT` set to `trial`, `ended` or `lifetime`.
 
 - [ ] `ended`: on every tab, VoiceOver reaches the banner first and hears
       "Your free trial has ended. Reminders keep working. Unlock to make
@@ -173,13 +173,13 @@ Run this on a physical device with VoiceOver on. The audit excludes
 `.elementDetection` for the failure alert, so the device check decides whether
 its title, message and OK button are announced (see `accessibility.md`).
 
-Precondition: a Debug build on the device, with `--regards-mock-runtime` in the
+Precondition: a Debug build on the device, with `--fondest-mock-runtime` in the
 scheme's Arguments Passed On Launch. This loads the mock seed cast, with its
 clock frozen at 19 April 2026, 14:00 in Asia/Kolkata, so the rows below stay the
 same on any day. Overdue includes 4 rows: Leia (WhatsApp), Padmé (call), Luke
 (Signal) and Lando (text). The mock numbers are fictional, so a failure alert is
 the expected result for calling and texting them on a real device; use a real
-contact for the success steps. Without a `REGARDS_UI_TEST_DEEP_LINKS` value
+contact for the success steps. Without a `FONDEST_UI_TEST_DEEP_LINKS` value
 the app opens the real links. On a production build, use a tracked contact past
 its cadence for Overdue, and one inside the Upcoming horizon for Upcoming. The
 Result line in `TESTFLIGHT_PLAN.md` is public: it records the outcome only,
@@ -189,7 +189,7 @@ never a real contact's name.
       For Lando it reads "Double-tap to text Lando Calrissian. Counts as caught
       up."
 - [ ] Activate a row for a contact whose channel works. iOS switches to the
-      app. Return to Regards: the row is gone from Overdue.
+      app. Return to Fondest: the row is gone from Overdue.
 - [ ] Activate a row whose channel cannot open (for example Discord with Discord
       not installed). VoiceOver announces the title ("Couldn't open Discord with
       ..."), then the message ("... Nothing was logged."), then OK. Check each

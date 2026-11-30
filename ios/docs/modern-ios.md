@@ -1,6 +1,6 @@
-# Regards iOS platform adoption
+# Fondest iOS platform adoption
 
-This file records which current Apple platform features Regards adopts, where
+This file records which current Apple platform features Fondest adopts, where
 they appear, and what happens on the iOS 17 minimum target. It prevents
 “modernization” from becoming an unbounded visual rewrite or an accidental
 dependency on beta tooling.
@@ -27,22 +27,22 @@ Apple references:
 
 ## Adoption matrix
 
-| Capability | First used | Regards implementation | Earlier-system behavior |
+| Capability | First used | Fondest implementation | Earlier-system behavior |
 |---|---:|---|---|
 | Native navigation titles and `ContentUnavailableView` | iOS 17 | Overdue, Upcoming, and Contacts use system hierarchy and empty/search states | Baseline; no fallback needed |
 | Selection sensory feedback | iOS 17 | One feedback event when the Overdue/Upcoming route changes | Baseline; follows system haptic settings |
-| Value-based `Tab` composition | iOS 18 | Typed `RegardsTab` selection and one root per destination | Legacy tagged `TabView` on iOS 17 |
+| Value-based `Tab` composition | iOS 18 | Typed `FondestTab` selection and one root per destination | Legacy tagged `TabView` on iOS 17 |
 | Search-role tab | iOS 18 | Contacts owns `.searchable`; the system promotes it as the dedicated search destination | Contacts remains a normal tab with embedded system search |
 | Adaptive sidebar tabs | iOS 18 | `.sidebarAdaptable` lets the same roots become an iPad sidebar | Standard tab bar on iOS 17 |
 | Matched zoom navigation | iOS 18 | Contact rows are stable transition sources; Contact Detail is the destination | Standard navigation push on iOS 17; also used whenever Reduce Motion is on |
-| Liquid Glass | iOS 26 | Only the selected Overdue/Upcoming route surface receives an interactive tinted glass effect | Existing opaque Regards surface |
+| Liquid Glass | iOS 26 | Only the selected Overdue/Upcoming route surface receives an interactive tinted glass effect | Existing opaque Fondest surface |
 | Scroll-aware tab minimization | iOS 26 | The tab bar minimizes on downward list scroll | Persistent tab bar |
-| App Shortcut with immediate foreground mode | iOS 26 | “Open [section] in Regards” opens the app, resets that tab to its root, and submits a typed request to the shared router | No registered shortcut; the full in-app navigation remains |
+| App Shortcut with immediate foreground mode | iOS 26 | “Open [section] in Fondest” opens the app, resets that tab to its root, and submits a typed request to the shared router | No registered shortcut; the full in-app navigation remains |
 
 ## Boundaries
 
 Liquid Glass belongs to the functional control layer and system navigation
-chrome. Regards content cards stay opaque and readable; glass is not a generic
+chrome. Fondest content cards stay opaque and readable; glass is not a generic
 background material.
 
 The App Shortcut exposes only the four top-level section names. It does not

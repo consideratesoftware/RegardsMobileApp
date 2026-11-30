@@ -1,6 +1,6 @@
 # TestFlight execution plan
 
-This file is the durable control plane for taking Regards from `main` to
+This file is the durable control plane for taking Fondest from `main` to
 TestFlight. `ARCHITECTURE.md` remains the product and technical source of truth.
 This file replaces only the stale calendar dates and overloaded PR numbers in
 §14 with stable work IDs, live state, and a restart protocol.
@@ -52,8 +52,8 @@ never pick up Android work.
 - Copyright owner: repository, product, and App Store references use
   `Considerate Software LLC`; the PolyForm Noncommercial terms are unchanged.
 
-- Owner rulings, 2026-10-11 ([PR #58 comment](https://github.com/consideratesoftware/RegardsMobileApp/pull/58#issuecomment-6113801644)):
-  - `TF-05` and `TF-06` run in parallel despite sharing the `RegardsApp`,
+- Owner rulings, 2026-10-11 ([PR #58 comment](https://github.com/consideratesoftware/FondestMobileApp/pull/58#issuecomment-6113801644)):
+  - `TF-05` and `TF-06` run in parallel despite sharing the `FondestApp`,
     generated-project, and execution-docs locks. The second to merge rebases
     and regates.
   - `R55` moves to `TF-07`.
@@ -63,9 +63,9 @@ never pick up Android work.
   - `TF-05` rulings (extra repair rounds on slices 1 and 3; silent discard of
     unsaved editor edits; the Overdue footer's time removed, with nothing
     computed in its place): recorded in the TF-05 PR's first comment
-    (https://github.com/consideratesoftware/RegardsMobileApp/pull/63#issuecomment-6170431309;
+    (https://github.com/consideratesoftware/FondestMobileApp/pull/63#issuecomment-6170431309;
     owner rulings 2, 3, 5, and 6).
-- Owner decisions (rulings 4 to 6, [rulings comment](https://github.com/consideratesoftware/RegardsMobileApp/pull/62#issuecomment-6138950217)): keep the Settings row's copy permission-only until TF-07 schedules reminders; the Snooze action label is "Snooze 1 week"; ship the Settings row in TF-06. The first TestFlight build waits for TF-08 and TF-11 (Internal TestFlight gate, Current checkpoint).
+- Owner decisions (rulings 4 to 6, [rulings comment](https://github.com/consideratesoftware/FondestMobileApp/pull/62#issuecomment-6138950217)): keep the Settings row's copy permission-only until TF-07 schedules reminders; the Snooze action label is "Snooze 1 week"; ship the Settings row in TF-06. The first TestFlight build waits for TF-08 and TF-11 (Internal TestFlight gate, Current checkpoint).
 - History: the PR that carries each closed item's evidence.
   - TF-02: PR #44 (merged as `b10f9ac`) and PR #45 (merged as `ee601a5`). The
     physical-device acceptance, including the
@@ -74,7 +74,7 @@ never pick up Android work.
     ee601a5:TESTFLIGHT_PLAN.md`).
   - TF-03: code merged in PR #48 (merged as `6886be3` on 2026-08-11). PR
     #48's description records a corruption-banner VoiceOver check run
-    against `--regards-mock-runtime`, with no iOS version or findings line,
+    against `--fondest-mock-runtime`, with no iOS version or findings line,
     so it does not meet `accessibility-smoke.md`'s contract; a recorded
     corruption-banner VoiceOver smoke is step 7 of the acceptance run (see
     `Owner gates`).
@@ -103,7 +103,7 @@ Every fresh or scheduled agent run follows this order:
 4. If any open pull request carries a `TF-##` marker, resume it before taking
    new work, even when the checkout is on `main` or another branch. Safely
    check out its branch when needed, address review findings, repair CI, run
-   the Regards multi-agent review, and merge only when every required check is
+   the Fondest multi-agent review, and merge only when every required check is
    green and no blocker remains. Follow the dependency order in `Current
    checkpoint`. All of `TF-01`'s slices are merged: GitHub PRs #23, #37, #24,
    #39, and #42. Start no additional work while any TF branch, worktree, or
@@ -202,17 +202,17 @@ numbers.
 | TF-01 | DONE | TF-00 | Truth, platform modernization, and hygiene pass: complete the remaining mock-state, stable-identity, dead-asset, and preservation-safe cleanup work; the completed platform, CI, package, and documentation slices agree with the repository | dedicated modernization slice in GitHub PR #24; PR18–PR19; R13 escape route, R16, R19–R22, R27–R34, R40, R42–R43 |
 | TF-02 | DONE | TF-01 | Production DB v2, shared repository contracts, real environment at launch, resumable first import, and a basic onboarding gate; fresh simulator install reaches populated tabs. Includes flipping the boot path from `AppRuntime.makeMock` to `makeProduction`, the remaining half of R9a | PR20; R9a, R23, R39 |
 | TF-03 | OWNER | TF-02 | Contacts reconciliation on launch/foreground/change, archive safety, limited-authorization handling, per-row import tolerance, corruption-aware All Contacts reads, and an off-cooperative-pool 5k synthetic path. Deferred to the pre-release device pass, not blocking (owner ruling 8, 2026-10-28). | PR21; R25, R35, R50 |
-| TF-04 | DONE | TF-02 | Caught up, Snooze, and Log other persist from every surface they appear on (Contact Detail: all three, as buttons; Overdue: Caught up and Snooze as native `List`/`.swipeActions`, swipe right and left; Upcoming: Caught up only, cadence rows only, swipe right; neither list screen has a Log-other row action, and Upcoming ships no Snooze action; tapping a list row previews the channel action pending TF-08; both screens migrated from `ScrollView`/`RegardsCard` per-row buttons to `List` in round 12, which R52 records); Snooze via a narrow `SchedulingPass` DB-only stub (single cadence `ScheduledReminder` write, no window/engine/reconciliation — PR25 absorbs it); live lists update via `ContactRepository.observeTracked()`; interaction, action, and mock/GRDB parity tests pass | PR22; R11, R24, R34, R36, R46, R52 |
+| TF-04 | DONE | TF-02 | Caught up, Snooze, and Log other persist from every surface they appear on (Contact Detail: all three, as buttons; Overdue: Caught up and Snooze as native `List`/`.swipeActions`, swipe right and left; Upcoming: Caught up only, cadence rows only, swipe right; neither list screen has a Log-other row action, and Upcoming ships no Snooze action; tapping a list row previews the channel action pending TF-08; both screens migrated from `ScrollView`/`FondestCard` per-row buttons to `List` in round 12, which R52 records); Snooze via a narrow `SchedulingPass` DB-only stub (single cadence `ScheduledReminder` write, no window/engine/reconciliation — PR25 absorbs it); live lists update via `ContactRepository.observeTracked()`; interaction, action, and mock/GRDB parity tests pass | PR22; R11, R24, R34, R36, R46, R52 |
 | TF-05 | DONE | TF-04 | Reminder-window editor persists valid global/per-contact windows and visibly reshapes lists; zero-capacity saves fail clearly; the editor never changes a timezone: the global editor writes back the one it loaded and a per-contact override copies the global window's (`saveNeverChangesTimezone`, the R55 ruling of 2026-10-11) | PR23; R4, R9; PR #63 (`a887ece`, 2026-10-15) |
 | TF-06 | DONE | TF-04 | Local notification adapter, permission UI, categories, actions, and deterministic adapter tests. **Hard gate (owner ruling 2026-08-22): must not ship notification *scheduling* until R57 is resolved.** `SchedulingPass.snooze` writes a raw `now + 7d` with no `nextAllowedSlot` call, so a snoozed reminder's `scheduledFor` can sit outside the user's declared window. That is only a wrong displayed date today; the moment this lane wires real notifications it becomes a reminder that actually fires outside the window — the one promise §9 calls unbreakable. R57's fix is owned by TF-07, which is queued *after* this lane, so the ordering has to be enforced here rather than assumed. R57 is resolved by TF-07e slice 4 | PR24; R11, R57 |
-| TF-07 | DONE | TF-04, TF-05, TF-06 (TF-03: device acceptance deferred, owner ruling 8) | SchedulingPass is the sole idempotent reminder writer; reconciliation, batching, occasions, no-double-up, orphan sweep (due rows fired, future rows cancelled), and reactive Upcoming are proved. Also owns (owner rulings 2026-10-11, [PR #58 comment](https://github.com/consideratesoftware/RegardsMobileApp/pull/58#issuecomment-6113801644)): R55, and TF-06's on-device exit checks (a local notification fires at a window boundary; its Caught up and Snooze actions round-trip), run in the airplane-mode device test. TF-06 handoff (R57): restore TF-06's request builder and its tests from `fec13d7`, add `schedule`, `cancel`, and `pendingRequests` reading `now` once per request, add `willPresent`, and delete `NotificationSchedulingGateTests` (deleted in slice 3, TF-07e3; slice 4 deleted `NotificationCallerGateTests`). R57 is resolved by slice 4. Also narrows a gap that PR #64 review (pr-correctness) found: a notification Caught up for a contact that becomes untracked between the handler's eligibility fetch and the write still logs an interaction, because `InteractionLogging.markCaughtUp` checks only `isActive`. TF-07 slice (d) moves the notification path's eligibility check, `isCadenceEligible`, onto the read the interaction writes use, inside the pass's lock. The gap is narrowed to the `isActive` window, not closed: a Contacts write between that read and the append can still log one interaction (owner ruling, 2026-10-31). Closing it needs a conditional write in `Repositories.swift`, which is TF-11's lock. TF-07 ships as 7 PRs: (a) engine, (b) schema v3 and observation, (c) pass core, (d) interaction consolidation, (e) OS scheduling (resolves R57), (f) reactive lists, (g) labels, badge and device acceptance. (a) merged as PR #66 (`0b784d7`, 2026-10-28); (b) merged as PR #65 (`a09138d`, 2026-10-17); (c) merged as PR #67 (`55c3d16`, merged 2026-10-30 (Pacific)); (d) merged as PR #70 (`05f0b5e`). (e) ships as slices 1 to 4. Slices 1 and 2 merged as PR #73 (`99b61aa`). Slice 3, the adapter on `claude/tf-07e3-adapter`, merged as PR #71 (`31291fb`), and slice 4 (`claude/tf-07e4-os-scheduling`) wires the pass to the OS. Slice 4 pins the 4 R57 item 6 cases (cadence joining the slot in progress, same-day-late occasion, future request whose add lands after its slot start, and a pending row already due at run start, which gets no request even when its slot has ended) in `SchedulingPassNotificationTests` and keeps triggered fire dates on whole seconds. `mockLaunchSchedulesThroughTheDebugFake` covers the DEBUG fake's pending set. Retry ruling (§9a): an immediate delivery is tried only by the run that wrote its row fired, also when a later step throws, and never by a later run. Permission ruling (§9 triggers): the pass never reads the authorization status, and a grant in the Settings row runs `runFull()`. The two other §9a residuals, a row that comes due while the orphan sweep is skipped (marked `fired` at the first sweep after the skip) and a double failure on a cleared fired row (one extra notification, §9a exception 1), are tracked here too. Slice 4 carries `stampedFiredRowGetsNoRequest`: its immediate-delivery set excludes a row already fired at the same `scheduledFor`, so a stamp or a NULL-row rewrite does not deliver again. (f) and (g) ship together on `claude/tf-07f-reactive-lists`: (g) adds Contact Detail's Next reminder row, Overdue's Next reminder footer, and the zero-capacity badge on Contact Detail's Reminder window row. Its device checks are in the Pre-release device pass. R68 is closed by v4 (round 12, owner ruling 2026-11-08): a window edit after a cadence delivery, then a clock set back before `overdueAt`, no longer re-arms the fired row. R69 is narrowed (round 12): the recorded rollover case is closed, and an occasion whose next-year row a later run cancelled re-arms once after the contact returns and the clock is set back to that day or earlier. TF-07f fixed that case (owner answer, 2026-11-09, PR #73 comment 6749742961): the snapshot carries cancelled occasion rows so the carried fire time survives an untrack, the screens still show no cancelled row, and `cancelledNextYearOccasionRowDoesNotReArmAfterARollback` replaces the re-arm pin. Slice 4 fixed the 25-hour-day stamp gap (§9 "Notification fired", `lengthenedOneDayCadenceAfterAFallBackDayIsStampedNotReDerived`, PR #73 comment 6749743763) and checks that a forward clock jump delivers a pending occasion request (`forwardClockJumpLeavesTheOccasionRequestToFire`, owner answer, 2026-11-09). PR30's given-name column is v8, after PR #73's v4, TF-08's v5, TF-09's v6 and TF-10's v7. TF-07f builds Overdue and Upcoming from the `observeSchedule` snapshot, never from `fetchAllPending()` (`corruptPendingRowKeepsOtherSnoozesAndOccasions`), and keeps a same-day occasion in Upcoming after it fires until its day ends (`firedSameDayOccasionStaysUntilItsDayEnds`, the Life Day row in the ScreensAccessibilityTests Upcoming audit). Done. Owner decisions of 2026-10-29 on PR #67 (https://github.com/consideratesoftware/RegardsMobileApp/pull/67#issuecomment-6512378819): (a) a Save busy cue ships in this PR, approved as the text "Saving…", dimmed; (b) when the pass after a save fails, the editor shows "Saved, but reminders couldn't update. They'll refresh next time you open Regards.". TF-07f deletes the Overdue and Upcoming `interactions` init parameters and their RegardsApp factory arguments, which TF-07d left unused. Done. | PR25; R4–R6, R10–R11, R24, R55, R57, R59, R60, R66, R68, R69 |
+| TF-07 | DONE | TF-04, TF-05, TF-06 (TF-03: device acceptance deferred, owner ruling 8) | SchedulingPass is the sole idempotent reminder writer; reconciliation, batching, occasions, no-double-up, orphan sweep (due rows fired, future rows cancelled), and reactive Upcoming are proved. Also owns (owner rulings 2026-10-11, [PR #58 comment](https://github.com/consideratesoftware/FondestMobileApp/pull/58#issuecomment-6113801644)): R55, and TF-06's on-device exit checks (a local notification fires at a window boundary; its Caught up and Snooze actions round-trip), run in the airplane-mode device test. TF-06 handoff (R57): restore TF-06's request builder and its tests from `fec13d7`, add `schedule`, `cancel`, and `pendingRequests` reading `now` once per request, add `willPresent`, and delete `NotificationSchedulingGateTests` (deleted in slice 3, TF-07e3; slice 4 deleted `NotificationCallerGateTests`). R57 is resolved by slice 4. Also narrows a gap that PR #64 review (pr-correctness) found: a notification Caught up for a contact that becomes untracked between the handler's eligibility fetch and the write still logs an interaction, because `InteractionLogging.markCaughtUp` checks only `isActive`. TF-07 slice (d) moves the notification path's eligibility check, `isCadenceEligible`, onto the read the interaction writes use, inside the pass's lock. The gap is narrowed to the `isActive` window, not closed: a Contacts write between that read and the append can still log one interaction (owner ruling, 2026-10-31). Closing it needs a conditional write in `Repositories.swift`, which is TF-11's lock. TF-07 ships as 7 PRs: (a) engine, (b) schema v3 and observation, (c) pass core, (d) interaction consolidation, (e) OS scheduling (resolves R57), (f) reactive lists, (g) labels, badge and device acceptance. (a) merged as PR #66 (`0b784d7`, 2026-10-28); (b) merged as PR #65 (`a09138d`, 2026-10-17); (c) merged as PR #67 (`55c3d16`, merged 2026-10-30 (Pacific)); (d) merged as PR #70 (`05f0b5e`). (e) ships as slices 1 to 4. Slices 1 and 2 merged as PR #73 (`99b61aa`). Slice 3, the adapter on `claude/tf-07e3-adapter`, merged as PR #71 (`31291fb`), and slice 4 (`claude/tf-07e4-os-scheduling`) wires the pass to the OS. Slice 4 pins the 4 R57 item 6 cases (cadence joining the slot in progress, same-day-late occasion, future request whose add lands after its slot start, and a pending row already due at run start, which gets no request even when its slot has ended) in `SchedulingPassNotificationTests` and keeps triggered fire dates on whole seconds. `mockLaunchSchedulesThroughTheDebugFake` covers the DEBUG fake's pending set. Retry ruling (§9a): an immediate delivery is tried only by the run that wrote its row fired, also when a later step throws, and never by a later run. Permission ruling (§9 triggers): the pass never reads the authorization status, and a grant in the Settings row runs `runFull()`. The two other §9a residuals, a row that comes due while the orphan sweep is skipped (marked `fired` at the first sweep after the skip) and a double failure on a cleared fired row (one extra notification, §9a exception 1), are tracked here too. Slice 4 carries `stampedFiredRowGetsNoRequest`: its immediate-delivery set excludes a row already fired at the same `scheduledFor`, so a stamp or a NULL-row rewrite does not deliver again. (f) and (g) ship together on `claude/tf-07f-reactive-lists`: (g) adds Contact Detail's Next reminder row, Overdue's Next reminder footer, and the zero-capacity badge on Contact Detail's Reminder window row. Its device checks are in the Pre-release device pass. R68 is closed by v4 (round 12, owner ruling 2026-11-08): a window edit after a cadence delivery, then a clock set back before `overdueAt`, no longer re-arms the fired row. R69 is narrowed (round 12): the recorded rollover case is closed, and an occasion whose next-year row a later run cancelled re-arms once after the contact returns and the clock is set back to that day or earlier. TF-07f fixed that case (owner answer, 2026-11-09, PR #73 comment 6749742961): the snapshot carries cancelled occasion rows so the carried fire time survives an untrack, the screens still show no cancelled row, and `cancelledNextYearOccasionRowDoesNotReArmAfterARollback` replaces the re-arm pin. Slice 4 fixed the 25-hour-day stamp gap (§9 "Notification fired", `lengthenedOneDayCadenceAfterAFallBackDayIsStampedNotReDerived`, PR #73 comment 6749743763) and checks that a forward clock jump delivers a pending occasion request (`forwardClockJumpLeavesTheOccasionRequestToFire`, owner answer, 2026-11-09). PR30's given-name column is v8, after PR #73's v4, TF-08's v5, TF-09's v6 and TF-10's v7. TF-07f builds Overdue and Upcoming from the `observeSchedule` snapshot, never from `fetchAllPending()` (`corruptPendingRowKeepsOtherSnoozesAndOccasions`), and keeps a same-day occasion in Upcoming after it fires until its day ends (`firedSameDayOccasionStaysUntilItsDayEnds`, the Life Day row in the ScreensAccessibilityTests Upcoming audit). Done. Owner decisions of 2026-10-29 on PR #67 (https://github.com/consideratesoftware/FondestMobileApp/pull/67#issuecomment-6512378819): (a) a Save busy cue ships in this PR, approved as the text "Saving…", dimmed; (b) when the pass after a save fails, the editor shows "Saved, but reminders couldn't update. They'll refresh next time you open Fondest.". TF-07f deletes the Overdue and Upcoming `interactions` init parameters and their FondestApp factory arguments, which TF-07d left unused. Done. | PR25; R4–R6, R10–R11, R24, R55, R57, R59, R60, R66, R68, R69 |
 | TF-08 | DONE | TF-07 | Channel and notification deep-link execution works on every surface; Discord scheme is minimal; a global default channel (`.sms`) is settable in Settings and drives importer-derived per-contact preferreds; interaction logging and routing tests pass | PR26; R11, R37, R58 |
 | TF-09 | DONE | TF-08, TF-11 | Real Edit Contact form with dirty-field partial write-back, denial/error states, re-fetch, safe navigation, purpose string, and audit coverage. Any tracking or cadence write calls `scheduler.run(for:)` for the affected contacts. On `claude/tf-09-edit-contact`: the form edits names, phones and emails and closes R13, the PR27 half of R17, R51 and R58's per-contact half. R64 (tracked-since anchor) moves to backlog after TF-10. Device checks are in the Pre-release device pass. | PR27; R13, R16–R17, R51, R58 |
 | TF-10 | DONE | TF-08, TF-11 | Virtual merge, unmerge, skip, manual link, full-handle detection, grouped reminders/lists, persistence, and audits. Built in 4 slices on `claude/tf-10-virtual-merge`: schema v7 and group writes, group collapse in the pass, lists and Contact Detail, and the Merge Duplicates screen. Device checks are in the Pre-release device pass. Group collapse in the scheduling pass (one cadence reminder per group, member-max interaction) is part of this item, moved from TF-07 by owner ruling 6 (2026-10-28). Carry-forward from TF-07e (tech lead, 2026-11-03): a group member's caught-up must also clear the group's row, which sits under the primary's id, and the invariant holds for groups: a fired cadence row was written after the contact's last recorded interaction, so recordInteraction for a group member must clear the group's row (under the primary's id) too. | PR28; R11–R12, R24 |
 | TF-11 | DONE | TF-06 | Onboarding: concept, Contacts step, starter picker (onboarding and Settings), limited path, relaunch resume, and the Settings Contacts access row. **PR29 slices 1 to 4 are merged as PR #68 (`a301d83`).** TF-03 is no longer a dependency (owner ruling of 2026-10-28, device deferral). Slice 5 (notification ask, a conditional fourth step) ships on `claude/tf-11-notification-ask`. Settings starter saves call `scheduler.run(for:)` for each changed contact, and onboarding starters are covered by the `runFull()` at completion: wired in PR #68 after TF-07c (tech-lead ruling, 2026-10-28). Device checks: Pre-release device pass. | PR29; R11, R14 (R14 closed by slice 5) |
 | TF-12 | DONE | TF-09, TF-10 | Read-only EventKit occasions merge with Contacts precedence; revocation degrades safely; purpose string and tests are complete. Built in 4 slices on `claude/tf-12-calendar-occasions`: group occasions under the face, schema v8 `Contact.givenName` and first-name copy, Contacts and Calendar sources with `OccasionStore`, and the Settings Calendar row with the onboarding Calendar step. | PR30; R17, R66 |
 | TF-13 | READY | TF-12 | Widget target and App Group migration preserve the DB; read-only small/medium/lock widgets refresh from SchedulingPass | PR31 |
-| TF-14 | DONE | TF-02, TF-11 | StoreKit trial/lifetime entitlement, paywall, soft lock, tips, restore, and StoreKitTest suite pass without eroding no-network app code. Ships on `claude/tf-14-storekit` in 3 slices: billing core, paywall and Settings cards, soft lock. Part 2 makes the lock read-only: every write control and notification Caught up or Snooze opens the paywall; reminders keep firing (`testLockedOverdueCaughtUpOpensPaywall`). App Store Connect products and the sandbox checks wait for the owner and the pre-release device pass. Follow-ups on `claude/tf-14-followups`: a Debug build has no billing unless `REGARDS_BILLING=storekit` (set by the Regards scheme's run action), and the global window editor and the Settings starter picker check the lock on Save. | PR32 |
+| TF-14 | DONE | TF-02, TF-11 | StoreKit trial/lifetime entitlement, paywall, soft lock, tips, restore, and StoreKitTest suite pass without eroding no-network app code. Ships on `claude/tf-14-storekit` in 3 slices: billing core, paywall and Settings cards, soft lock. Part 2 makes the lock read-only: every write control and notification Caught up or Snooze opens the paywall; reminders keep firing (`testLockedOverdueCaughtUpOpensPaywall`). App Store Connect products and the sandbox checks wait for the owner and the pre-release device pass. Follow-ups on `claude/tf-14-followups`: a Debug build has no billing unless `FONDEST_BILLING=storekit` (set by the Fondest scheme's run action), and the global window editor and the Settings starter picker check the lock on Save. | PR32 |
 | TF-15 | DONE | TF-11, TF-14 | Settings export/delete/transparency/entitlement surfaces work; JSON covers every table and delete returns to onboarding. The Contact support row and its mail draft are built and tested, and the row stays hidden until the owner supplies a support address (`PublicLinks.supportAddress` is nil). Built in 4 slices on `claude/tf-15-settings-data`. It shipped before `TF-13` because `TF-13` waits for the rename (its App Group and widget identifiers embed the app name). `TF-13` must make Delete everything wipe the App Group container, and reload widgets after a delete or an import. | PR33; R11, R15 |
 | TF-16 | BLOCKED | TF-08, TF-09, TF-15, TF-17 | Full accessibility categories and 5× stress pass, snapshot gate, contrast registry, privacy required-reason entries, category/export keys, and Dynamic Type smoke | PR34; R18, R41, R44 |
 | TF-17 | READY | TF-15 | String Catalog, final copy, and launch polish are complete before snapshot and accessibility baselines freeze | PR35 |
@@ -241,7 +241,7 @@ merges. `TF-05` (PR #63) and `TF-06` (PR #62) both merged on 2026-10-15.
 Treat shared schema/location transitions and high-collision composition as
 locks, not artificial global dependencies. Only one lane may own a schema or
 database-location transition. Coordinate ownership before concurrent edits to
-`AppEnvironment`, `RegardsApp`, repository/migration files, SchedulingPass,
+`AppEnvironment`, `FondestApp`, repository/migration files, SchedulingPass,
 Upcoming/Overdue/Contact Detail, Onboarding/Settings, `project.yml` and its
 generated Xcode project, shared accessibility helpers, or execution docs.
 Simulator-heavy gates run serially unless lanes use distinct simulator clones
@@ -319,7 +319,7 @@ of bounded reviewable slices. The order is fixed; do not overlap them:
    audits and `testAccessibility5AdaptiveContentDoesNotOverlap` pass; strict
    SwiftLint, privacy/domain/Android guards, source-boundary fixtures, review
    parity, workflow YAML, diff checks, and temporary-copy XcodeGen determinism
-   pass. Accessibility Inspector targeted the final Regards process and
+   pass. Accessibility Inspector targeted the final Fondest process and
    reported no warnings; hierarchy traversal confirmed the merged-contact,
    birthday, anniversary, and combined interaction narration. The simulator
    remained at large text with Reduce Motion and Increased Contrast off after
@@ -346,7 +346,7 @@ of bounded reviewable slices. The order is fixed; do not overlap them:
      is absent, cover the cadence row, and cover the text-less row.
    - Duplicate fakes: `BoundaryReminderRepository` and
      `StaticReminderRepository` collapsed into
-     `RegardsTests/Support/RepositoryFakes.swift`
+     `FondestTests/Support/RepositoryFakes.swift`
      (`StubContactRepository`/`StubReminderRepository`, each with a `failing()`
      variant), reused by both files.
    - Coverage holes: a zero-capacity window drops cadence rows but keeps
@@ -536,7 +536,7 @@ Owner ruling 8 (2026-10-28): every device-only check is deferred to this one pas
 
 - TF-03 acceptance (OWNER, deferred to the pre-release device pass, not blocking). The owner runs these steps on a physical iPhone,
   using a production build from `main` at `6c0d633` or later. Steps 1-6 use
-  no `--regards-mock-runtime` and no `REGARDS_UI_TEST_*` flag; step 7 needs
+  no `--fondest-mock-runtime` and no `FONDEST_UI_TEST_*` flag; step 7 needs
   both. Full Contacts access is required (`.authorized`). Limited Access
   never archives, so the delete steps prove nothing under Limited Access.
   The 5k off-pool half of R25 is already proven by the synthetic regression
@@ -545,21 +545,21 @@ Owner ruling 8 (2026-10-28): every device-only check is deferred to this one pas
 
   1. Complete onboarding with full Contacts access. Use two test contacts in
      the system Contacts app: Contact A to rename and Contact B to delete.
-  2. Rename Contact A in the Contacts app. Foreground Regards. Confirm All
+  2. Rename Contact A in the Contacts app. Foreground Fondest. Confirm All
      Contacts shows the new name.
-  3. Delete Contact B in the Contacts app. Foreground Regards and note the
+  3. Delete Contact B in the Contacts app. Foreground Fondest and note the
      time. Confirm Contact B is still in All Contacts. The first miss is
      recorded but not archived yet.
   4. Between 2 and 3 minutes after step 3, force-quit and relaunch
-     Regards, and note the time. Confirm Contact B is still in All Contacts.
+     Fondest, and note the time. Confirm Contact B is still in All Contacts.
   5. Between 5 and 6 minutes after step 3, and so less than 5 minutes after
-     step 4, foreground Regards. Confirm Contact B is gone from All Contacts.
+     step 4, foreground Fondest. Confirm Contact B is gone from All Contacts.
      Both bounds matter. If the relaunch had lost the debounce state, the
      launch pass at step 4 would record the miss again, and Contact B could
      not archive until 5 minutes after step 4, which is after this window.
      `AppLaunchArchivePersistenceTests.archiveDebounceStateSurvivesRelaunch`
      proves the same in unit form.
-  6. Re-add Contact B in the Contacts app. Foreground Regards. Confirm a
+  6. Re-add Contact B in the Contacts app. Foreground Fondest. Confirm a
      Contact B row is back in All Contacts. A re-added contact gets a new
      system identifier, so it imports as a new row; that is expected.
      Un-archiving a row whose identifier reappears (the PR21 "un-archive"
@@ -573,10 +573,10 @@ Owner ruling 8 (2026-10-28): every device-only check is deferred to this one pas
   `deleteThenReAddLandsAsNewRowKeepingArchivedHistory`, both from PR #48).
 
   7. Corruption banner VoiceOver smoke. A corrupt row can't be produced on
-     demand in a production build; the `REGARDS_UI_TEST_SEED_CORRUPT_ROW`
+     demand in a production build; the `FONDEST_UI_TEST_SEED_CORRUPT_ROW`
      fixture works only under the Debug mock runtime. So for this step
-     only, launch a Debug build of the same sha with `--regards-mock-runtime`
-     and `REGARDS_UI_TEST_SEED_CORRUPT_ROW=1`, run the corruption-banner item
+     only, launch a Debug build of the same sha with `--fondest-mock-runtime`
+     and `FONDEST_UI_TEST_SEED_CORRUPT_ROW=1`, run the corruption-banner item
      in `ios/docs/accessibility-smoke.md` with VoiceOver on, and record it in
      that file's Reporting format, including the iOS version and a Findings
      line.
@@ -590,7 +590,7 @@ Owner ruling 8 (2026-10-28): every device-only check is deferred to this one pas
 - PR #64, Contact Detail "Snooze 1 week" label, checked by eye on a device.
   Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
 - TF-07g airplane-mode device run, moved here from TF-06's on-device exit checks (owner ruling of 2026-10-11, recorded in the TF-07 row). 5 steps, one Result line.
-  Setup: a physical iPhone with a build that includes TF-07g, notifications allowed for Regards, airplane mode on and Wi-Fi off. Pick 4 contacts, A to D, that Regards imported more than 7 days ago and that have no logged interaction, so each one is overdue the moment it is tracked. Use contacts the TF-07e3 checks did not use. In Settings > Choose people, untrack everyone else. Track each contact only at the step that names it, at Weekly. Untrack through Settings, never by deleting the contact in Contacts. Open a contact's Contact Detail from the Contacts tab.
+  Setup: a physical iPhone with a build that includes TF-07g, notifications allowed for Fondest, airplane mode on and Wi-Fi off. Pick 4 contacts, A to D, that Fondest imported more than 7 days ago and that have no logged interaction, so each one is overdue the moment it is tracked. Use contacts the TF-07e3 checks did not use. In Settings > Choose people, untrack everyone else. Track each contact only at the step that names it, at Weekly. Untrack through Settings, never by deleting the contact in Contacts. Open a contact's Contact Detail from the Contacts tab.
   1. Digest at window open: set the global window to every day, starting 5 minutes ahead. Then track A and B, and lock the phone. Pass: one "A and B are overdue." at the start. Fail: none, two, or a single-contact one.
   2. Single notification at a window boundary: move the window start 5 minutes ahead. Then track C, and lock the phone. Pass: one "Time to catch up with C." at the start. Fail: none, two, or one that names A or B.
   3. Caught up round trip: on C's notification from step 2, choose Caught up. Pass: C leaves Overdue, C's Last talked reads today, and C's Next reminder reads a time about 7 days out, inside the window.
@@ -604,11 +604,11 @@ Owner ruling 8 (2026-10-28): every device-only check is deferred to this one pas
   3. Snooze return: snooze from Overdue and from Contact Detail. Overdue and Upcoming agree on when a snooze outside window hours lapses.
   A cadence under 1 day has no device check: no device fixture can produce a 0-day cadence. `AllContactsViewModel.cadenceSegment` is covered by `allContactsRowOmitsTheSegmentWithoutAWorkableCadence` and `allContactsRowShowsThePositiveCadence`.
   Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
-- TF-09 (Edit Contact write-back). On a production build with full Contacts access: (1) edit a contact's first phone in Regards and Save, then open the Contacts app and see the new number; (2) the contact's second phone, its labels and its note in the Contacts app are unchanged; (3) turn Contacts access off in Settings, open Edit, and see the access-off copy with Open Settings; (4) VoiceOver reads each field's label and value, and Cancel, Discard and Keep editing.
+- TF-09 (Edit Contact write-back). On a production build with full Contacts access: (1) edit a contact's first phone in Fondest and Save, then open the Contacts app and see the new number; (2) the contact's second phone, its labels and its note in the Contacts app are unchanged; (3) turn Contacts access off in Settings, open Edit, and see the access-off copy with Open Settings; (4) VoiceOver reads each field's label and value, and Cancel, Discard and Keep editing.
   Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
 - TF-10 (Merge Duplicates). With VoiceOver on, on the duplicate fixture or 2 real cards that share a phone: merge a suggestion, unmerge it from the Merged section, skip a suggestion, and link 2 cards from the Link two contacts sheet. Each control reads its label and hint, and each result is announced.
   Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
-- TF-12 (Calendar birthdays). On a production build with full Contacts access, add an all-day yearly event titled "<a contact's full name>'s birthday" in the Calendar app for a contact with no Contacts birthday. In Regards, grant access from Settings → Add birthdays from Calendar, then open Upcoming without relaunching: the birthday shows. This checks that the `EKEventStore` made before the grant reads events after it.
+- TF-12 (Calendar birthdays). On a production build with full Contacts access, add an all-day yearly event titled "<a contact's full name>'s birthday" in the Calendar app for a contact with no Contacts birthday. In Fondest, grant access from Settings → Add birthdays from Calendar, then open Upcoming without relaunching: the birthday shows. This checks that the `EKEventStore` made before the grant reads events after it.
   Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
 - PR #68 (TF-11, PR29 slices 1 to 4). The device steps are in `ios/docs/accessibility-smoke.md`, under "Onboarding steps and starter contacts" and "Settings Contacts access". That file is the one source for the list. Record each step's result in its smoke record.
   Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
@@ -619,22 +619,22 @@ Owner ruling 8 (2026-10-28): every device-only check is deferred to this one pas
 
   - (a) Owner decision, 2026-11-03, recorded on PR #71: the live `schedule(_:)`, `cancel(identifiers:)`, and `pendingRequests()` calls on the real notification center, each checked through what a tester can see. The pass reconciles with `pendingRequests()` after every run, so a tester sees it as one notification, at the current time only.
 
-    Procedure: set the global window to every day, starting 5 minutes ahead. Open Regards, then lock the phone. Pass: one "Time to catch up with <name>." at the window start. Then move the start 10 minutes later and open Regards. Pass: one notification, at the new time only (the pass cancels the old request and adds the new one). Then set a new start 5 minutes ahead and untrack the contact before it. Pass: nothing arrives (cancel). Fail: no notification, two, or one at the old time.
+    Procedure: set the global window to every day, starting 5 minutes ahead. Open Fondest, then lock the phone. Pass: one "Time to catch up with <name>." at the window start. Then move the start 10 minutes later and open Fondest. Pass: one notification, at the new time only (the pass cancels the old request and adds the new one). Then set a new start 5 minutes ahead and untrack the contact before it. Pass: nothing arrives (cancel). Fail: no notification, two, or one at the old time.
 
     Replacing a pending request under the same identifier: the fakes' unit tests pin the fakes (`immediateAddReplacesAPendingRequest`, `futureAddReplacesPendingWithSameIdentifier`). The real center's replace rests on Apple's documented behavior for `UNNotificationRequest` identifiers (a new request with the same identifier replaces the earlier one), and there is no device step for it.
 
     Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
   - (b) EM: R57(2) proxy. A past-dated request delivers at once. The single `Date()` read stays a code-reading check, because a device can't reproduce the race between planning and the add.
-    Procedure: set the window start 10 minutes in the past and open Regards. Reopen it twice. Pass: one notification within seconds, and no second one. Fail: none, or a second.
+    Procedure: set the window start 10 minutes in the past and open Fondest. Reopen it twice. Pass: one notification within seconds, and no second one. Fail: none, or a second.
     Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
-  - (c) EM: a notification that arrives while Regards is in the foreground shows as a banner, in the list, and with sound.
-    Procedure: as (a), with Regards on screen at the window start. Pass: a banner, a Notification Center entry, and sound. Fail: nothing shown.
+  - (c) EM: a notification that arrives while Fondest is in the foreground shows as a banner, in the list, and with sound.
+    Procedure: as (a), with Fondest on screen at the window start. Pass: a banner, a Notification Center entry, and sound. Fail: nothing shown.
     Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
-  - (d) EM: deny notifications for Regards, then grant them in iOS Settings. The next reminder fires. Risk: iOS might drop requests added while notifications are not authorized.
-    Procedure: turn Regards notifications off in iOS Settings, open Regards, and set the start 10 minutes ahead. Turn notifications on in iOS Settings, return to Regards, then lock the phone. Pass: one notification at the start. Fail: none.
+  - (d) EM: deny notifications for Fondest, then grant them in iOS Settings. The next reminder fires. Risk: iOS might drop requests added while notifications are not authorized.
+    Procedure: turn Fondest notifications off in iOS Settings, open Fondest, and set the start 10 minutes ahead. Turn notifications on in iOS Settings, return to Fondest, then lock the phone. Pass: one notification at the start. Fail: none.
     Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
   - (e) EM: no duplicate notification at a slot boundary. Risk: a changed request whose time passes between planning and the add gets no trigger and delivers at once.
-    Procedure: 2 overdue contacts, the start 1 minute ahead. Bring Regards to the foreground 3 times across the start. Pass: exactly one "<A> and <B> are overdue.". Fail: two notifications, or a single-contact one.
+    Procedure: 2 overdue contacts, the start 1 minute ahead. Bring Fondest to the foreground 3 times across the start. Pass: exactly one "<A> and <B> are overdue.". Fail: two notifications, or a single-contact one.
     Result: pending. Date: ___. Device: ___. iOS: ___. Build: ___ (sha ___). Findings: ___.
   - (f) Tech lead, PR #71: with the iPhone's calendar set to Buddhist, a scheduled reminder fires at its scheduled time. Risk: iOS reads the trigger in the device calendar.
     Procedure: iOS Settings > General > Language & Region > Calendar: Buddhist. Repeat the first part of (a) and note the device time zone. Pass: it fires at the start. Fail: a wrong time, or none.
@@ -648,7 +648,7 @@ Standing notes:
 
 - Implementation `0188901` was built, installed, and launched with Xcode 26.6
   on the pinned iOS 26.5 iPhone 17 Pro simulator. Accessibility Inspector was
-  targeted to the running Regards process; its inspection pointer and the
+  targeted to the running Fondest process; its inspection pointer and the
   Simulator accessibility hierarchy supplied the documented VoiceOver
   emulation gate.
 - The traversal reached Overdue, Upcoming, Contacts, Settings, Contact Detail,
@@ -876,7 +876,7 @@ remains for it. What was done, for the record:
 
 1. App `regards-staged-review` (app id `4461672`) created under
    `consideratesoftware`, webhooks disabled, installed on
-   `consideratesoftware/RegardsMobileApp` only.
+   `consideratesoftware/FondestMobileApp` only.
 2. `hosted-review` environment holds variable `REGARDS_REVIEW_APP_CLIENT_ID`
    and secret `REGARDS_REVIEW_APP_PRIVATE_KEY`; the environment is restricted
    to protected branches.

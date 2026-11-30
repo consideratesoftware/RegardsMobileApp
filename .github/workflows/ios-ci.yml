@@ -30,7 +30,7 @@ env:
   # name, so a future rename can't split the two jobs onto different
   # devices.
   SIMULATOR_NAME: "iPhone 17 Pro"
-  SCHEME: Regards
+  SCHEME: Fondest
 
 jobs:
   xcodegen-determinism:
@@ -48,7 +48,7 @@ jobs:
         run: xcodegen generate
       - name: Assert committed xcodeproj matches project.yml
         run: |
-          if ! git diff --exit-code ios/Regards.xcodeproj; then
+          if ! git diff --exit-code ios/Fondest.xcodeproj; then
             echo "::error::The generated project or Package.resolved drifted. Run 'cd ios && xcodegen generate'; if only Package.resolved changed, review and commit the intended dependency resolution."
             exit 1
           fi
@@ -91,7 +91,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild \
-            -project Regards.xcodeproj \
+            -project Fondest.xcodeproj \
             -scheme "$SCHEME" \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
@@ -131,18 +131,18 @@ jobs:
           exit 1
       - name: Test Domain coverage gate fixtures
         run: scripts/tests/domain-coverage-gate-tests.sh
-      - name: Run RegardsTests
+      - name: Run FondestTests
         working-directory: ios
         run: |
           set -o pipefail
           xcodebuild \
-            -project Regards.xcodeproj \
+            -project Fondest.xcodeproj \
             -scheme "$SCHEME" \
             -destination "platform=iOS Simulator,name=$SIMULATOR_NAME,OS=latest" \
             -configuration Debug \
-            -only-testing:RegardsTests \
-            -skip-testing:RegardsTests/ContactsSourceStressTests \
-            -resultBundlePath build/RegardsTests.xcresult \
+            -only-testing:FondestTests \
+            -skip-testing:FondestTests/ContactsSourceStressTests \
+            -resultBundlePath build/FondestTests.xcresult \
             -enableCodeCoverage YES \
             -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGNING_ALLOWED=NO \
@@ -151,13 +151,13 @@ jobs:
             test \
             | xcbeautify --renderer github-actions
       - name: Enforce Domain coverage floor
-        run: scripts/check-domain-coverage.sh ios/build/RegardsTests.xcresult
+        run: scripts/check-domain-coverage.sh ios/build/FondestTests.xcresult
       - name: Upload xcresult
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RegardsTests.xcresult
-          path: ios/build/RegardsTests.xcresult
+          name: FondestTests.xcresult
+          path: ios/build/FondestTests.xcresult
 
   accessibility-audit:
     name: Accessibility audit
@@ -216,17 +216,17 @@ jobs:
         # the 20-minute hang bound.
         timeout-minutes: 20
         run: scripts/prepare-audit-simulator.sh "$SIMULATOR_NAME"
-      - name: Run RegardsAccessibilityTests
+      - name: Run FondestAccessibilityTests
         working-directory: ios
         run: |
           set -o pipefail
           xcodebuild \
-            -project Regards.xcodeproj \
+            -project Fondest.xcodeproj \
             -scheme "$SCHEME" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -configuration Debug \
-            -only-testing:RegardsAccessibilityTests \
-            -resultBundlePath build/RegardsAccessibilityTests.xcresult \
+            -only-testing:FondestAccessibilityTests \
+            -resultBundlePath build/FondestAccessibilityTests.xcresult \
             -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -237,8 +237,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RegardsAccessibilityTests.xcresult
-          path: ios/build/RegardsAccessibilityTests.xcresult
+          name: FondestAccessibilityTests.xcresult
+          path: ios/build/FondestAccessibilityTests.xcresult
 
   # Snapshot tests (swift-snapshot-testing) are deferred out of Phase 0.
   # The broad a11y audits (after each merge to `main`, nightly, and before a

@@ -1,10 +1,10 @@
 {
   "targets": [
     {
-      "name": "Regards.app",
+      "name": "Fondest.app",
       "files": [
         {
-          "path": "/workspace/ios/Regards/Domain/Contact.swift",
+          "path": "/workspace/ios/Fondest/Domain/Contact.swift",
           "coveredLines": 100,
           "executableLines": 100
         }

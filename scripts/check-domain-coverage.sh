@@ -7,11 +7,11 @@ if [[ $# -gt 1 ]]; then
   exit 64
 fi
 
-result_bundle="${1:-ios/build/RegardsTests.xcresult}"
+result_bundle="${1:-ios/build/FondestTests.xcresult}"
 minimum="${DOMAIN_COVERAGE_MIN:-95}"
 script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd "$script_directory/.." && pwd)"
-domain_directory="${DOMAIN_SOURCE_DIRECTORY:-$repository_root/ios/Regards/Domain}"
+domain_directory="${DOMAIN_SOURCE_DIRECTORY:-$repository_root/ios/Fondest/Domain}"
 zero_executable_files="${DOMAIN_COVERAGE_ZERO_LINE_FILES-PriorityTier.swift}"
 
 if [[ ! -e "$result_bundle" ]]; then
@@ -47,13 +47,13 @@ xcrun xccov view --report --json "$result_bundle" | ruby -rjson -e '
   targets = report["targets"]
   fail_gate("Coverage report targets are missing") unless targets.is_a?(Array)
 
-  target = targets.find { |candidate| candidate["name"] == "Regards.app" }
-  fail_gate("Regards.app coverage target is missing") unless target
+  target = targets.find { |candidate| candidate["name"] == "Fondest.app" }
+  fail_gate("Fondest.app coverage target is missing") unless target
 
   target_files = target["files"]
-  fail_gate("Regards.app coverage files are missing") unless target_files.is_a?(Array)
+  fail_gate("Fondest.app coverage files are missing") unless target_files.is_a?(Array)
 
-  domain_marker = "/ios/Regards/Domain/"
+  domain_marker = "/ios/Fondest/Domain/"
   files = target_files.select do |file|
     file.fetch("path", "").include?(domain_marker)
   end

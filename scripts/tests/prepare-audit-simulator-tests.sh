@@ -18,10 +18,10 @@ single_device_udid="11111111-2222-3333-4444-555555555555"
 # Set up the scratch area before any test runs: expect_resolve below needs it
 # for a private stderr file, and the end-to-end section needs it for call
 # logs, fake $GITHUB_ENV files, and the stub xcrun's PATH entry.
-fake_bin="$(mktemp -d "${TMPDIR:-/tmp}/regards-prepare-audit-simulator-bin.XXXXXX")"
+fake_bin="$(mktemp -d "${TMPDIR:-/tmp}/fondest-prepare-audit-simulator-bin.XXXXXX")"
 ln -s "$fixtures_directory/xcrun" "$fake_bin/xcrun"
 
-scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/regards-prepare-audit-simulator-scratch.XXXXXX")"
+scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/fondest-prepare-audit-simulator-scratch.XXXXXX")"
 cleanup() {
   rm -rf -- "$fake_bin" "$scratch_dir"
 }
