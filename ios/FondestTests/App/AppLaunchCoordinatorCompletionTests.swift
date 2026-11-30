@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-11 slice 3: the completion write at the end of the starter step. Shares
 /// the profile fakes and helpers in `AppLaunchCoordinatorRecoveryTests.swift`.

@@ -3,7 +3,7 @@ import SwiftUI
 /// The onboarding steps under `RootView` (TF-11, ARCHITECTURE.md §10.8). The
 /// step comes from `AppLaunchCoordinator.onboardingStep`, which `start()`
 /// derives again on every launch, so a relaunch resumes where the user left
-/// off. Split from RegardsApp.swift to keep that file under the lint length
+/// off. Split from FondestApp.swift to keep that file under the lint length
 /// limit.
 struct OnboardingFlowView: View {
     let launch: AppLaunchCoordinator

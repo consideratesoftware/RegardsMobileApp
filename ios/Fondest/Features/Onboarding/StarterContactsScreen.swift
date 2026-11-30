@@ -16,7 +16,7 @@ struct StarterContactsScreen: View {
     /// picks survive a re-render and a new push starts clean.
     @State private var viewModel: StarterContactsViewModel
     private let showsSkip: Bool
-    /// Under limited Contacts access Regards can read only the contacts the
+    /// Under limited Contacts access Fondest can read only the contacts the
     /// user shared, so the screen says so and where to share more. TF-11's
     /// design has no in-app contact picker for this.
     private let showsLimitedAccessNote: Bool
@@ -63,7 +63,7 @@ struct StarterContactsScreen: View {
                 Color.clear.frame(height: 24)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("screen.starter-contacts")
         .searchable(text: $searchText, prompt: "Search contacts")
@@ -91,25 +91,25 @@ struct StarterContactsScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Who do you want to keep in touch with?")
                 .font(.system(.largeTitle, weight: .bold))
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityAddTraits(.isHeader)
             Text("pick up to 3 to start.")
-                .font(RegardsFont.serifItalic(.title3))
-                .foregroundStyle(RegardsDS.muted)
+                .font(FondestFont.serifItalic(.title3))
+                .foregroundStyle(FondestDS.muted)
             if viewModel.loadState == .loaded {
                 Text(viewModel.countSummary)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                     .padding(.top, 8)
                     .accessibilityIdentifier("starter.count")
             }
             if showsLimitedAccessNote {
                 Text(
-                    "Regards can only see the contacts you shared with it. "
-                    + "To add more people, change Contacts access for Regards in iOS Settings."
+                    "Fondest can only see the contacts you shared with it. "
+                    + "To add more people, change Contacts access for Fondest in iOS Settings."
                 )
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
                 .padding(.top, 6)
                 .accessibilityIdentifier("starter.limited-note")
             }
@@ -131,8 +131,8 @@ struct StarterContactsScreen: View {
             } description: {
                 Text(
                     contactsAccessIsOff
-                        ? "Regards can't see your contacts. Go back and turn on Contacts access to choose people."
-                        : "Regards hasn't imported any contacts yet."
+                        ? "Fondest can't see your contacts. Go back and turn on Contacts access to choose people."
+                        : "Fondest hasn't imported any contacts yet."
                 )
             }
             .frame(maxWidth: .infinity)
@@ -143,7 +143,7 @@ struct StarterContactsScreen: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 24)
         } else {
-            RegardsCard {
+            FondestCard {
                 LazyVStack(spacing: 0) {
                     ForEach(visible) { contact in
                         contactBlock(contact)
@@ -173,18 +173,18 @@ struct StarterContactsScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(contact.displayName)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                     HStack(spacing: 6) {
                         ChannelGlyph(channel: contact.preferredChannel, size: 14)
                         Text(contact.preferredChannel.displayName)
                             .font(.footnote)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                     }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isSelected ? RegardsDS.accentInk : RegardsDS.muted)
+                    .foregroundStyle(isSelected ? FondestDS.accentInk : FondestDS.muted)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
@@ -216,7 +216,7 @@ struct StarterContactsScreen: View {
             }
             .pickerStyle(.menu)
             .disabled(viewModel.isSaving || viewModel.isFinished)
-            .tint(RegardsDS.accentInk)
+            .tint(FondestDS.accentInk)
             .frame(minHeight: 44)
             .accessibilityLabel("How often for \(contact.displayName)")
             .accessibilityIdentifier("starter.cadence.\(contact.displayName)")
@@ -235,7 +235,7 @@ struct StarterContactsScreen: View {
         } actions: {
             Button("Try Again") { Task { await viewModel.load() } }
                 .buttonStyle(.borderedProminent)
-                .tint(RegardsDS.accentInk)
+                .tint(FondestDS.accentInk)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("starter.retry")
         }
@@ -250,7 +250,7 @@ struct StarterContactsScreen: View {
             if let message = viewModel.statusMessage {
                 Text(message)
                     .font(.footnote)
-                    .foregroundStyle(viewModel.statusIsProblem ? RegardsDS.danger : RegardsDS.muted)
+                    .foregroundStyle(viewModel.statusIsProblem ? FondestDS.danger : FondestDS.muted)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("starter.message")
@@ -261,12 +261,12 @@ struct StarterContactsScreen: View {
                 } label: {
                     Text(viewModel.isSaving ? "Saving…" : "Done")
                         .font(.headline)
-                        .foregroundStyle(RegardsDS.background)
+                        .foregroundStyle(FondestDS.background)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .padding(.vertical, 8)
                         .background(
-                            RegardsDS.accentInk.opacity(viewModel.canSave ? 1 : 0.4),
+                            FondestDS.accentInk.opacity(viewModel.canSave ? 1 : 0.4),
                             in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                         )
                 }
@@ -280,7 +280,7 @@ struct StarterContactsScreen: View {
                 } label: {
                     Text("Skip for now")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(RegardsDS.accentInk)
+                        .foregroundStyle(FondestDS.accentInk)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -292,6 +292,6 @@ struct StarterContactsScreen: View {
         .padding(.horizontal, 24)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-10 group writes on both backends: `merge(_:memberIds:)`, `delete(id:)`
 /// and the skipped-suggestion keys. A merge moves only `contactGroupId`

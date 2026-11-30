@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UserNotifications
-@testable import Regards
+@testable import Fondest
 
 private let contactX = UUID(uuidString: "5C1F0E52-8A3B-4D7E-9B1A-0C2D3E4F5A6B")!
 
@@ -20,20 +20,20 @@ struct UserNotificationsAdapterTests {
         let categories = UserNotificationsAdapter.categories
         #expect(Set(categories.map(\.identifier)) == Set(NotificationCategory.allCases.map(\.rawValue)))
 
-        let cadence = try #require(categories.first { $0.identifier == "regards.cadence" })
-        #expect(Set(cadence.actions.map(\.identifier)) == ["regards.caught-up", "regards.snooze"])
+        let cadence = try #require(categories.first { $0.identifier == "fondest.cadence" })
+        #expect(Set(cadence.actions.map(\.identifier)) == ["fondest.caught-up", "fondest.snooze"])
         #expect(cadence.actions.count == 2)
-        let caughtUp = try #require(cadence.actions.first { $0.identifier == "regards.caught-up" })
-        let snooze = try #require(cadence.actions.first { $0.identifier == "regards.snooze" })
+        let caughtUp = try #require(cadence.actions.first { $0.identifier == "fondest.caught-up" })
+        let snooze = try #require(cadence.actions.first { $0.identifier == "fondest.snooze" })
         #expect(caughtUp.title == "Caught up")
         #expect(snooze.title == "Snooze 1 week")
         #expect(caughtUp.options == [.foreground])
         #expect(snooze.options == [.foreground])
 
-        let digest = try #require(categories.first { $0.identifier == "regards.digest" })
+        let digest = try #require(categories.first { $0.identifier == "fondest.digest" })
         #expect(digest.actions.isEmpty)
 
-        let occasion = try #require(categories.first { $0.identifier == "regards.occasion" })
+        let occasion = try #require(categories.first { $0.identifier == "fondest.occasion" })
         #expect(occasion.actions.isEmpty)
     }
 
@@ -42,8 +42,8 @@ struct UserNotificationsAdapterTests {
     @Test(
         "Caught up and Snooze identifiers decode to the matching action for the contact",
         arguments: [
-            ("regards.caught-up", NotificationAction.caughtUp(contactX)),
-            ("regards.snooze", NotificationAction.snooze(contactX)),
+            ("fondest.caught-up", NotificationAction.caughtUp(contactX)),
+            ("fondest.snooze", NotificationAction.snooze(contactX)),
         ]
     )
     func decodesCaughtUpAndSnooze(identifier: String, expected: NotificationAction) {
@@ -77,11 +77,11 @@ struct UserNotificationsAdapterTests {
         "Dismiss, unknown identifiers, and a missing or malformed contact id decode to nothing",
         arguments: [
             (UNNotificationDismissActionIdentifier, contactX.uuidString as String?),
-            ("regards.unknown", contactX.uuidString as String?),
-            ("regards.caught-up", nil),
-            ("regards.snooze", nil),
-            ("regards.caught-up", "not-a-uuid"),
-            ("regards.snooze", "not-a-uuid"),
+            ("fondest.unknown", contactX.uuidString as String?),
+            ("fondest.caught-up", nil),
+            ("fondest.snooze", nil),
+            ("fondest.caught-up", "not-a-uuid"),
+            ("fondest.snooze", "not-a-uuid"),
         ]
     )
     func ignoresDefaultDismissUnknownMissingAndMalformed(identifier: String, contactId: String?) {
@@ -95,7 +95,7 @@ struct UserNotificationsAdapterTests {
     func nonStringContactIdIsIgnored() {
         let userInfo: [AnyHashable: Any] = ["contactId": 42]
 
-        #expect(UserNotificationsAdapter.action(identifier: "regards.caught-up", userInfo: userInfo) == nil)
+        #expect(UserNotificationsAdapter.action(identifier: "fondest.caught-up", userInfo: userInfo) == nil)
     }
 
     // MARK: Delegate seam
@@ -108,7 +108,7 @@ struct UserNotificationsAdapterTests {
         let adapter = UserNotificationsAdapter()
         var completions = 0
 
-        adapter.receive(identifier: "regards.snooze", userInfo: ["contactId": contactX.uuidString]) {
+        adapter.receive(identifier: "fondest.snooze", userInfo: ["contactId": contactX.uuidString]) {
             completions += 1
         }
 
@@ -134,8 +134,8 @@ struct UserNotificationsAdapterTests {
         "An undecodable response yields nothing but still runs the completion",
         arguments: [
             (UNNotificationDismissActionIdentifier, contactX.uuidString as String?),
-            ("regards.caught-up", nil),
-            ("regards.snooze", "not-a-uuid"),
+            ("fondest.caught-up", nil),
+            ("fondest.snooze", "not-a-uuid"),
         ]
     )
     func receiveOfUndecodableResponseYieldsNothingButCompletes(identifier: String, contactId: String?) async {
@@ -146,7 +146,7 @@ struct UserNotificationsAdapterTests {
 
         adapter.receive(identifier: identifier, userInfo: userInfo) { completions += 1 }
         // A real action sent next arrives first only if the first yielded nothing.
-        adapter.receive(identifier: "regards.caught-up", userInfo: ["contactId": contactX.uuidString]) {
+        adapter.receive(identifier: "fondest.caught-up", userInfo: ["contactId": contactX.uuidString]) {
             completions += 1
         }
 

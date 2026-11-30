@@ -1,7 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import Regards
+@testable import Fondest
 
 /// `RowActionAnnouncer` coverage — the generation-guarded announce/focus
 /// sequencing `OverdueScreen`'s Caught up/Snooze and `UpcomingScreen`'s

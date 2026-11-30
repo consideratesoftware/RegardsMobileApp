@@ -1,7 +1,7 @@
 import EventKit
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The EventKit adapter's pure parts (TF-12): the status mirror, the
 /// month-day of an all-day start, the leap-day series rule and the read spans.

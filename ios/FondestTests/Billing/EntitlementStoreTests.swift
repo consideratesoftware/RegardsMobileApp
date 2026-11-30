@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `EntitlementStore`'s invariants over `DebugBilling` and a gated fake.
 @MainActor

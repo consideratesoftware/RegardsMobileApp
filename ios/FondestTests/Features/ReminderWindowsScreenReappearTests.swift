@@ -1,7 +1,7 @@
 import Observation
 import SwiftUI
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The editor must keep unsaved edits when its screen goes away and comes
 /// back (a popover closing, a push and pop). The screen's `.task` only loads

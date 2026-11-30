@@ -1,9 +1,9 @@
 import Foundation
 
-extension RegardsTabRoot {
+extension FondestTabRoot {
     /// The Settings starter picker ("Choose people to keep in touch with"),
-    /// composed like the factories in `RegardsApp.swift` so `AppRuntimeTests`
-    /// can reach it. It lives in its own file because `RegardsApp.swift` is
+    /// composed like the factories in `FondestApp.swift` so `AppRuntimeTests`
+    /// can reach it. It lives in its own file because `FondestApp.swift` is
     /// near SwiftLint's 500-line limit.
     ///
     /// `onSaved` reschedules each contact whose tracking write landed through
@@ -37,5 +37,5 @@ extension RegardsTabRoot {
         )
     }
 
-    private static let starterSchedulingLog = RegardsLogger.feature("SchedulingPass")
+    private static let starterSchedulingLog = FondestLogger.feature("SchedulingPass")
 }

@@ -1,7 +1,7 @@
 import XCTest
 
 /// The Settings Lifetime access and Support cards and the paywall sheet
-/// (TF-14). `REGARDS_UI_TEST_ENTITLEMENT` gives the mock launch the DEBUG
+/// (TF-14). `FONDEST_UI_TEST_ENTITLEMENT` gives the mock launch the DEBUG
 /// billing fake, whose clock is the mock runtime's frozen clock: `trial`
 /// started 4 days ago, `ended` 8 days ago, `lifetime` owns the unlock. The
 /// UI test target can't import the app module, so identifiers and copy repeat
@@ -14,7 +14,7 @@ extension ScreensAccessibilityTests {
         extra: [String: String] = [:]
     ) -> XCUIApplication {
         var environment = extra
-        environment["REGARDS_UI_TEST_ENTITLEMENT"] = entitlement
+        environment["FONDEST_UI_TEST_ENTITLEMENT"] = entitlement
         let app = launchToSettings(dynamicTypeSize: dynamicTypeSize, extraLaunchEnvironment: environment)
         XCTAssertTrue(
             app.staticTexts["settings.lifetime-status"].waitForExistence(timeout: 10),
@@ -97,7 +97,7 @@ extension ScreensAccessibilityTests {
 
     @MainActor
     func testPaywallPendingPurchaseShowsWaitingMessage() throws {
-        let app = launchToBillingSettings("trial", extra: ["REGARDS_UI_TEST_PURCHASE_OUTCOME": "pending"])
+        let app = launchToBillingSettings("trial", extra: ["FONDEST_UI_TEST_PURCHASE_OUTCOME": "pending"])
         let paywall = openPaywall(in: app)
         let unlock = app.buttons["paywall.unlock"]
         let priced = NSPredicate(format: "label == %@", "Unlock for $4.99")
@@ -114,7 +114,7 @@ extension ScreensAccessibilityTests {
 
     @MainActor
     func testPaywallPriceLoadFailureOffersRetry() throws {
-        let app = launchToBillingSettings("trial", extra: ["REGARDS_UI_TEST_PRODUCTS": "fail"])
+        let app = launchToBillingSettings("trial", extra: ["FONDEST_UI_TEST_PRODUCTS": "fail"])
         _ = openPaywall(in: app)
         let failure = app.staticTexts["paywall.load-failed"]
         XCTAssertTrue(failure.waitForExistence(timeout: 10))
@@ -246,7 +246,7 @@ extension ScreensAccessibilityTests {
 
     @MainActor
     func testTrialEndedBannerOnEveryTabOpensPaywall() throws {
-        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        let app = launchToOverdue(extraLaunchEnvironment: ["FONDEST_UI_TEST_ENTITLEMENT": "ended"])
         let banner = waitForBanner(in: app)
         XCTAssertEqual(banner.label, "Your free trial has ended. Reminders keep working. Unlock to make changes.")
 
@@ -269,7 +269,7 @@ extension ScreensAccessibilityTests {
     func testTrialEndedBannerPassesAuditAtAccessibility5() throws {
         let app = launchToOverdue(
             dynamicTypeSize: "accessibility5",
-            extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"]
+            extraLaunchEnvironment: ["FONDEST_UI_TEST_ENTITLEMENT": "ended"]
         )
         _ = waitForBanner(in: app)
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)
@@ -277,7 +277,7 @@ extension ScreensAccessibilityTests {
 
     @MainActor
     func testLockedSettingsRowsOpenPaywall() throws {
-        let app = launchToSettings(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        let app = launchToSettings(extraLaunchEnvironment: ["FONDEST_UI_TEST_ENTITLEMENT": "ended"])
         _ = waitForBanner(in: app)
         let rows = [
             ("settings.reminder-windows", "Reminder windows. Unlock to change."),
@@ -316,7 +316,7 @@ extension ScreensAccessibilityTests {
     /// the 3 setup rows are editors again.
     @MainActor
     func testPurchaseWhileLockedRemovesBannerAndReopensEditors() throws {
-        let app = launchToSettings(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        let app = launchToSettings(extraLaunchEnvironment: ["FONDEST_UI_TEST_ENTITLEMENT": "ended"])
         let banner = waitForBanner(in: app)
         XCTAssertTrue(app.buttons["settings.reminder-windows"].waitForExistence(timeout: 10))
         assertPaywallOpens(from: banner, in: app, "The banner should open the paywall.")
@@ -343,8 +343,8 @@ extension ScreensAccessibilityTests {
     @MainActor
     func testPendingPurchaseWhileLockedKeepsBanner() throws {
         let app = launchToSettings(extraLaunchEnvironment: [
-            "REGARDS_UI_TEST_ENTITLEMENT": "ended",
-            "REGARDS_UI_TEST_PURCHASE_OUTCOME": "pending",
+            "FONDEST_UI_TEST_ENTITLEMENT": "ended",
+            "FONDEST_UI_TEST_PURCHASE_OUTCOME": "pending",
         ])
         let banner = waitForBanner(in: app)
         assertPaywallOpens(from: banner, in: app, "The banner should open the paywall.")

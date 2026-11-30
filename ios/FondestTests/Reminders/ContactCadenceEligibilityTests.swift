@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `Contact.isCadenceEligible` gates Snooze, the Contact Detail window row,
 /// and the cadence rows `SchedulingPass` writes: active, tracked, and a

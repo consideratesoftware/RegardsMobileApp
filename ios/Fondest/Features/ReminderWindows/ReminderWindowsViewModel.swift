@@ -64,7 +64,7 @@ public final class ReminderWindowsViewModel {
     /// True while the contact has a stored override that "Use default
     /// window" can clear.
     public private(set) var hasStoredOverride = false
-    private(set) var loadState: RegardsLoadState = .loading
+    private(set) var loadState: FondestLoadState = .loading
     private(set) var loadFailureMessage = ReminderWindowsViewModel.loadFailureText
 
     private let window: any ReminderWindowRepository
@@ -430,7 +430,7 @@ public final class ReminderWindowsViewModel {
     private static let invalidWindowMessage = "This window isn't valid."
     private static let saveFailureMessage = "Couldn't save your reminder window. Try again."
     static let notRescheduledMessage =
-        "Saved, but reminders couldn't update. They'll refresh next time you open Regards."
+        "Saved, but reminders couldn't update. They'll refresh next time you open Fondest."
     private static let loadFailureText = "Couldn't load your reminder window."
 
     private func fail(_ message: String) {

@@ -6,7 +6,7 @@ extension ReminderWindowsScreen {
     var daysSection: some View {
         VStack(spacing: 0) {
             SectionHeader("Days")
-            RegardsCard {
+            FondestCard {
                 VStack(spacing: 0) {
                     AccessibilityAdaptiveLayout {
                         HStack(spacing: 0) {
@@ -27,7 +27,7 @@ extension ReminderWindowsScreen {
                     Hair(inset: 16)
                     Text(daysSummary)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
@@ -45,11 +45,11 @@ extension ReminderWindowsScreen {
                 Circle()
                     // `background` on `accentInk` is a registered 4.5:1 pair in
                     // both appearances; raw white fails in dark mode.
-                    .fill(active ? RegardsDS.accentInk : RegardsDS.hairSoft)
+                    .fill(active ? FondestDS.accentInk : FondestDS.hairSoft)
                     .frame(width: pillSize, height: pillSize)
                 Text(label.letter)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(active ? RegardsDS.background : RegardsDS.muted)
+                    .foregroundStyle(active ? FondestDS.background : FondestDS.muted)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
@@ -69,10 +69,10 @@ extension ReminderWindowsScreen {
             HStack {
                 Text(label.name)
                     .font(.body)
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                 Spacer()
                 Image(systemName: active ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(active ? RegardsDS.accentInk : RegardsDS.muted)
+                    .foregroundStyle(active ? FondestDS.accentInk : FondestDS.muted)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
@@ -103,7 +103,7 @@ extension ReminderWindowsScreen {
         let ranges = viewModel.draft.allowedTimeRanges
         return VStack(spacing: 0) {
             SectionHeader("Time ranges · same on every allowed day")
-            RegardsCard {
+            FondestCard {
                 VStack(spacing: 0) {
                     timelineBar
                         .padding(.horizontal, 16)
@@ -119,7 +119,7 @@ extension ReminderWindowsScreen {
                     } label: {
                         Text("+ Add range")
                             .font(.body.weight(.medium))
-                            .foregroundStyle(viewModel.canAddRange ? RegardsDS.accentInk : RegardsDS.muted)
+                            .foregroundStyle(viewModel.canAddRange ? FondestDS.accentInk : FondestDS.muted)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .padding(.horizontal, 16)
                             .contentShape(Rectangle())
@@ -141,19 +141,19 @@ extension ReminderWindowsScreen {
             let width = geo.size.width
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(RegardsDS.hairSoft)
+                    .fill(FondestDS.hairSoft)
                 ForEach(Array(viewModel.draft.allowedTimeRanges.enumerated()), id: \.offset) { _, range in
                     let startPct = Double(range.start.minutesSinceMidnight) / 1440.0
                     let endPct = Double(range.end.minutesSinceMidnight) / 1440.0
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(RegardsDS.accent.opacity(0.85))
+                        .fill(FondestDS.accent.opacity(0.85))
                         .frame(width: CGFloat(max(endPct - startPct, 0)) * width)
                         .offset(x: CGFloat(startPct) * width)
                 }
                 // "Now" marker, resolved in the window's own timezone so the
                 // ruler stays honest for users who travel across zones.
                 Rectangle()
-                    .fill(RegardsDS.ink)
+                    .fill(FondestDS.ink)
                     .frame(width: 2)
                     .offset(x: width * nowFraction)
             }
@@ -187,7 +187,7 @@ extension ReminderWindowsScreen {
         } label: {
             Text("Remove")
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.accentInk)
+                .foregroundStyle(FondestDS.accentInk)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -199,7 +199,7 @@ extension ReminderWindowsScreen {
                 TimePickerField(title: "Range \(number) start", time: rangeBinding(index, isStart: true))
                 // Visual separator: the two pickers' titles already say start and end.
                 Text("→")
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .accessibilityHidden(true)
                 TimePickerField(title: "Range \(number) end", time: rangeBinding(index, isStart: false))
                 Spacer()
@@ -210,7 +210,7 @@ extension ReminderWindowsScreen {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Range \(number)")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .accessibilityHidden(true)
                 TimePickerField(title: "Range \(number) start", time: rangeBinding(index, isStart: true))
                 TimePickerField(title: "Range \(number) end", time: rangeBinding(index, isStart: false))
@@ -238,21 +238,21 @@ extension ReminderWindowsScreen {
     var quietHoursSection: some View {
         VStack(spacing: 0) {
             SectionHeader("Quiet hours")
-            RegardsCard {
+            FondestCard {
                 VStack(spacing: 0) {
                     Toggle(isOn: $viewModel.quietHoursEnabled) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Never between")
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(RegardsDS.ink)
+                                .foregroundStyle(FondestDS.ink)
                             Text(quietHoursLabel)
-                                .font(RegardsFont.mono(.footnote))
-                                .foregroundStyle(RegardsDS.muted)
+                                .font(FondestFont.mono(.footnote))
+                                .foregroundStyle(FondestDS.muted)
                         }
                     }
                     // Matches the active day-pill `accentInk` fill on this
                     // screen so the two accent-colored controls read as one family.
-                    .tint(RegardsDS.accentInk)
+                    .tint(FondestDS.accentInk)
                     // On: the visible words, with "to" for the arrow. Off: the
                     // visible subtitle is "off", which would be read twice
                     // (label, then the switch's own "off" value), so the
@@ -280,7 +280,7 @@ extension ReminderWindowsScreen {
                 TimePickerField(title: "Quiet hours start", time: start)
                 // Visual separator: the two pickers' titles already say start and end.
                 Text("→")
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .accessibilityHidden(true)
                 TimePickerField(title: "Quiet hours end", time: end)
                 Spacer()
@@ -313,7 +313,7 @@ extension ReminderWindowsScreen {
     var occasionSection: some View {
         VStack(spacing: 0) {
             SectionHeader("Occasion notifications")
-            RegardsCard {
+            FondestCard {
                 AccessibilityAdaptiveLayout {
                     HStack {
                         occasionLabel
@@ -339,10 +339,10 @@ extension ReminderWindowsScreen {
         VStack(alignment: .leading, spacing: 2) {
             Text("Morning-of time")
                 .font(.body.weight(.medium))
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
             Text("Birthdays and anniversaries, separate from cadence.")
                 .font(.caption)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
         }
         .accessibilityHidden(true)
     }
@@ -360,7 +360,7 @@ extension ReminderWindowsScreen {
     var horizonSection: some View {
         VStack(spacing: 0) {
             SectionHeader("Upcoming horizon")
-            RegardsCard {
+            FondestCard {
                 VStack(spacing: 0) {
                     ForEach(ReminderWindowsViewModel.horizonChoices, id: \.self) { days in
                         horizonRow(days)
@@ -379,10 +379,10 @@ extension ReminderWindowsScreen {
             HStack {
                 Text("\(days) days")
                     .font(.body)
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                 Spacer()
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? RegardsDS.accentInk : RegardsDS.muted)
+                    .foregroundStyle(selected ? FondestDS.accentInk : FondestDS.muted)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)

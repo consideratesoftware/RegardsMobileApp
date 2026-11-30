@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Load, failure, derived-string, and action coverage for
 /// `ContactDetailViewModel` (R24 — this VM previously had only

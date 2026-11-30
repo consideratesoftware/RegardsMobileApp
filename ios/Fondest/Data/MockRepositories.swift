@@ -170,7 +170,7 @@ actor MockStore {
         if seedCorruptRow {
             corruptionDiagnostics = [ContactCorruptionDiagnostic(
                 rawId: "ui-test-corrupt-row", systemContactRef: "ui-test-corrupt-row",
-                reason: "REGARDS_UI_TEST_SEED_CORRUPT_ROW fixture: simulates an undecodable stored row")]
+                reason: "FONDEST_UI_TEST_SEED_CORRUPT_ROW fixture: simulates an undecodable stored row")]
         }
         if seedZeroCapacityContact {
             contacts = Self.withZeroCapacityAnakin(contacts, timezoneIdentifier: window.timezoneIdentifier)

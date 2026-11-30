@@ -108,7 +108,7 @@ extension MockStore {
         return contacts
     }
 
-    /// REGARDS_UI_TEST_MERGED_FIXTURE (TF-10): the duplicate Luke card merged
+    /// FONDEST_UI_TEST_MERGED_FIXTURE (TF-10): the duplicate Luke card merged
     /// into Luke's group, Luke the primary. Both cards keep their Contacts
     /// rows with the "merged" tag, and Contact Detail shows the group.
     static func withMergedLuke(
@@ -130,7 +130,7 @@ extension MockStore {
         return (seededContacts, seededGroups)
     }
 
-    /// REGARDS_UI_TEST_ZERO_CAPACITY_CONTACT fixture. Anakin is the first Contacts row, so the
+    /// FONDEST_UI_TEST_ZERO_CAPACITY_CONTACT fixture. Anakin is the first Contacts row, so the
     /// Contact Detail UI tests open him. His override is valid, but its quiet hours cover its only
     /// allowed range, so it has zero capacity (§9 contract 2). Both window editors refuse to save
     /// such a window, so the UI can't reach the badge any other way.

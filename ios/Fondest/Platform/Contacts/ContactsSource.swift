@@ -100,7 +100,7 @@ public extension ContactsSource {
 /// applied in one sync batch) into a single pending signal instead of
 /// queuing every one — a reconciliation pass already re-reads the *current*
 /// state of the whole store, so replaying N stale wake-ups buys nothing.
-/// Not `private`: `MutableContactsSource` (RegardsTests/Support) reuses this
+/// Not `private`: `MutableContactsSource` (FondestTests/Support) reuses this
 /// exact policy so its burst-coalescing test proves the real production
 /// value, not a duplicated literal that could silently drift from it.
 let changeNotificationBufferingPolicy: AsyncStream<Void>.Continuation.BufferingPolicy = .bufferingNewest(1)
@@ -182,7 +182,7 @@ public struct CNContactsSource: ContactsSource, @unchecked Sendable {
     }
 
     /// Test-only. Not `private`/`public`: `ContactsSourceTests` constructs
-    /// this via `@testable import Regards`; nothing outside the module can
+    /// this via `@testable import Fondest`; nothing outside the module can
     /// see it.
     init(store: CNContactStore, enumerateOverride: @escaping @Sendable () throws -> [SystemContact]) {
         self.store = store
@@ -292,7 +292,7 @@ public struct CNContactsSource: ContactsSource, @unchecked Sendable {
     /// that calls `stop()` (the `AsyncStream`'s `onTermination`, which can
     /// fire from anywhere) — so `token` genuinely can be read and written
     /// from two places at once; `lock` guards every access, matching
-    /// `MutableContactsSource`'s (RegardsTests/Support) existing pattern for
+    /// `MutableContactsSource`'s (FondestTests/Support) existing pattern for
     /// the same kind of test-fake state.
     private final class NotificationObserverBox: @unchecked Sendable {
         private let lock = NSLock()

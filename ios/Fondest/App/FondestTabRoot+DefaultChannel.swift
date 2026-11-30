@@ -1,9 +1,9 @@
 import Foundation
 
-extension RegardsTabRoot {
+extension FondestTabRoot {
     /// The Settings "Default channel" row, composed like the factories in
-    /// `RegardsApp.swift` so a test can reach the composition. It lives in its
-    /// own file because `RegardsApp.swift` is near SwiftLint's 500-line limit.
+    /// `FondestApp.swift` so a test can reach the composition. It lives in its
+    /// own file because `FondestApp.swift` is near SwiftLint's 500-line limit.
     ///
     /// A new default rewrites contacts' channels, so the pass runs after it
     /// through the runtime's one `SchedulingPass` (§9 "channel change"). A

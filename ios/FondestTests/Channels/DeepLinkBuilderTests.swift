@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Parametric deep-link catalog test (ARCHITECTURE.md §13: "Deep-link catalog
 /// test … parametric … one entry per channel"). Catches typos in the URL
@@ -119,7 +119,7 @@ struct DeepLinkBuilderTests {
                 .instagramDM: [handle, "@\(handle)"],
                 .linkedinMsg: [handle, "https://linkedin.com/in/\(handle)"],
                 .discord: [handle],
-                .custom: ["regards\(index):item/\(index)"]
+                .custom: ["fondest\(index):item/\(index)"]
             ]
             let linkBearingChannels = Set(Channel.allCases).subtracting([.inPerson])
             #expect(Set(generatedValues.keys) == linkBearingChannels)

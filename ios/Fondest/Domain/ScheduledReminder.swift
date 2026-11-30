@@ -70,7 +70,7 @@ public struct ScheduledReminder: Sendable, Codable, Equatable, Hashable, Identif
 }
 
 /// One annual occasion for a contact (§9 "Annual recurrence"), as the
-/// occasion source hands it to SchedulingPass. Regards never stores these
+/// occasion source hands it to SchedulingPass. Fondest never stores these
 /// (§7); the pass re-reads them on every run and writes the next occurrence
 /// as a `ScheduledReminder`.
 public struct ContactOccasion: Sendable, Equatable {

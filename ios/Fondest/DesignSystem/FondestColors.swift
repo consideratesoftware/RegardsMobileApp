@@ -4,7 +4,7 @@ import Foundation
 /// values are the single source of truth for both rendered SwiftUI colors and
 /// the contrast tests that run in CI. `ColorContrastTests` asserts the pairs
 /// listed in `ios/docs/accessibility.md`.
-public enum RegardsPalette {
+public enum FondestPalette {
 
     public struct SRGB: Sendable, Equatable {
         public let red: Double

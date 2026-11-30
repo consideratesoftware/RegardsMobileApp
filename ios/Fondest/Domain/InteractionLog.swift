@@ -1,6 +1,6 @@
 import Foundation
 
-/// How Regards learned about this interaction.
+/// How Fondest learned about this interaction.
 public enum InteractionSource: String, Codable, Sendable, CaseIterable {
     case manual
     case reminderTap    = "reminder_tap"

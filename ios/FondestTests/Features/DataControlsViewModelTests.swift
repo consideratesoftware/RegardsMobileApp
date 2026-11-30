@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-15: Settings' Your data card. Export writes one file under a
 /// test-owned root and removes it when the sheet closes. Delete runs the

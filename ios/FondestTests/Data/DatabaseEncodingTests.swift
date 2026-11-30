@@ -1,13 +1,13 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 struct DatabaseEncodingTests {
     @Test("Migration JSON helper rejects invalid UTF-8")
     func migrationJSONHelperRejectsInvalidUTF8() {
         #expect(throws: DataError.invalidJSONEncoding) {
-            _ = try JSONEncoder.regardsJSONString(from: Data([0xFF]))
+            _ = try JSONEncoder.fondestJSONString(from: Data([0xFF]))
         }
     }
 
@@ -50,7 +50,7 @@ struct DatabaseEncodingTests {
     @Test("v1 upgrade preserves an invalid contact override for visible read failure")
     func v1UpgradePreservesInvalidContactOverrideForVisibleReadFailure() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
 
         let contactID = try #require(

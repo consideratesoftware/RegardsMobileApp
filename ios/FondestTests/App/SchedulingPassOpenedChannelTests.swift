@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `SchedulingPass.Interaction.opened` (TF-08): opening a channel from the app
 /// counts as caught up. It clears the cadence row in the same lock span, logs

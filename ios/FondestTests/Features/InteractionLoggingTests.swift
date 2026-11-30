@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `InteractionLogging` is the shared two-repository write behind "Caught up"
 /// and "Log other channel…" (ARCHITECTURE.md §14 PR22, R11/R46). These tests

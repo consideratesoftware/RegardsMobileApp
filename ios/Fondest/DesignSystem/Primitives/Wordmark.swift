@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "regards" lowercase-italic wordmark. Used in the nav bar, the splash,
+/// The "fondest" lowercase-italic wordmark. Used in the nav bar, the splash,
 /// and the widget scene. Intentionally fixed-size — the wordmark is a brand
 /// mark, not copy. Each caller picks the rendered size for the context
 /// (`size: 17` in nav bars, `size: 48` in Onboarding, `@ScaledMetric`-wrapped
@@ -16,11 +16,11 @@ public struct Wordmark: View {
     }
 
     public var body: some View {
-        Text("regards")
+        Text("fondest")
             .font(.system(size: size, design: .serif).italic())
-            .foregroundStyle(color ?? RegardsDS.ink)
+            .foregroundStyle(color ?? FondestDS.ink)
             .kerning(-0.5)
-            .accessibilityLabel("Regards")
+            .accessibilityLabel("Fondest")
     }
 }
 
@@ -34,7 +34,7 @@ public struct Hair: View {
     }
 
     public var body: some View {
-        RegardsDS.hair
+        FondestDS.hair
             .frame(height: 0.5)
             .padding(.leading, inset)
             .accessibilityHidden(true)
@@ -51,8 +51,8 @@ public struct SectionHeader: View {
 
     public var body: some View {
         Text(title.uppercased())
-            .font(RegardsFont.sectionHeader())
-            .foregroundStyle(RegardsDS.muted)
+            .font(FondestFont.sectionHeader())
+            .foregroundStyle(FondestDS.muted)
             .kerning(0.8)
             .padding(.horizontal, 20)
             .padding(.top, 18)
@@ -71,7 +71,7 @@ public struct SectionHeader: View {
 
 /// Rounded white card container used to group list rows. Matches the 20pt
 /// corner-radius surface from the JSX `<Card>`.
-public struct RegardsCard<Content: View>: View {
+public struct FondestCard<Content: View>: View {
     private let inset: CGFloat
     private let content: Content
 
@@ -83,11 +83,11 @@ public struct RegardsCard<Content: View>: View {
     public var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RegardsDS.surface)
+            .background(FondestDS.surface)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(RegardsDS.hair, lineWidth: 0.5)
+                    .stroke(FondestDS.hair, lineWidth: 0.5)
             )
             .padding(.horizontal, inset)
     }

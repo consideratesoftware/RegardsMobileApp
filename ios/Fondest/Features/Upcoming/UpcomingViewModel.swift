@@ -60,7 +60,7 @@ public final class UpcomingViewModel {
 
     public private(set) var groups: [(header: String, rows: [UpcomingRowState])] = []
     public private(set) var totalCount: Int = 0
-    private(set) var loadState: RegardsLoadState = .loading
+    private(set) var loadState: FondestLoadState = .loading
 
     public var horizonDays: Int { window.digestHorizonDays }
 
@@ -215,7 +215,7 @@ public final class UpcomingViewModel {
         loadState = .loaded
     }
 
-    static let log = RegardsLogger.feature("Upcoming")
+    static let log = FondestLogger.feature("Upcoming")
 
     /// Opens the contact's preferred channel from a row tap, with the same
     /// rules as `OverdueViewModel.openChannel`. The contact is fetched fresh

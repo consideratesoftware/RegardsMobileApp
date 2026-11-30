@@ -18,12 +18,12 @@ struct PaywallScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Unlock lifetime access")
                     .font(.system(.largeTitle, weight: .bold))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                     .accessibilityAddTraits(.isHeader)
                 if let status = PurchaseViewModel.statusLine(tier: store.tier, daysLeft: store.trialDaysLeft) {
                     Text(status)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.accentInk)
+                        .foregroundStyle(FondestDS.accentInk)
                         .accessibilityIdentifier("paywall.status")
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -32,7 +32,7 @@ struct PaywallScreen: View {
                     Text("After the trial, you can still see everything. Changes need the unlock.")
                 }
                 .font(.body)
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
 
                 unlockControl
 
@@ -40,7 +40,7 @@ struct PaywallScreen: View {
                     Task { await viewModel.restore() }
                 }
                 .font(.body.weight(.medium))
-                .foregroundStyle(RegardsDS.accentInk)
+                .foregroundStyle(FondestDS.accentInk)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
                 .disabled(viewModel.isBusy)
@@ -49,7 +49,7 @@ struct PaywallScreen: View {
                 if let message = viewModel.message {
                     Text(message)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("paywall.message")
                 }
@@ -57,7 +57,7 @@ struct PaywallScreen: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .accessibilityIdentifier("screen.paywall")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -99,7 +99,7 @@ struct PaywallScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(PurchaseViewModel.loadFailedText)
                 .font(.body)
-                .foregroundStyle(RegardsDS.danger)
+                .foregroundStyle(FondestDS.danger)
                 .accessibilityIdentifier("paywall.load-failed")
             primaryButton("Try Again", id: "paywall.retry") {
                 Task { await viewModel.load() }
@@ -111,12 +111,12 @@ struct PaywallScreen: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
-                .foregroundStyle(RegardsDS.background)
+                .foregroundStyle(FondestDS.background)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(RegardsDS.accentInk, in: RoundedRectangle(cornerRadius: 14))
+                .background(FondestDS.accentInk, in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)

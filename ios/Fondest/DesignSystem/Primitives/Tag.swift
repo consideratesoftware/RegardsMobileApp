@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Pill-sized labeled tag. Ports the JSX `<Tag tone="...">` to SwiftUI.
-public struct RegardsTag: View {
+public struct FondestTag: View {
     public enum Tone: Sendable {
         case neutral
         case accent
@@ -30,19 +30,19 @@ public struct RegardsTag: View {
 
     private var foreground: Color {
         switch tone {
-        case .neutral: return RegardsDS.ink
-        case .accent:  return RegardsDS.accentInk
-        case .overdue: return RegardsDS.danger
-        case .soon:    return RegardsDS.muted
+        case .neutral: return FondestDS.ink
+        case .accent:  return FondestDS.accentInk
+        case .overdue: return FondestDS.danger
+        case .soon:    return FondestDS.muted
         }
     }
 
     private var background: Color {
         switch tone {
-        case .neutral: return RegardsDS.hairSoft
-        case .accent:  return RegardsDS.accentSoft
-        case .overdue: return RegardsDS.accentSoft.opacity(0.6)
-        case .soon:    return RegardsDS.hairSoft
+        case .neutral: return FondestDS.hairSoft
+        case .accent:  return FondestDS.accentSoft
+        case .overdue: return FondestDS.accentSoft.opacity(0.6)
+        case .soon:    return FondestDS.hairSoft
         }
     }
 }

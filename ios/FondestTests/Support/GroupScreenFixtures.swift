@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 // Screen view models over a `PassFixture`'s store and pass, for the TF-10
 // group tests. Days count in New York, the fixture's zone.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Runs `onFetch` inside the profile read, which the Edit Contact mirror
 /// refresh makes after it reads the contact and before it writes it.

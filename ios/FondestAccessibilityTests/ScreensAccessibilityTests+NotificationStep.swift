@@ -1,7 +1,7 @@
 import XCTest
 
 /// The onboarding notification step (TF-11 slice 5). It runs on the
-/// first-launch fixture with `REGARDS_UI_TEST_NOTIFICATION_STATUS` set, which
+/// first-launch fixture with `FONDEST_UI_TEST_NOTIFICATION_STATUS` set, which
 /// gives the launch a fake notification center, so no system alert can cover
 /// an audit. Without that variable the step never shows. The UI test target
 /// can't import the app module, so the identifiers repeat the ones the screens
@@ -18,13 +18,13 @@ extension ScreensAccessibilityTests {
         requestOutcome: String? = nil
     ) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-first-launch-runtime")
-        app.launchEnvironment["REGARDS_UI_TEST_NOTIFICATION_STATUS"] = "notDetermined"
+        app.launchArguments.append("--fondest-first-launch-runtime")
+        app.launchEnvironment["FONDEST_UI_TEST_NOTIFICATION_STATUS"] = "notDetermined"
         if let requestOutcome {
-            app.launchEnvironment["REGARDS_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] = requestOutcome
+            app.launchEnvironment["FONDEST_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] = requestOutcome
         }
         if let dynamicTypeSize {
-            app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
+            app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
         }
         app.launch()
         app.reachOnboardingStarterStep()
@@ -118,8 +118,8 @@ extension ScreensAccessibilityTests {
     @MainActor
     func testOnboardingStarterSkipWithNoPickSkipsTheNotificationStep() {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-first-launch-runtime")
-        app.launchEnvironment["REGARDS_UI_TEST_NOTIFICATION_STATUS"] = "notDetermined"
+        app.launchArguments.append("--fondest-first-launch-runtime")
+        app.launchEnvironment["FONDEST_UI_TEST_NOTIFICATION_STATUS"] = "notDetermined"
         app.launch()
         app.reachOnboardingStarterStep()
 

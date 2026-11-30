@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Locks in the DST-correct day math on `OverdueViewModel.makeOverdueRow`.
 /// The VM injects `Calendar` so we can pin a fixed timezone for the test —

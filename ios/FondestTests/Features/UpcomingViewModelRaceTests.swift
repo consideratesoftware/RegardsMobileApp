@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `UpcomingViewModel.markCaughtUp`'s two-write partial-failure and
 /// concurrent-in-flight-load coverage, split out of

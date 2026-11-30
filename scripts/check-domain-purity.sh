@@ -7,7 +7,7 @@ if [[ $# -gt 1 ]]; then
   exit 64
 fi
 
-domain_directory="${1:-ios/Regards/Domain}"
+domain_directory="${1:-ios/Fondest/Domain}"
 
 if [[ ! -d "$domain_directory" ]]; then
   echo "::error::Domain source directory does not exist: $domain_directory" >&2

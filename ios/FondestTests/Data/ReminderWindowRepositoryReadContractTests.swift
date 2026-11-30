@@ -1,6 +1,6 @@
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 extension SingletonRepositoryContractTests {
     @Test("GRDB ReminderWindow reads reject a missing persisted singleton")

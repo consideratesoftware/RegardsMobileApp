@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// Polls `condition` every 20 ms until it holds or `timeout` passes. StoreKit
 /// delivers transaction updates on its own schedule, so a fixed sleep would

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The App Store product ids (ARCHITECTURE.md §20 item 14). This file and
-/// `RegardsTests/StoreKit/Products.storekit` are the only places they are
+/// `FondestTests/StoreKit/Products.storekit` are the only places they are
 /// written, and `StoreKitConfigurationTests` fails if the two drift. They
 /// carry no app name, because the app is being renamed.
 enum BillingProductID {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// §9 contract 6 on screen, and the zoom-transition source for a contact
 /// with more than one row.

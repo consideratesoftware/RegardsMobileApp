@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-09 (R58): `choosePreferredChannel` and the chosen flag's guard on the
 /// default change's compare-and-set, on both backends.

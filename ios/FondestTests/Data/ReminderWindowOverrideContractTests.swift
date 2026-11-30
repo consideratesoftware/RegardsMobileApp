@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-05 slice 1: `ContactRepository.updateReminderWindowOverride(id:window:)`,
 /// the field-scoped write behind the per-contact window editor. A whole-row

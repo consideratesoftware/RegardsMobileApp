@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `SchedulingPass.snooze` on both backends: the floor and its window-resolved
 /// slot, replacement instead of duplication, concurrent taps, and the

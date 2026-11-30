@@ -1,10 +1,10 @@
 included:
-  - ios/Regards
-  - ios/RegardsTests
-  - ios/RegardsAccessibilityTests
+  - ios/Fondest
+  - ios/FondestTests
+  - ios/FondestAccessibilityTests
 
 excluded:
-  - ios/Regards.xcodeproj
+  - ios/Fondest.xcodeproj
   - "**/.build"
   - "**/DerivedData"
 

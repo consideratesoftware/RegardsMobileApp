@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Snooze through the contact's effective window (TF-07c, R55, R57's write
 /// half, owner ruling 1). The row keeps the raw floor (`snoozedUntil`, tap

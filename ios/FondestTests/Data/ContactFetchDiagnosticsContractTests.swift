@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// R50 shared contract: `fetchAllWithDiagnostics()` must agree with
 /// `fetchAll()` on both backends when nothing is corrupt. Split out of

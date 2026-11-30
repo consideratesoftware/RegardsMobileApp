@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Round 11: `AppLaunchCoordinator.previouslyMissingContactRefs` (rounds
 /// 9–10) was `@ObservationIgnored`, in-memory only, and reset to empty on
@@ -157,7 +157,7 @@ struct AppLaunchArchivePersistenceTests {
     /// Round 12: a hosted reviewer caught that `MissingContactRefStore`'s
     /// `.complete` protection claim was defeated by composition order —
     /// `AppLaunchCoordinator.production()` constructs the store *eagerly*
-    /// (setting `.complete` on `Application Support/Regards`), but
+    /// (setting `.complete` on `Application Support/Fondest`), but
     /// `makeRuntime`'s closure — which only runs later, once `start()`
     /// awaits it — opens the database and re-sets that *same* directory to
     /// the weaker `.completeUntilFirstUserAuthentication`, silently
@@ -199,7 +199,7 @@ struct AppLaunchArchivePersistenceTests {
         try store.save(["deadbeef": now])
 
         let sidecarURL = root
-            .appendingPathComponent("Regards", isDirectory: true)
+            .appendingPathComponent("Fondest", isDirectory: true)
             .appendingPathComponent("ReconcilerState", isDirectory: true)
             .appendingPathComponent("contacts-archive-debounce.json")
         #expect(fileManager.fileExists(atPath: sidecarURL.path))
@@ -255,5 +255,5 @@ struct AppLaunchArchivePersistenceTests {
     }
 }
 
-// `MutableContactsSource`/`MutableClock` live in RegardsTests/Support —
+// `MutableContactsSource`/`MutableClock` live in FondestTests/Support —
 // shared across the reconciliation suites.

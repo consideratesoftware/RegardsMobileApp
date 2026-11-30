@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The pure tier rules (ARCHITECTURE.md §4, §7). Mutations each test catches
 /// are named in its comment.

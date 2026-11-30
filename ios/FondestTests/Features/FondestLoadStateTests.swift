@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 private actor ScriptedContactRepository: ContactRepository {
     enum Step: Sendable {
@@ -115,7 +115,7 @@ private struct ContactBackedScheduleRepository: ReminderRepository {
 }
 
 @MainActor
-struct RegardsLoadStateTests {
+struct FondestLoadStateTests {
     // MARK: - Fixtures
 
     private nonisolated static let now = Date(timeIntervalSince1970: 1_800_000_000)

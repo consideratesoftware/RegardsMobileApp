@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Should-fix (TF-03 hosted review, round 7/8): `ContactRepository
 /// .updateReconciledFields` must behave identically on both backends —

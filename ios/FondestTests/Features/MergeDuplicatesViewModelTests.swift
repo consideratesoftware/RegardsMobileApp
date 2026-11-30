@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 private actor MergeDuplicatesTestContactRepository: ContactRepository {
     enum Step: Sendable {

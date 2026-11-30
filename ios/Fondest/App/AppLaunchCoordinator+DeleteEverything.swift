@@ -80,5 +80,5 @@ extension AppLaunchCoordinator {
         return DataControlsViewModel(data: data, clock: runtime.clock, erase: erase)
     }
 
-    private static let deleteLog = RegardsLogger.feature("AppLaunchCoordinator")
+    private static let deleteLog = FondestLogger.feature("AppLaunchCoordinator")
 }

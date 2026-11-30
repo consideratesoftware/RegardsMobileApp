@@ -150,7 +150,7 @@ extension ScreensAccessibilityTests {
     /// least 44pt tall, stacked top to bottom, and pass the audit.
     @MainActor
     func testReminderWindowsEditorAtAccessibility5() throws {
-        let app = openReminderWindows(extraLaunchEnvironment: ["REGARDS_UI_TEST_DYNAMIC_TYPE": "accessibility5"])
+        let app = openReminderWindows(extraLaunchEnvironment: ["FONDEST_UI_TEST_DYNAMIC_TYPE": "accessibility5"])
         try assertDayRowsStackedAtAccessibility5(in: app)
     }
 

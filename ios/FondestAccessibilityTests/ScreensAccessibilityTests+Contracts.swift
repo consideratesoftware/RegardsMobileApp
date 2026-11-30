@@ -82,8 +82,8 @@ extension ScreensAccessibilityTests {
     /// 12's changes.
     @MainActor
     private func assertOverdueHeaderRemainsStackedAtAccessibility5(in app: XCUIApplication) {
-        let overdueSegment = app.descendants(matching: .any)["regards-segment.overdue"]
-        let upcomingSegment = app.descendants(matching: .any)["regards-segment.upcoming"]
+        let overdueSegment = app.descendants(matching: .any)["fondest-segment.overdue"]
+        let upcomingSegment = app.descendants(matching: .any)["fondest-segment.upcoming"]
         XCTAssertTrue(overdueSegment.waitForExistence(timeout: 10))
         XCTAssertTrue(upcomingSegment.waitForExistence(timeout: 10))
         assertStacked(

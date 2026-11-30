@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-03 / PR21 — reconciliation triggers owned by `AppLaunchCoordinator`:
 /// launch (covered by `AppLaunchCoordinatorTests
@@ -380,5 +380,5 @@ struct AppLaunchCoordinatorReconciliationTests {
     }
 }
 
-// `MutableContactsSource` lives in RegardsTests/Support — shared across the
+// `MutableContactsSource` lives in FondestTests/Support — shared across the
 // reconciler and launch-coordinator reconciliation suites.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-08 slice 3 (R58): the coordinator hands the stored default channel to
 /// the importer.

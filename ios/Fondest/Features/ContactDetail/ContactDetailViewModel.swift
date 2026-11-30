@@ -201,7 +201,7 @@ public final class ContactDetailViewModel {
         }
     }
 
-    static let log = RegardsLogger.feature("ContactDetail")
+    static let log = FondestLogger.feature("ContactDetail")
 
     // MARK: - Actions (R11 / PR22)
 

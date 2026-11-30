@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The runtime wiring of TF-07e slice 4: the DEBUG mock launch hands one
 /// `DebugNotificationScheduling` to the runtime's pass and to the
@@ -43,7 +43,7 @@ struct NotificationWiringTests {
     @Test("A mock launch with no notification seam still finishes start() and writes rows")
     func mockLaunchWithoutNotificationsSchedulesNothing() async throws {
         let launch = AppLaunchCoordinator.mockRuntimeLaunch(
-            environment: ["REGARDS_UI_TEST_NOTIFICATION_STATUS": "unavailable"]
+            environment: ["FONDEST_UI_TEST_NOTIFICATION_STATUS": "unavailable"]
         )
 
         await launch.start()
@@ -60,7 +60,7 @@ struct NotificationWiringTests {
     @Test("A grant made in the app runs a scheduling pass with no foreground")
     func inAppGrantRunsASchedulingPass() async throws {
         let launch = AppLaunchCoordinator.mockRuntimeLaunch(
-            environment: ["REGARDS_UI_TEST_NOTIFICATION_STATUS": "notDetermined"]
+            environment: ["FONDEST_UI_TEST_NOTIFICATION_STATUS": "notDetermined"]
         )
         await launch.start()
         let scheduling = try #require(launch.notifications)

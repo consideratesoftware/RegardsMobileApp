@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The Contacts and Calendar occasion cache (TF-12, §9 "Annual recurrence",
 /// §9a). Fakes only: no test reads the device stores or raises a prompt.

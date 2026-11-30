@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-05 slice 3, global target: the editor's save-time validation (I1). Every
 /// refusal must leave the whole store untouched and skip `onSaved`; every

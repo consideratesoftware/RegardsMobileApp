@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-11 slice 1: `ContactRepository.updateTracking(id:cadenceDays:)`, the
 /// field-scoped write behind the starter picker and its Settings re-entry.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Resilience proofs for `ContactsReconciler`: rerun recovery after a
 /// transient row failure, idempotence across repeated passes with no

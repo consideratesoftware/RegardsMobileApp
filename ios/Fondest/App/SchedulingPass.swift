@@ -495,5 +495,5 @@ extension SchedulingPass {
     }
 
     // Internal so the notification sync in its own file logs under the same category.
-    static let log = RegardsLogger.feature("SchedulingPass")
+    static let log = FondestLogger.feature("SchedulingPass")
 }

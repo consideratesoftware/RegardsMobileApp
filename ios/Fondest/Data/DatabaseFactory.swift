@@ -10,8 +10,8 @@ public enum DatabaseFactory {
         case applicationSupportDirectoryMissing
     }
 
-    /// Production database — persists under Application Support/Regards.
-    public static func makeDatabase(fileName: String = "regards.sqlite")
+    /// Production database — persists under Application Support/Fondest.
+    public static func makeDatabase(fileName: String = "fondest.sqlite")
         throws -> DatabaseQueue
     {
         let fm = FileManager.default
@@ -35,7 +35,7 @@ public enum DatabaseFactory {
         fileName: String,
         fileManager fm: FileManager = .default
     ) throws -> DatabaseQueue {
-        let dir = root.appendingPathComponent("Regards", isDirectory: true)
+        let dir = root.appendingPathComponent("Fondest", isDirectory: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
 
         // Apply file protection to the directory — every file created inside
@@ -46,7 +46,7 @@ public enum DatabaseFactory {
         )
 
         let queue = try DatabaseQueue(path: dir.appendingPathComponent(fileName).path)
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
         return queue
     }
 
@@ -54,7 +54,7 @@ public enum DatabaseFactory {
     /// round-trip rows without touching disk.
     public static func makeInMemoryDatabase() throws -> DatabaseQueue {
         let queue = try DatabaseQueue()
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
         return queue
     }
 }

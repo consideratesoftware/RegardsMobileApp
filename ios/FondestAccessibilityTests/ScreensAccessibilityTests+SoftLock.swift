@@ -1,11 +1,11 @@
 import XCTest
 
 /// TF-14 part 2: the expired-trial soft lock is read-only. With
-/// `REGARDS_UI_TEST_ENTITLEMENT=ended` every write control says "Unlock to
+/// `FONDEST_UI_TEST_ENTITLEMENT=ended` every write control says "Unlock to
 /// change.", opens the paywall and writes nothing. No sheet or editor opens.
 extension ScreensAccessibilityTests {
 
-    private static let endedEnvironment = ["REGARDS_UI_TEST_ENTITLEMENT": "ended"]
+    private static let endedEnvironment = ["FONDEST_UI_TEST_ENTITLEMENT": "ended"]
 
     /// The first Overdue row and the contact name its label starts with.
     @MainActor

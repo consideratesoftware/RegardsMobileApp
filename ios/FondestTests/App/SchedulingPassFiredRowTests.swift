@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Fired rows (TF-07e, §9 "Notification fired"): each run marks the rows
 /// whose time has come as fired. A fired row is history: the pass keeps it and

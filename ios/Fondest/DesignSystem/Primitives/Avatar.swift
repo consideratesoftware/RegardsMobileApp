@@ -70,7 +70,7 @@ public struct Avatar: View {
         .overlay {
             if hasAccentRing {
                 Circle()
-                    .stroke(RegardsDS.accent, lineWidth: 1.5)
+                    .stroke(FondestDS.accent, lineWidth: 1.5)
                     .frame(width: size + 6, height: size + 6)
             }
         }
@@ -97,7 +97,7 @@ public struct Avatar: View {
 }
 
 /// Fixed 5-tone palette. Every color is constructed via `Color(.sRGB, ...)`
-/// so wide-gamut displays match the rest of the design system (`RegardsPalette`
+/// so wide-gamut displays match the rest of the design system (`FondestPalette`
 /// is explicit sRGB). The unqualified `Color(red:green:blue:)` convenience
 /// initializer uses the generic RGB space, which drifts from sRGB off P3.
 struct AvatarTone: Sendable {

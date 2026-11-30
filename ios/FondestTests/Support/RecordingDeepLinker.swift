@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// A `DeepLinker` that records every call, for channel-action tests.
 @MainActor

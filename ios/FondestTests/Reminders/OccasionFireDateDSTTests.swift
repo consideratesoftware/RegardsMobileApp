@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ReminderEngine.occasionFireDate` around daylight-saving transitions
 /// (§9 contract 4 with contract 1, R5). A quiet end is a wall-clock time, so a

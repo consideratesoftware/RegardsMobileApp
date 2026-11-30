@@ -1,17 +1,17 @@
 import Foundation
 import StoreKitTest
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Opt-in, because `xcodebuild test` on the iOS 26.5 simulator runtime (the
 /// lane and CI runtime) never hands the `.storekit` file to `storekitd`
 /// (Apple FB22237318). There every `SKTestSession` call logs
 /// "Error saving configuration file" (SKInternalErrorDomain 3) and StoreKit
 /// falls through to the sandbox, where `AppStore.sync()` waits for a sign-in
-/// that never comes. Set `REGARDS_STOREKIT_TESTS=1` (from the command line,
-/// `TEST_RUNNER_REGARDS_STOREKIT_TESTS=1`) on a runtime where local StoreKit
+/// that never comes. Set `FONDEST_STOREKIT_TESTS=1` (from the command line,
+/// `TEST_RUNNER_FONDEST_STOREKIT_TESTS=1`) on a runtime where local StoreKit
 /// works.
-let storeKitTestsEnabled = ProcessInfo.processInfo.environment["REGARDS_STOREKIT_TESTS"] == "1"
+let storeKitTestsEnabled = ProcessInfo.processInfo.environment["FONDEST_STOREKIT_TESTS"] == "1"
 
 /// `StoreKitBilling`'s filter and restore decisions, without StoreKit, so
 /// they run in the default suite where the StoreKit suite is skipped.

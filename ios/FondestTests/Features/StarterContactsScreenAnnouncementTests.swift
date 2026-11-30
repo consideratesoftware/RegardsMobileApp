@@ -1,6 +1,6 @@
 import SwiftUI
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Done can hold "Saving…" through the writes and, from Settings, the
 /// reschedule, with nothing else spoken. The screen posts one "Saving" through

@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
-@testable import Regards
+@testable import Fondest
 
 /// TF-11 slice 4 (§10.8, R14's re-entry clause). The Settings Contacts access
 /// row has 3 behaviors, one per group of `ContactsAuthorizationStatus`:
@@ -385,7 +385,7 @@ struct SettingsContactsReentryCoordinatorTests {
     }
 
     /// Pin: the denied row sends the user to iOS Settings and promises that
-    /// Regards imports on return. That import is the existing foreground
+    /// Fondest imports on return. That import is the existing foreground
     /// reconcile, which passes on the code before this slice.
     @Test("Granting access in iOS Settings imports on the next foreground")
     func returningFromIOSSettingsImports() async throws {

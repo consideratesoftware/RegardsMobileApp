@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-12: the onboarding Calendar pre-prompt (§10 item 8, §14 PR30). It shows
 /// after the starter step (or the notification step) only when a Calendar

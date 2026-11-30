@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 // The "merged" tag in All Contacts (TF-10, §10 item 3). Cards stay
 // individual; a card is tagged when another active card shares its group.

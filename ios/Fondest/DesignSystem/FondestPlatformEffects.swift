@@ -1,13 +1,13 @@
 import SwiftUI
 
-private struct RegardsContactTransitionNamespaceKey: EnvironmentKey {
+private struct FondestContactTransitionNamespaceKey: EnvironmentKey {
     static let defaultValue: Namespace.ID? = nil
 }
 
 extension EnvironmentValues {
-    var regardsContactTransitionNamespace: Namespace.ID? {
-        get { self[RegardsContactTransitionNamespaceKey.self] }
-        set { self[RegardsContactTransitionNamespaceKey.self] = newValue }
+    var fondestContactTransitionNamespace: Namespace.ID? {
+        get { self[FondestContactTransitionNamespaceKey.self] }
+        set { self[FondestContactTransitionNamespaceKey.self] = newValue }
     }
 }
 
@@ -20,14 +20,14 @@ private struct ContactTransitionSourceModifier: ViewModifier {
     let isActive: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.regardsContactTransitionNamespace) private var namespace
+    @Environment(\.fondestContactTransitionNamespace) private var namespace
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *), isActive, let namespace, !reduceMotion {
             content.matchedTransitionSource(id: id, in: namespace) { source in
                 source
-                    .background(RegardsDS.surface)
+                    .background(FondestDS.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         } else {
@@ -40,7 +40,7 @@ private struct ContactTransitionDestinationModifier: ViewModifier {
     let id: UUID
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.regardsContactTransitionNamespace) private var namespace
+    @Environment(\.fondestContactTransitionNamespace) private var namespace
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -53,11 +53,11 @@ private struct ContactTransitionDestinationModifier: ViewModifier {
 }
 
 extension View {
-    func regardsContactTransitionSource(id: UUID, isActive: Bool = true) -> some View {
+    func fondestContactTransitionSource(id: UUID, isActive: Bool = true) -> some View {
         modifier(ContactTransitionSourceModifier(id: id, isActive: isActive))
     }
 
-    func regardsContactTransitionDestination(id: UUID) -> some View {
+    func fondestContactTransitionDestination(id: UUID) -> some View {
         modifier(ContactTransitionDestinationModifier(id: id))
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 // Upcoming under virtual merges (TF-10, TF-12). An absorbed card keeps its
 // fired rows as history, and Upcoming hides them: the group's cadence and

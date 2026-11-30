@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 import SwiftUI
 import Testing
-@testable import Regards
+@testable import Fondest
 
 @MainActor
 struct AllContactsViewModelTests {
@@ -314,5 +314,5 @@ private actor RecordingAllContactsRepository: ContactRepository {
     }
 }
 
-// `SettableContactRepository` lives in RegardsTests/Support — shared across
+// `SettableContactRepository` lives in FondestTests/Support — shared across
 // the AllContacts reconciliation/announcement suites.

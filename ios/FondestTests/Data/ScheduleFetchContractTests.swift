@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ReminderRepository.fetchSchedule()` (R66, ARCHITECTURE.md §9a): the
 /// one-shot read `SchedulingPass` uses instead of subscribing to

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-09 (§7 write-back): the Edit Contact diff names only the fields the
 /// user changed, and applying it onto the card read at save time changes

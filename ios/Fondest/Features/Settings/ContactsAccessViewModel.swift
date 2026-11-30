@@ -36,7 +36,7 @@ public final class ContactsAccessViewModel {
     /// can't undo a newer one.
     private var latestReadNumber = 0
     private var appliedReadNumber = 0
-    private static let log = RegardsLogger.feature("ContactsAccess")
+    private static let log = FondestLogger.feature("ContactsAccess")
 
     public init(
         source: any ContactsSource,
@@ -101,7 +101,7 @@ public final class ContactsAccessViewModel {
         }
     }
 
-    /// Opens the Regards page in iOS Settings, where Contacts access can be
+    /// Opens the Fondest page in iOS Settings, where Contacts access can be
     /// changed. Takes the `OpenURLAction` so a test can see the URL. Only for
     /// `.denied`: a restriction can't be lifted there, so it does nothing.
     public func openContactsSettings(using openURL: OpenURLAction) {

@@ -1,11 +1,11 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 @MainActor
 struct AppLaunchCoordinatorRecoveryTests {
     static let finishSetupFailureMessage =
-        "Contacts were imported, but Regards couldn't finish setup. Tap Finish setup to try again."
+        "Contacts were imported, but Fondest couldn't finish setup. Tap Finish setup to try again."
     nonisolated static let now = Date(timeIntervalSince1970: 1_785_600_000)
 
     @Test("A cancelled production open becomes visibly retryable")

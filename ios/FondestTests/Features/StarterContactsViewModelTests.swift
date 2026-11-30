@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-11 slice 2: the starter-contacts picker's state (§10.8, R14). The
 /// owner's rules (2026-10-17, ruling 3): pick 1 to 3 people, skippable,

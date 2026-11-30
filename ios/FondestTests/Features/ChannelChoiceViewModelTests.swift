@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-09 (R58): Contact Detail's channel sheet offers only the channels the
 /// card can fill, writes the pick with the chosen flag, and runs the pass for

@@ -19,7 +19,7 @@ struct InfoPlistTests {
         #expect(purpose.contains("only the fields you change"))
         #expect(purpose.contains("birthdays"))
         #expect(purpose.contains("other dates"))
-        #expect(!purpose.contains("Regards"))
+        #expect(!purpose.contains("Fondest"))
     }
 
     /// TF-12 (R17): full access is the only level that reads events. The
@@ -30,7 +30,7 @@ struct InfoPlistTests {
         let purpose = try #require(Bundle.main.object(forInfoDictionaryKey: key) as? String)
         #expect(purpose.contains("birthdays"))
         #expect(purpose.contains("never adds or changes"))
-        #expect(!purpose.contains("Regards"))
+        #expect(!purpose.contains("Fondest"))
         #expect(Bundle.main.object(forInfoDictionaryKey: "NSCalendarsWriteOnlyAccessUsageDescription") == nil)
         #expect(Bundle.main.object(forInfoDictionaryKey: "NSCalendarsUsageDescription") == nil)
     }

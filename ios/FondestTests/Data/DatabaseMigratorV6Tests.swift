@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Schema v6 (`Contact.preferredChannelChosen`, ARCHITECTURE.md §7; R58):
 /// fresh creation, the upgrade from v5 and from v1, and a second migrate.
@@ -44,7 +44,7 @@ struct DatabaseMigratorV6Tests {
     @Test("v5 upgrade leaves every contact unchosen with its channel and value unchanged")
     func v5ToV6LeavesEveryContactUnchosen() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v5")
         try await queue.write { db in
             try Self.insertSeed(db, id: "c1", channel: "sms", value: "+15555550101")
@@ -72,7 +72,7 @@ struct DatabaseMigratorV6Tests {
     @Test("v1 upgrade reaches the latest schema with the flag, and the contact reads unchosen")
     func v1UpgradeToLatestHasTheFlag() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
         try await queue.write { db in
             try Self.insertSeed(db, id: "00000000-0000-0000-0000-000000000001", channel: "phone_call", value: "")
@@ -83,14 +83,14 @@ struct DatabaseMigratorV6Tests {
         let contact = try #require(try await GRDBRepositories(dbQueue: queue).contacts.fetchAll().first)
         #expect(contact.preferredChannelIsChosen == false)
         #expect(contact.preferredChannel == .sms)
-        let applied = try await queue.read { db in try RegardsSchema.migrator().appliedIdentifiers(db) }
+        let applied = try await queue.read { db in try FondestSchema.migrator().appliedIdentifiers(db) }
         #expect(applied.contains("v6"))
     }
 
     @Test("A second launch's migrate keeps a chosen channel")
     func chosenFlagSurvivesASecondMigrate() async throws {
         let queue = try DatabaseQueue()
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
         let contacts = GRDBRepositories(dbQueue: queue).contacts
         let contact = Contact(
             systemContactRef: "second-migrate", displayName: "Kept",
@@ -100,7 +100,7 @@ struct DatabaseMigratorV6Tests {
         #expect(try await contacts.choosePreferredChannel(
             id: contact.id, channel: .whatsapp, value: "+15555550101", chosen: true))
 
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
 
         let reloaded = try #require(try await contacts.fetch(id: contact.id))
         #expect(reloaded.preferredChannelIsChosen)

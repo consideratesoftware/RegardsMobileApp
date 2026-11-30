@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-08 slice 4 (R58): the Settings default channel row rewrites only the
 /// contacts whose channel came from their contact card, writes the channel and

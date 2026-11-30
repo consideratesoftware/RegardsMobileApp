@@ -1,7 +1,7 @@
 import Foundation
 import os
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-11 slice 5: the notification step after the starter step. A coordinator
 /// without a notification seam keeps the old flow, which the existing suites

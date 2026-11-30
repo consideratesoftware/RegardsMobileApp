@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-14 part 2. While the trial has ended, Caught up and Snooze from a
 /// notification write nothing. Each one routes like a plain tap and opens
@@ -25,7 +25,7 @@ struct NotificationActionLockTests {
         let contact = try await Helpers.seed(harness, id: 760, suffix: "locked-caught-up")
         try await harness.scheduler.snooze(contactId: contact.id)
         let snoozedUntil = try #require(try await harness.scheduler.pendingSnoozeDate(contactId: contact.id))
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.caughtUp(contact.id), router: router)
 
@@ -46,7 +46,7 @@ struct NotificationActionLockTests {
         let store = try #require(harness.launch.entitlement)
         await store.refresh()
         let contact = try await Helpers.seed(harness, id: 761, suffix: "locked-snooze")
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.snooze(contact.id), router: router)
 
@@ -66,7 +66,7 @@ struct NotificationActionLockTests {
         let store = try #require(harness.launch.entitlement)
         #expect(store.tier == nil)
         let contact = try await Helpers.seed(harness, id: 762, suffix: "cold-unread")
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.caughtUp(contact.id), router: router)
 
@@ -91,7 +91,7 @@ struct NotificationActionLockTests {
         let harness = try await Self.readyHarness(backend: backend, billing: billing, profile: profile)
         let store = try #require(harness.launch.entitlement)
         let contact = try await Helpers.seed(harness, id: 763, suffix: "newer-refresh")
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
         let launch = harness.launch
 
         let handler = Task { await launch.handleNotificationAction(.caughtUp(contact.id), router: router) }
@@ -123,7 +123,7 @@ struct NotificationActionLockTests {
         let contact = try await Helpers.seed(harness, id: 764, suffix: "trial-ended-suspended")
         let end = try #require(store.trialEndsAt)
         clock.advance(by: end.timeIntervalSince(clock.now()) + 60)
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.caughtUp(contact.id), router: router)
 
@@ -142,7 +142,7 @@ struct NotificationActionLockTests {
         let store = try #require(harness.launch.entitlement)
         await store.refresh()
         let contact = try await Helpers.seed(harness, id: 765, suffix: "locked-tap")
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.opened(contact.id), router: router)
 
@@ -204,13 +204,13 @@ struct NotificationActionLockTests {
         // The tab root starts the store, which starts the update listener.
         await store.start()
         let contact = try await Helpers.seed(harness, id: 766, suffix: "unlock")
-        await harness.launch.handleNotificationAction(.caughtUp(contact.id), router: RegardsIntentRouter())
+        await harness.launch.handleNotificationAction(.caughtUp(contact.id), router: FondestIntentRouter())
         try await Helpers.expectUntouched(harness, contact)
 
         billing.owned.insert(BillingProductID.lifetime)
         billing.send()
         #expect(await pollUntil { store.tier == .lifetime })
-        await harness.launch.handleNotificationAction(.caughtUp(contact.id), router: RegardsIntentRouter())
+        await harness.launch.handleNotificationAction(.caughtUp(contact.id), router: FondestIntentRouter())
 
         let logs = try await harness.repositories.interactions.fetchRecent(forContact: contact.id, limit: 10)
         #expect(logs.map(\.source) == [.reminderCaughtUp])
@@ -226,7 +226,7 @@ extension NotificationActionLockTests {
     }
 
     /// The same composition as `NotificationActionHandlingTests.harness`,
-    /// with billing attached before `start()`, as `RegardsApp.init` does.
+    /// with billing attached before `start()`, as `FondestApp.init` does.
     /// `profile` replaces the backend's profile repository, and `clock`
     /// drives the runtime and so the entitlement store.
     static func readyHarness(
@@ -289,7 +289,7 @@ extension NotificationActionLockTests {
         return Helpers.Harness(launch: launch, fake: fake, repositories: repositories, scheduler: runtime.scheduler)
     }
 
-    static func expectRouted(_ router: RegardsIntentRouter, to contactId: UUID) {
+    static func expectRouted(_ router: FondestIntentRouter, to contactId: UUID) {
         #expect(router.request?.tab == .overdue)
         #expect(router.request?.contactId == contactId)
     }
@@ -299,8 +299,8 @@ extension NotificationActionLockTests {
         let caughtUp = try await Helpers.seed(harness, id: 770, suffix: "writes-caught-up")
         let snoozed = try await Helpers.seed(harness, id: 771, suffix: "writes-snooze")
 
-        await harness.launch.handleNotificationAction(.caughtUp(caughtUp.id), router: RegardsIntentRouter())
-        await harness.launch.handleNotificationAction(.snooze(snoozed.id), router: RegardsIntentRouter())
+        await harness.launch.handleNotificationAction(.caughtUp(caughtUp.id), router: FondestIntentRouter())
+        await harness.launch.handleNotificationAction(.snooze(snoozed.id), router: FondestIntentRouter())
 
         let logs = try await harness.repositories.interactions.fetchRecent(forContact: caughtUp.id, limit: 10)
         #expect(logs.map(\.source) == [.reminderCaughtUp])

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Export my data and Delete everything's data seam (TF-15), on both
 /// backends. `AppDataGRDBTests` covers what only the database can show.

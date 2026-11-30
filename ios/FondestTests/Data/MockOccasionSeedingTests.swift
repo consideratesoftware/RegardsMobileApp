@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The mock's representative occasions (Chewbacca's Life Day today, Shmi's
 /// birthday, Obi-Wan's anniversary) come from `MockRepositories

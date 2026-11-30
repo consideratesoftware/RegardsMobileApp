@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// DST-transition and fractional-offset-timezone coverage for `nextAllowedSlot`
 /// (ARCHITECTURE.md §9 contract 1, R1). The 2026 US transitions are Sundays, so

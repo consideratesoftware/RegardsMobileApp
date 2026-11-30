@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-14 part 2. While the trial has ended, Overdue, Upcoming and Contact
 /// Detail write nothing: each write returns false and asks for the paywall.

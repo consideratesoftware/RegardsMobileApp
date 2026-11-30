@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// A fired cadence row across a spring-forward day (§9 "Notification fired", §9a). Split from
 /// `SchedulingPassFiredRowTests`, which sits at SwiftLint's type-length limit. Each day has a gap that

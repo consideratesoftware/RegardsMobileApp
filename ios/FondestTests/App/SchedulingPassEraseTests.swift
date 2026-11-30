@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Delete everything's erase under the pass lock (TF-15, §9a Lock).
 struct SchedulingPassEraseTests {

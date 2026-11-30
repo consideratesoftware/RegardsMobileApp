@@ -1,12 +1,12 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 @MainActor
-struct RegardsIntentRouterTests {
+struct FondestIntentRouterTests {
     @Test("Repeated requests for the same tab retain distinct identities")
     func repeatedRequestsStayObservable() throws {
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         router.submit(.contacts)
         let first = try #require(router.request)
@@ -22,7 +22,7 @@ struct RegardsIntentRouterTests {
 
     @Test("Only the current request can be consumed")
     func consumeUsesRequestIdentity() throws {
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         router.submit(.upcoming)
         let request = try #require(router.request)
@@ -37,29 +37,29 @@ struct RegardsIntentRouterTests {
     @available(iOS 26.0, *)
     @Test("The App Intent routes every public section without personal data")
     func appIntentRoutesPublicSections() async throws {
-        #expect(OpenRegardsSectionIntent.supportedModes == .foreground(.immediate))
-        #expect(RegardsTab.allCases == [.overdue, .upcoming, .contacts, .settings])
+        #expect(OpenFondestSectionIntent.supportedModes == .foreground(.immediate))
+        #expect(FondestTab.allCases == [.overdue, .upcoming, .contacts, .settings])
 
-        for tab in RegardsTab.allCases {
-            let intent = OpenRegardsSectionIntent()
+        for tab in FondestTab.allCases {
+            let intent = OpenFondestSectionIntent()
             intent.section = tab
 
             _ = try await intent.perform()
             let submitted = try #require(
-                RegardsIntentRouter.shared.lastSubmittedRequest
+                FondestIntentRouter.shared.lastSubmittedRequest
             )
             #expect(submitted.tab == tab)
-            if let pending = RegardsIntentRouter.shared.request {
-                RegardsIntentRouter.shared.consume(pending.id)
+            if let pending = FondestIntentRouter.shared.request {
+                FondestIntentRouter.shared.consume(pending.id)
             }
         }
 
-        #expect(RegardsIntentRouter.shared.request == nil)
+        #expect(FondestIntentRouter.shared.request == nil)
     }
 
     @Test("Opening a section resets only that tab to its root")
     func openSectionResetsRequestedPath() {
-        let navigation = RegardsNavigationState(selected: .contacts)
+        let navigation = FondestNavigationState(selected: .contacts)
         navigation.overduePath.append(UUID())
         navigation.contactsPath.append(UUID())
         navigation.contactsSearchText = "no matches"
@@ -74,13 +74,13 @@ struct RegardsIntentRouterTests {
 
     @Test("Repeated same-tab requests still return to the section root")
     func repeatedSameTabRequestReturnsToRoot() {
-        let navigation = RegardsNavigationState(selected: .settings)
+        let navigation = FondestNavigationState(selected: .settings)
 
-        navigation.settingsPath.append(RegardsSettingsRoute.transparency)
+        navigation.settingsPath.append(FondestSettingsRoute.transparency)
         navigation.openRoot(.settings)
         #expect(navigation.settingsPath.isEmpty)
 
-        navigation.settingsPath.append(RegardsSettingsRoute.reminderWindows)
+        navigation.settingsPath.append(FondestSettingsRoute.reminderWindows)
         navigation.openRoot(.settings)
         #expect(navigation.selected == .settings)
         #expect(navigation.settingsPath.isEmpty)
@@ -88,10 +88,10 @@ struct RegardsIntentRouterTests {
 
     @Test("Opening with a contact resets Overdue and pushes that contact")
     func openWithContactResetsOverdueAndPushesIt() throws {
-        let navigation = RegardsNavigationState(selected: .settings)
+        let navigation = FondestNavigationState(selected: .settings)
         navigation.overduePath.append(UUID())
         navigation.overduePath.append(UUID())
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
         router.submit(.overdue, contactId: UUID())
         let request = try #require(router.request)
 
@@ -103,9 +103,9 @@ struct RegardsIntentRouterTests {
 
     @Test("Opening without a contact leaves Overdue at its root")
     func openWithoutContactShowsOverdueRoot() throws {
-        let navigation = RegardsNavigationState(selected: .settings)
+        let navigation = FondestNavigationState(selected: .settings)
         navigation.overduePath.append(UUID())
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
         router.submit(.overdue)
 
         navigation.open(try #require(router.request))

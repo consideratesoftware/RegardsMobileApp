@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `PurchaseViewModel` over `DebugBilling`: load, buy and restore messages,
 /// the busy guard, and the tip row state.

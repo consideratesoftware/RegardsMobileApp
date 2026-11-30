@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// A refused mark (§9 "Notification fired", §9a Run invariant). Split from
 /// `SchedulingPassFiredRowTests`, which sits at SwiftLint's type-length limit.

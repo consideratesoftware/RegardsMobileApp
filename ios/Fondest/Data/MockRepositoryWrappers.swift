@@ -52,7 +52,7 @@ struct MockContactRepository: ContactRepository {
     }
 
     /// Overrides the protocol's default (which reports zero corruption for
-    /// any in-memory backend) so the `REGARDS_UI_TEST_SEED_CORRUPT_ROW`
+    /// any in-memory backend) so the `FONDEST_UI_TEST_SEED_CORRUPT_ROW`
     /// fixture can make the All Contacts corruption banner reachable.
     func fetchAllWithDiagnostics() async throws -> ContactFetchReport {
         ContactFetchReport(contacts: await store.allContacts(), corrupted: await store.corruptionDiagnosticsList())

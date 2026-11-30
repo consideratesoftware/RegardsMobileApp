@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 // The Settings picker under virtual merges (TF-10). A card merged into
 // another card's group follows the primary's tracking, so it is not offered.

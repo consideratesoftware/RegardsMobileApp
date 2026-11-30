@@ -31,7 +31,7 @@ extension ScreensAccessibilityTests {
     /// contact on screen.
     @MainActor
     func testContactDetailOpenChannelFailureShowsAlert() throws {
-        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_DEEP_LINKS": "fails"])
+        let app = launchToOverdue(extraLaunchEnvironment: ["FONDEST_UI_TEST_DEEP_LINKS": "fails"])
         openContactDetail(named: "Leia Organa", fromTabIdentifier: "screen.overdue", in: app)
         let open = app.buttons["contact-detail.open-channel"]
         XCTAssertTrue(open.waitForExistence(timeout: 10))

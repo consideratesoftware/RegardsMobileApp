@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-05 slice 3, contact target: a per-contact override (I3, I5). The editor
 /// writes the target contact's override column and nothing else: not the
@@ -253,7 +253,7 @@ struct ReminderWindowsViewModelOverrideTests {
 
     /// The contact's row moves as soon as the override is saved, with no
     /// reload by the caller: the save's pass run (`run(for:)`, as
-    /// `RegardsTabRoot.makeContactReminderWindowsViewModel` wires it) rewrites
+    /// `FondestTabRoot.makeContactReminderWindowsViewModel` wires it) rewrites
     /// the row, and Upcoming follows `observeSchedule()`.
     @Test("Saving an override moves that contact's Upcoming row live")
     func overrideSaveMovesUpcomingRowLive() async throws {

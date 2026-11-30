@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import GRDB
-@testable import Regards
+@testable import Fondest
 
 /// Schema v4 (`ScheduledReminder.firedCycle`, ARCHITECTURE.md §7): fresh
 /// creation and upgrades from v1 and v3. Kept apart from
@@ -51,7 +51,7 @@ struct DatabaseMigratorV4Tests {
     )
     func v3ToV4LeavesFiredCycleNull(kind: ReminderKind, state: ReminderState) async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v3")
         let seeded = try await seedReminder(
             in: queue, kind: kind, state: state, scheduledFor: 1_800_000_100, snoozedUntil: 1_799_996_500)
@@ -69,7 +69,7 @@ struct DatabaseMigratorV4Tests {
     @Test("v1 upgrade straight to the latest schema backfills the floor and leaves the cycle NULL")
     func v1UpgradeToLatestBackfillsTheFloorAndLeavesTheCycleNull() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
         let cadence = try await seedReminder(in: queue, kind: .cadence, state: .pending, scheduledFor: 1_800_000_400)
         let birthday = try await seedReminder(in: queue, kind: .birthday, state: .fired, scheduledFor: 1_800_000_500)
@@ -89,11 +89,11 @@ struct DatabaseMigratorV4Tests {
     @Test("A second launch's migrate keeps a stored firedCycle")
     func secondMigrateKeepsAStoredCycle() async throws {
         let queue = try DatabaseQueue()
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
         let seeded = try await seedReminder(
             in: queue, kind: .cadence, state: .fired, scheduledFor: 1_800_000_600, firedCycle: 1_800_000_000)
 
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
 
         let stored = try await storedReminder(seeded.id, in: queue)
         #expect(stored.firedCycle == 1_800_000_000)
@@ -105,7 +105,7 @@ struct DatabaseMigratorV4Tests {
     @Test("A row in an upgraded store stores its cycle through the repository")
     func upgradedRowStoresTheCycleThroughTheRepository() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v3")
         let seeded = try await seedReminder(
             in: queue, kind: .cadence, state: .pending, scheduledFor: 1_800_000_700, snoozedUntil: 1_800_000_650)

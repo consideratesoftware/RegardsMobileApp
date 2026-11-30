@@ -4,7 +4,7 @@ import UIKit
 /// Announces a row-removing list action (Caught up / Snooze) and lands
 /// accessibility focus on a stable target once the list has settled.
 ///
-/// Mirrors `LaunchFailureAccessibilityEffects` (`RegardsApp.swift`) and
+/// Mirrors `LaunchFailureAccessibilityEffects` (`FondestApp.swift`) and
 /// `OnboardingAccessibilityEffects`'s announce → yield → focus sequence:
 /// removing a focused row with no announcement and nowhere for focus to land
 /// silently drops the VoiceOver cursor. `yieldControl` gives SwiftUI's

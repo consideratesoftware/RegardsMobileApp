@@ -42,7 +42,7 @@ public final class CalendarAccessViewModel {
     /// arrives after a newer one was applied is dropped.
     private var latestReadNumber = 0
     private var appliedReadNumber = 0
-    private static let log = RegardsLogger.feature("CalendarAccess")
+    private static let log = FondestLogger.feature("CalendarAccess")
 
     public init(
         source: any CalendarSource,

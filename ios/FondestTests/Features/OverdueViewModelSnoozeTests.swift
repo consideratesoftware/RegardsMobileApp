@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `OverdueViewModel.snooze` coverage, split out of
 /// `OverdueViewModelActionTests` when that suite crossed SwiftLint's

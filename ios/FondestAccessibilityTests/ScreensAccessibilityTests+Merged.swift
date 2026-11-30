@@ -1,12 +1,12 @@
 import XCTest
 
 // Virtual merges on Contacts and Contact Detail (TF-10, §10 items 3 and 4).
-// `REGARDS_UI_TEST_MERGED_FIXTURE` merges the duplicate Luke card into
+// `FONDEST_UI_TEST_MERGED_FIXTURE` merges the duplicate Luke card into
 // Luke's group, so both Luke rows carry the "merged" tag.
 extension ScreensAccessibilityTests {
     @MainActor
     private func launchToMergedContacts() -> (XCUIApplication, XCUIElementQuery) {
-        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_MERGED_FIXTURE": "1"])
+        let app = launchToOverdue(extraLaunchEnvironment: ["FONDEST_UI_TEST_MERGED_FIXTURE": "1"])
         navigateToTab(named: "Contacts", from: "screen.overdue", to: "screen.contacts", in: app)
         // Wait on the plain row id, not a label predicate (docs/accessibility.md
         // flake rule 1). The labels are read after the row shows.

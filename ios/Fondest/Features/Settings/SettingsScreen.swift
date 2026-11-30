@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum RegardsSettingsRoute: Hashable {
+enum FondestSettingsRoute: Hashable {
     case reminderWindows
     case mergeDuplicates
     case transparency
@@ -21,7 +21,7 @@ public struct SettingsScreen: View {
     /// the store).
     private let defaultChannel: DefaultChannelViewModel?
     /// Nil hides the Lifetime access and Support cards: a launch with no
-    /// billing (every UI-test fixture without `REGARDS_UI_TEST_ENTITLEMENT`,
+    /// billing (every UI-test fixture without `FONDEST_UI_TEST_ENTITLEMENT`,
     /// previews) shows today's screen.
     private let entitlement: EntitlementStore?
     /// Nil hides the Your data card (previews and tests that don't compose it).
@@ -63,7 +63,7 @@ public struct SettingsScreen: View {
                 }
 
                 SectionHeader("Reminders")
-                RegardsCard {
+                FondestCard {
                     VStack(spacing: 0) {
                         if let entitlement, entitlement.isLocked {
                             lockedRow(id: "reminder-windows", title: "Reminder windows", store: entitlement)
@@ -86,7 +86,7 @@ public struct SettingsScreen: View {
                 }
 
                 SectionHeader("People")
-                RegardsCard {
+                FondestCard {
                     VStack(spacing: 0) {
                         if let contactsAccess {
                             ContactsAccessRow(viewModel: contactsAccess, isFocused: $contactsRowFocused)
@@ -113,16 +113,16 @@ public struct SettingsScreen: View {
 
                 if let defaultChannel, defaultChannel.selection != nil {
                     SectionHeader("Channels")
-                    RegardsCard {
+                    FondestCard {
                         if let entitlement, entitlement.isLocked {
                             lockedRow(id: "default-channel", title: "Default channel", store: entitlement)
                         } else {
                             DefaultChannelRow(viewModel: defaultChannel)
                         }
                     }
-                    Text("Regards uses this for contacts whose channel came from their contact card.")
+                    Text("Fondest uses this for contacts whose channel came from their contact card.")
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 20)
                         .padding(.top, 8)
@@ -130,7 +130,7 @@ public struct SettingsScreen: View {
 
                 if let notifications, let status = notifications.status {
                     SectionHeader("Notifications")
-                    RegardsCard {
+                    FondestCard {
                         // Copy describes the permission only. Nothing
                         // schedules a notification until TF-07, so none of it
                         // may promise reminders. Each state is written out:
@@ -145,10 +145,10 @@ public struct SettingsScreen: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Turn on notifications")
                                             .font(.body.weight(.medium))
-                                            .foregroundStyle(RegardsDS.ink)
-                                        Text("iOS will ask whether Regards can show alerts and play sounds.")
+                                            .foregroundStyle(FondestDS.ink)
+                                        Text("iOS will ask whether Fondest can show alerts and play sounds.")
                                             .font(.footnote)
-                                            .foregroundStyle(RegardsDS.muted)
+                                            .foregroundStyle(FondestDS.muted)
                                     }
                                     Spacer()
                                 }
@@ -161,7 +161,7 @@ public struct SettingsScreen: View {
                             .accessibilityFocused($notificationRowFocused)
                             .accessibilityIdentifier("settings.notifications")
                             .accessibilityLabel("Turn on notifications")
-                            .accessibilityHint("iOS will ask whether Regards can show alerts and play sounds.")
+                            .accessibilityHint("iOS will ask whether Fondest can show alerts and play sounds.")
                         case .denied:
                             Button {
                                 notifications.openNotificationSettings(using: openURL)
@@ -170,15 +170,15 @@ public struct SettingsScreen: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Open iOS Settings")
                                             .font(.body.weight(.medium))
-                                            .foregroundStyle(RegardsDS.ink)
-                                        Text("Notifications are off for Regards.")
+                                            .foregroundStyle(FondestDS.ink)
+                                        Text("Notifications are off for Fondest.")
                                             .font(.footnote)
-                                            .foregroundStyle(RegardsDS.muted)
+                                            .foregroundStyle(FondestDS.muted)
                                     }
                                     Spacer()
                                     Image(systemName: "arrow.up.forward.app")
                                         .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(RegardsDS.muted)
+                                        .foregroundStyle(FondestDS.muted)
                                         .accessibilityHidden(true)
                                 }
                                 .padding(.horizontal, 16)
@@ -192,7 +192,7 @@ public struct SettingsScreen: View {
                             // The state is in the label, not only the hint, so
                             // it is heard with hints turned off.
                             .accessibilityLabel("Notifications off. Open iOS Settings")
-                            .accessibilityHint("Opens the notification settings for Regards in iOS.")
+                            .accessibilityHint("Opens the notification settings for Fondest in iOS.")
                         case .authorized:
                             // Plain text with no button trait: an authorized
                             // permission has nothing left to do, so a control
@@ -201,10 +201,10 @@ public struct SettingsScreen: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Notifications on")
                                         .font(.body.weight(.medium))
-                                        .foregroundStyle(RegardsDS.ink)
-                                    Text("Regards can show alerts and play sounds.")
+                                        .foregroundStyle(FondestDS.ink)
+                                    Text("Fondest can show alerts and play sounds.")
                                         .font(.footnote)
-                                        .foregroundStyle(RegardsDS.muted)
+                                        .foregroundStyle(FondestDS.muted)
                                 }
                                 Spacer()
                             }
@@ -219,7 +219,7 @@ public struct SettingsScreen: View {
                     if notifications.requestFailed {
                         Text(NotificationPermissionViewModel.requestFailedMessage)
                             .font(.footnote)
-                            .foregroundStyle(RegardsDS.danger)
+                            .foregroundStyle(FondestDS.danger)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 20)
                             .padding(.top, 8)
@@ -232,7 +232,7 @@ public struct SettingsScreen: View {
                 }
 
                 SectionHeader("Privacy")
-                RegardsCard {
+                FondestCard {
                     navRow(
                         id: "transparency",
                         title: "Transparency",
@@ -246,7 +246,7 @@ public struct SettingsScreen: View {
                 Color.clear.frame(height: 40)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("screen.settings")
         .navigationTitle("")
@@ -307,7 +307,7 @@ extension SettingsScreen {
         VStack(alignment: .leading, spacing: 4) {
             Text("Settings")
                 .font(.system(.largeTitle, weight: .bold))
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityAddTraits(.isHeader)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -327,15 +327,15 @@ extension SettingsScreen {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                     Text("Unlock to change.")
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                 }
                 Spacer()
                 Image(systemName: "lock")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
@@ -355,22 +355,22 @@ extension SettingsScreen {
         id: String,
         title: String,
         subtitle: String,
-        route: RegardsSettingsRoute
+        route: FondestSettingsRoute
     ) -> some View {
         NavigationLink(value: route) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                     Text(subtitle)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)

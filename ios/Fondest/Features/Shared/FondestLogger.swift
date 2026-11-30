@@ -7,14 +7,14 @@ import os
 ///
 /// Usage:
 /// ```
-/// static let log = RegardsLogger.feature("Overdue")
+/// static let log = FondestLogger.feature("Overdue")
 /// log.error("failed to load contacts: \(error, privacy: .private)")
 /// ```
-public enum RegardsLogger {
+public enum FondestLogger {
 
     /// Matches the app bundle identifier so Console filtering remains simple
-    /// (`subsystem:com.consideratesoftware.regards`).
-    public static let subsystem = "com.consideratesoftware.regards"
+    /// (`subsystem:com.consideratesoftware.fondest`).
+    public static let subsystem = "com.consideratesoftware.fondest"
 
     public static func feature(_ name: String) -> Logger {
         Logger(subsystem: subsystem, category: name)

@@ -45,7 +45,7 @@ extension ScreensAccessibilityTests {
     @MainActor
     func testContactDetailShowsTheWindowNeverOpensBadge() throws {
         let app = launchToContactDetailFromContacts(
-            extraLaunchEnvironment: ["REGARDS_UI_TEST_ZERO_CAPACITY_CONTACT": "1"])
+            extraLaunchEnvironment: ["FONDEST_UI_TEST_ZERO_CAPACITY_CONTACT": "1"])
         let badge = app.staticTexts["contact-detail.window-never-opens"]
 
         XCTAssertTrue(badge.waitForExistence(timeout: 10))

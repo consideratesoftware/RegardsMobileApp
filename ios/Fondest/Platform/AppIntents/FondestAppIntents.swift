@@ -3,10 +3,10 @@ import AppIntents
 /// App Shortcuts are an iOS 26 showcase surface. Earlier supported systems
 /// retain the complete in-app experience without registering this integration.
 @available(iOS 26.0, *)
-extension RegardsTab: AppEnum {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Regards section"
+extension FondestTab: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Fondest section"
 
-    static let caseDisplayRepresentations: [RegardsTab: DisplayRepresentation] = [
+    static let caseDisplayRepresentations: [FondestTab: DisplayRepresentation] = [
         .overdue: "Overdue",
         .upcoming: "Upcoming",
         .contacts: "Contacts",
@@ -15,15 +15,15 @@ extension RegardsTab: AppEnum {
 }
 
 @available(iOS 26.0, *)
-struct OpenRegardsSectionIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open Regards section"
+struct OpenFondestSectionIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Fondest section"
     static let description = IntentDescription(
-        "Open Regards directly to Overdue, Upcoming, Contacts, or Settings."
+        "Open Fondest directly to Overdue, Upcoming, Contacts, or Settings."
     )
     static let supportedModes: IntentModes = .foreground(.immediate)
 
     @Parameter(title: "Section")
-    var section: RegardsTab
+    var section: FondestTab
 
     static var parameterSummary: some ParameterSummary {
         Summary("Open \(\.$section)")
@@ -31,22 +31,22 @@ struct OpenRegardsSectionIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         await MainActor.run {
-            RegardsIntentRouter.shared.submit(section)
+            FondestIntentRouter.shared.submit(section)
         }
         return .result()
     }
 }
 
 @available(iOS 26.0, *)
-struct RegardsAppShortcuts: AppShortcutsProvider {
+struct FondestAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
-            intent: OpenRegardsSectionIntent(),
+            intent: OpenFondestSectionIntent(),
             phrases: [
                 "Open \(\.$section) in \(.applicationName)",
                 "Show \(\.$section) in \(.applicationName)",
             ],
-            shortTitle: "Open Regards",
+            shortTitle: "Open Fondest",
             systemImageName: "heart.text.square"
         )
     }

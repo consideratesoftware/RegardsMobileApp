@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import GRDB
-@testable import Regards
+@testable import Fondest
 
 /// Migration coverage for fresh latest-schema databases and upgrades from the
 /// shipped v1 schema (ARCHITECTURE.md §7).
@@ -68,7 +68,7 @@ extension DatabaseMigratorTests {
     func fileBackedEnvironmentCreatesProtectedStorageAndReopens() async throws {
         let fileManager = FileManager.default
         let root = fileManager.temporaryDirectory
-            .appendingPathComponent("RegardsDatabaseFactory-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("FondestDatabaseFactory-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
         // Best-effort teardown must not replace a more useful migration or
         // persistence failure with a temporary-directory cleanup error.
@@ -76,7 +76,7 @@ extension DatabaseMigratorTests {
 
         let fileName = "production-path.sqlite"
         let databaseURL = root
-            .appendingPathComponent("Regards", isDirectory: true)
+            .appendingPathComponent("Fondest", isDirectory: true)
             .appendingPathComponent(fileName)
         let onboardingDate = Date(timeIntervalSince1970: 1_800_000_000)
         let contact = Contact(
@@ -171,7 +171,7 @@ extension DatabaseMigratorTests {
     @Test("v1 upgrades to v2 without losing rows and normalizes JSON null (R39)")
     func v1UpgradesToV2() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
 
         let groupId = UUID(uuidString: "10000000-0000-0000-0000-000000000001")!
@@ -324,7 +324,7 @@ extension DatabaseMigratorTests {
     @Test("v1 upgrade preserves a legacy contact override and non-null quiet hours")
     func v1UpgradePreservesLegacyWindowJSON() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
 
         let contactID = try #require(

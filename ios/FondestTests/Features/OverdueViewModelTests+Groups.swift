@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 // Overdue under virtual merges (TF-10, §7): one row per group, counted from
 // the group's anchor. Before TF-10 each card had its own row and its own days.

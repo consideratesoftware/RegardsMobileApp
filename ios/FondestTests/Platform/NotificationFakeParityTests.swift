@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// R57 / PR #71. Slice 4's diff against `pendingRequests()` depends on the
 /// fakes answering consistently. Both fakes store each request through the

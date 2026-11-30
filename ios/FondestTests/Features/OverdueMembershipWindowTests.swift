@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Overdue membership depends on cadence alone (ARCHITECTURE.md §9,
 /// `overdueAt`), never on a reminder window. Editing a contact's window must

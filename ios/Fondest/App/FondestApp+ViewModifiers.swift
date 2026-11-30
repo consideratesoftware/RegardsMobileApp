@@ -1,8 +1,8 @@
 import SwiftUI
 
-// Split from RegardsApp.swift (lint file-length limit): small,
+// Split from FondestApp.swift (lint file-length limit): small,
 // self-contained `ViewModifier`s with no dependency on `RootView` or
-// `RegardsTabRoot`.
+// `FondestTabRoot`.
 
 /// Gives UI tests a deterministic way to exercise accessibility layouts
 /// without changing the shared Simulator's system settings.
@@ -18,7 +18,7 @@ import SwiftUI
 /// before this change; only the app side ever recognized just one value.
 struct UITestDynamicTypeOverride: ViewModifier {
 #if DEBUG
-    private let requestedSize = ProcessInfo.processInfo.environment["REGARDS_UI_TEST_DYNAMIC_TYPE"]
+    private let requestedSize = ProcessInfo.processInfo.environment["FONDEST_UI_TEST_DYNAMIC_TYPE"]
         .flatMap(Self.dynamicTypeSize(named:))
 #endif
 
@@ -60,7 +60,7 @@ struct UITestDynamicTypeOverride: ViewModifier {
 #endif
 }
 
-struct RegardsTabBarBehavior: ViewModifier {
+struct FondestTabBarBehavior: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {

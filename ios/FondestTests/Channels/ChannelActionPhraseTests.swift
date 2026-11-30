@@ -1,5 +1,5 @@
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// One exact phrase per channel for `Channel.actionPhrase(for:)`, which feeds
 /// the row hints and failure alert titles. A completeness check keeps a new

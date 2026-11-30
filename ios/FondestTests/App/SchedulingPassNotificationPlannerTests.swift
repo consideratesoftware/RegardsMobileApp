@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The pure notification planner (TF-07e slice 4, §9 contract 5, §11 item 7): grouping, copy, the
 /// whole-second floor and the cap order. No pass, no store.

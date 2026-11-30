@@ -21,11 +21,11 @@ extension ScreensAccessibilityTests {
         extraLaunchEnvironment: [String: String] = [:]
     ) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-first-launch-runtime")
-        app.launchEnvironment["REGARDS_UI_TEST_CONTACTS_OUTCOME"] = "denied-at-launch"
+        app.launchArguments.append("--fondest-first-launch-runtime")
+        app.launchEnvironment["FONDEST_UI_TEST_CONTACTS_OUTCOME"] = "denied-at-launch"
         for (key, value) in extraLaunchEnvironment { app.launchEnvironment[key] = value }
         if let dynamicTypeSize {
-            app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
+            app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
         }
         app.launch()
 
@@ -73,14 +73,14 @@ extension ScreensAccessibilityTests {
         )
         settings.terminate()
         app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "Regards should come back to the foreground.")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "Fondest should come back to the foreground.")
         XCTAssertTrue(contactsRow(in: app).label.hasPrefix("Contacts access off"))
     }
 
     @MainActor
     func testSettingsContactsAuthorizedIsStatusOnly() throws {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-first-launch-runtime")
+        app.launchArguments.append("--fondest-first-launch-runtime")
         app.launch()
         app.reachOnboardingStarterStep()
         let skip = app.buttons["starter.skip"]
@@ -99,7 +99,7 @@ extension ScreensAccessibilityTests {
     }
 
     /// With Contacts access off nothing was imported, and the empty picker must
-    /// say why and where to fix it. "Regards hasn't imported any contacts yet"
+    /// say why and where to fix it. "Fondest hasn't imported any contacts yet"
     /// would leave a denied user with no way forward.
     @MainActor
     private func openChoosePeopleWithContactsOff() -> XCUIApplication {
@@ -113,11 +113,11 @@ extension ScreensAccessibilityTests {
         let app = openChoosePeopleWithContactsOff()
 
         let reason = app.staticTexts[
-            "Regards can't see your contacts. Go back and turn on Contacts access to choose people."
+            "Fondest can't see your contacts. Go back and turn on Contacts access to choose people."
         ]
         XCTAssertTrue(reason.waitForExistence(timeout: 10), "The empty picker should say Contacts access is off.")
         XCTAssertFalse(
-            app.staticTexts["Regards hasn't imported any contacts yet."].exists,
+            app.staticTexts["Fondest hasn't imported any contacts yet."].exists,
             "The generic empty copy would hide why the list is empty."
         )
     }

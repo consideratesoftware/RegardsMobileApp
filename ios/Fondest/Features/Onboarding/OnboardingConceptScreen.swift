@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The first onboarding screen (ARCHITECTURE.md §10.8 (a)): what Regards is
+/// The first onboarding screen (ARCHITECTURE.md §10.8 (a)): what Fondest is
 /// for, before any permission ask. Its one action moves to the Contacts
 /// pre-prompt (`OnboardingScreen`).
 struct OnboardingConceptScreen: View {
@@ -15,7 +15,7 @@ struct OnboardingConceptScreen: View {
                         Text("Keep your people in your regards".uppercased())
                             .font(.caption2.weight(.medium))
                             .kerning(1.5)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                             .multilineTextAlignment(.center)
                             // Spoken in natural case: VoiceOver can read all-caps text letter by letter.
                             .accessibilityLabel("Keep your people in your regards")
@@ -25,21 +25,21 @@ struct OnboardingConceptScreen: View {
 
                     VStack(spacing: 12) {
                         Text("Who have you been meaning to call?")
-                            .font(RegardsFont.serifItalic(.title))
-                            .foregroundStyle(RegardsDS.ink)
+                            .font(FondestFont.serifItalic(.title))
+                            .foregroundStyle(FondestDS.ink)
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
                         Text(
                             "Pick a few people and how often you want to be in touch. "
-                            + "Regards reminds you when it's been too long, at times that suit you."
+                            + "Fondest reminds you when it's been too long, at times that suit you."
                         )
                         .font(.subheadline)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                         .multilineTextAlignment(.center)
                         .lineSpacing(3)
                         Text("Everything stays on this phone.")
                             .font(.subheadline)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                             .multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, 28)
@@ -48,12 +48,12 @@ struct OnboardingConceptScreen: View {
                     Button(action: onContinue) {
                         Text("Get started")
                             .font(.headline)
-                            .foregroundStyle(RegardsDS.background)
+                            .foregroundStyle(FondestDS.background)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 54)
                             .padding(.vertical, 8)
-                            .background(RegardsDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .background(FondestDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("onboarding.get-started")
@@ -65,7 +65,7 @@ struct OnboardingConceptScreen: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .accessibilityIdentifier("screen.onboarding-concept")
     }
 }

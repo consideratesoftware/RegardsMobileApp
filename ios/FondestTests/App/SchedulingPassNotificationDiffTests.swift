@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The notification diff (TF-07e slice 4, §9 contract 5, §9a): digests, moves, cancels, the 60-request
 /// cap, and the user promises Snooze, Caught up and Log other keep on the OS side. GRDB unless a test

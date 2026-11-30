@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The triggers that need their order or their wiring pinned (TF-07c, §9
 /// "App launch/foreground"): the pass runs after the Contacts reconcile on

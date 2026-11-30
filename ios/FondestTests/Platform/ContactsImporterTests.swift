@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Tests for `ContactsImporter.map(systemContact:now:)` — the pure mapping
 /// rules, split from `ContactsImporterTests` (orchestration) below to keep
@@ -441,6 +441,6 @@ private final class FakeContactsSource: ContactsSource, @unchecked Sendable {
     }
 }
 
-// `FailingWriteContactRepository` (RegardsTests/Support/ContactWriteTrackingFakes.swift)
+// `FailingWriteContactRepository` (FondestTests/Support/ContactWriteTrackingFakes.swift)
 // covers the same "permanently fails specific identifiers" shape this file
 // used to duplicate as `InterruptingContactRepository`.

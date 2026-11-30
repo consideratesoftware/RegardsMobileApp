@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `SchedulingPass.runFull()` and `run(for:)` (TF-07c, §9, §13): the rows the
 /// pass derives for every tracked contact, that a second run writes nothing,

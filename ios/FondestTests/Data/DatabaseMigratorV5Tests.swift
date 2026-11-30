@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Schema v5 (`UserProfile.defaultChannel`, ARCHITECTURE.md §7; R58): fresh
 /// creation and upgrades from v4 and v1. v5 also moves every stored
@@ -32,7 +32,7 @@ struct DatabaseMigratorV5Tests {
     @Test("v4 upgrade keeps the profile row and sets the default channel to sms")
     func upgradeFromV4KeepsTheProfileAndSetsSms() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v4")
         try await queue.write { db in
             try db.execute(sql: """
@@ -55,7 +55,7 @@ struct DatabaseMigratorV5Tests {
     @Test("v4 upgrade moves phone_call contacts to sms and leaves every other channel and value alone")
     func upgradeFromV4MovesPhoneCallContactsToSms() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v4")
         let seeds: [(id: String, channel: String, value: String)] = [
             ("c1", "phone_call", "+15555550101"),
@@ -90,7 +90,7 @@ struct DatabaseMigratorV5Tests {
     @Test("v1 upgrade reaches v5 with the new column and the backfill")
     func upgradeFromV1ReachesV5() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
         try await queue.write { db in
             try db.execute(sql: """
@@ -110,7 +110,7 @@ struct DatabaseMigratorV5Tests {
     @Test("A second launch's migrate keeps a chosen default channel and does not rerun the backfill")
     func secondMigrateKeepsTheChosenDefault() async throws {
         let queue = try DatabaseQueue()
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
         let repositories = GRDBRepositories(dbQueue: queue)
         var profile = try await repositories.profile.fetch()
         profile.defaultChannel = .signal
@@ -122,7 +122,7 @@ struct DatabaseMigratorV5Tests {
                 """)
         }
 
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
 
         #expect(try await repositories.profile.fetch().defaultChannel == .signal)
         #expect(try await repositories.contacts.fetchAll().first?.preferredChannel == .phoneCall)

@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// Shared world for the reminder-window editor suites. The stored values are
 /// deliberately not the app defaults (zone, horizon, occasion time, days), so

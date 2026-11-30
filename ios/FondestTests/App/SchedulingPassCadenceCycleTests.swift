@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The cadence cycle in rows (TF-07c, §9): what a fired row, a caught-up and
 /// a failed caught-up leave behind, and what the next run derives from them.

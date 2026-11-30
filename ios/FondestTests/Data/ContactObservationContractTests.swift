@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `observeTracked()` mock/GRDB contract parity (ARCHITECTURE.md §14 PR22 —
 /// "lists update live via observation"). Split from `RepositoriesTests.swift`

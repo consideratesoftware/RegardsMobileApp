@@ -1,4 +1,4 @@
-name: Regards
+name: Fondest
 
 options:
   bundleIdPrefix: com.consideratesoftware
@@ -24,7 +24,7 @@ settings:
     GCC_WARN_ABOUT_MISSING_NEWLINE: "YES"
     CLANG_WARN_DOCUMENTATION_COMMENTS: "YES"
     # Project-level default for test targets and anything that doesn't need a
-    # real identity. The Regards app target overrides this with automatic
+    # real identity. The Fondest app target overrides this with automatic
     # signing (see target-level settings below) for local device / TestFlight.
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGNING_REQUIRED: "NO"
@@ -44,19 +44,19 @@ packages:
     from: "6.29.0"
 
 targets:
-  Regards:
+  Fondest:
     type: application
     platform: iOS
     sources:
-      - path: Regards
+      - path: Fondest
         excludes:
           - "**/.DS_Store"
-      - path: Regards/PrivacyInfo.xcprivacy
+      - path: Fondest/PrivacyInfo.xcprivacy
         buildPhase: resources
     info:
-      path: Regards/Resources/Info.plist
+      path: Fondest/Resources/Info.plist
       properties:
-        CFBundleDisplayName: Regards
+        CFBundleDisplayName: Fondest
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
         LSRequiresIPhoneOS: true
@@ -96,11 +96,11 @@ targets:
           your device.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.consideratesoftware.regards
-        PRODUCT_NAME: Regards
+        PRODUCT_BUNDLE_IDENTIFIER: com.consideratesoftware.fondest
+        PRODUCT_NAME: Fondest
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
-        INFOPLIST_KEY_CFBundleDisplayName: Regards
+        INFOPLIST_KEY_CFBundleDisplayName: Fondest
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.social-networking
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -116,59 +116,59 @@ targets:
     dependencies:
       - package: GRDB
 
-  RegardsTests:
+  FondestTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: RegardsTests
+      - path: FondestTests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.consideratesoftware.RegardsTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.consideratesoftware.FondestTests
         GENERATE_INFOPLIST_FILE: "YES"
         # StoreKitTest's own header uses the iOS 18-deprecated
         # SKPaymentTransactionState, and warnings-as-errors would fail the
         # build of that system module. Our own deprecated calls still fail.
         OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -Wno-error=deprecated-declarations"
     dependencies:
-      - target: Regards
+      - target: Fondest
       # SKTestSession for StoreKitBillingTests. Products.storekit is a
       # resource of this bundle only, never of the app.
       - sdk: StoreKitTest.framework
 
-  RegardsAccessibilityTests:
+  FondestAccessibilityTests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: RegardsAccessibilityTests
+      - path: FondestAccessibilityTests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.consideratesoftware.RegardsAccessibilityTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.consideratesoftware.FondestAccessibilityTests
         GENERATE_INFOPLIST_FILE: "YES"
-        TEST_TARGET_NAME: Regards
+        TEST_TARGET_NAME: Fondest
     dependencies:
-      - target: Regards
+      - target: Fondest
 
 schemes:
-  Regards:
+  Fondest:
     build:
       targets:
-        Regards: all
+        Fondest: all
     run:
       config: Debug
       # Local StoreKit for manual Simulator runs. Tests open their own
       # SKTestSession, and Release builds use the App Store.
-      # REGARDS_BILLING turns on StoreKit for a Debug run from this scheme; a
+      # FONDEST_BILLING turns on StoreKit for a Debug run from this scheme; a
       # Debug build launched any other way has no billing and never locks.
-      storeKitConfiguration: RegardsTests/StoreKit/Products.storekit
+      storeKitConfiguration: FondestTests/StoreKit/Products.storekit
       environmentVariables:
-        REGARDS_BILLING: storekit
+        FONDEST_BILLING: storekit
     test:
       config: Debug
       parallelizable: true
       coverageEnabled: true
       targets:
-        - RegardsTests
-        - RegardsAccessibilityTests
+        - FondestTests
+        - FondestAccessibilityTests
     profile:
       config: Release
     analyze:
@@ -176,11 +176,11 @@ schemes:
     archive:
       config: Release
 
-  RegardsAccessibilityTests:
+  FondestAccessibilityTests:
     build:
       targets:
-        RegardsAccessibilityTests: all
+        FondestAccessibilityTests: all
     test:
       config: Debug
       targets:
-        - RegardsAccessibilityTests
+        - FondestAccessibilityTests

@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// The shared in-memory `ReminderRepository` fake (see `RepositoryFakes.swift`
 /// for the rest). With a `schedule` source it also serves the

@@ -35,7 +35,7 @@ final class DataControlsViewModel {
     /// Nil on the DEBUG mock launch, whose onboarding has nothing to run.
     private let erase: (@MainActor () async -> Bool)?
     private let announce: @MainActor (String) -> Void
-    private static let log = RegardsLogger.feature("DataControls")
+    private static let log = FondestLogger.feature("DataControls")
 
     init(
         data: any AppDataRepository,

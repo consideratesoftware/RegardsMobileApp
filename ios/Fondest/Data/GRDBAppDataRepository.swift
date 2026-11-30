@@ -24,7 +24,7 @@ struct GRDBAppDataRepository: AppDataRepository {
             }
             let export: [String: Any] = [
                 "exportedAt": exportedAt.ISO8601Format(),
-                "schema": try RegardsSchema.migrator().appliedMigrations(db).last ?? "",
+                "schema": try FondestSchema.migrator().appliedMigrations(db).last ?? "",
                 "tables": tables,
             ]
             return try JSONSerialization.data(withJSONObject: export, options: [.prettyPrinted, .sortedKeys])
@@ -78,5 +78,5 @@ struct GRDBAppDataRepository: AppDataRepository {
         return object
     }
 
-    private static let log = RegardsLogger.feature("AppData")
+    private static let log = FondestLogger.feature("AppData")
 }

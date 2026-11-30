@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 enum ContactWriteTrackingFakeFailure: Error {
     case failed

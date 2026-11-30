@@ -63,17 +63,17 @@ struct LinkContactsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(contact.displayName)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                     if let handle = member.phone ?? member.email {
                         Text(handle)
-                            .font(RegardsFont.mono(.caption))
-                            .foregroundStyle(RegardsDS.muted)
+                            .font(FondestFont.mono(.caption))
+                            .foregroundStyle(FondestDS.muted)
                     }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isPicked ? RegardsDS.accentInk : RegardsDS.muted)
+                    .foregroundStyle(isPicked ? FondestDS.accentInk : FondestDS.muted)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 44)

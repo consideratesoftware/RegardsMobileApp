@@ -1,7 +1,7 @@
 import Contacts
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-09 (§7 write-back): `CNContactsWriter.apply` writes an edit onto a
 /// `CNMutableContact` with the same rule the Domain tests prove, reusing

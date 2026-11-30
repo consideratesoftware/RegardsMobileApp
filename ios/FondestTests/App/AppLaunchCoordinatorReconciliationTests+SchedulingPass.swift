@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The scheduling pass after a Contacts store change (TF-07e, §9 triggers),
 /// in an extension only to keep `AppLaunchCoordinatorReconciliationTests`

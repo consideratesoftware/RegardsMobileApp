@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-05 slice 2: Upcoming follows the live global window and each contact's
 /// own override (ARCHITECTURE.md §9, R9b). Since TF-07f the pass resolves the

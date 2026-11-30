@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ContactDetailViewModel`'s action failure paths, split out of
 /// `ContactDetailViewModelTests` when that suite crossed SwiftLint's

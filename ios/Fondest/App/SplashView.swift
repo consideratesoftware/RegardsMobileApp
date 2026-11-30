@@ -6,7 +6,7 @@ struct SplashView: View {
 
     var body: some View {
         ZStack {
-            RegardsDS.background.ignoresSafeArea()
+            FondestDS.background.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 Spacer()
@@ -18,13 +18,13 @@ struct SplashView: View {
                 Spacer()
                 Text("© 2026 Considerate Software LLC")
                     .font(.footnote.weight(.medium))
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .padding(.bottom, 24)
                     .accessibilityHidden(true)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Regards. Loading.")
+        .accessibilityLabel("Fondest. Loading.")
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("launch.root")
     }

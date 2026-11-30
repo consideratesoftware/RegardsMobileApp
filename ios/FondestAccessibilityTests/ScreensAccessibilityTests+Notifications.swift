@@ -3,7 +3,7 @@ import XCTest
 /// The Settings notifications row in each permission state (§10 item 7).
 /// The mock launch never uses the real notification center: it uses
 /// `DebugNotificationScheduling`, with its status set from
-/// `REGARDS_UI_TEST_NOTIFICATION_STATUS` (or no seam at all for
+/// `FONDEST_UI_TEST_NOTIFICATION_STATUS` (or no seam at all for
 /// `unavailable`), so no system permission alert can cover an audit. Each test
 /// also pins what must not be there: a decided state has no "Turn on"
 /// control, and the authorized state has no button at all.
@@ -69,7 +69,7 @@ extension ScreensAccessibilityTests {
         )
         settings.terminate()
         app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "Regards should come back to the foreground.")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "Fondest should come back to the foreground.")
         XCTAssertTrue(notificationsRow(in: app).label.hasPrefix("Notifications off"))
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The `ContactRepository.updateReminderWindowOverride` protocol-extension
 /// fallback that in-memory fakes (like `StubContactRepository`) run: validate,

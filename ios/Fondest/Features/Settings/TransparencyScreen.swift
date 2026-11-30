@@ -19,7 +19,7 @@ public struct TransparencyScreen: View {
 
                 Text("Data Not Collected is our App Store declaration too. Lying there is grounds for removal.")
                     .font(.caption)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
                     .padding(.top, 22)
@@ -28,7 +28,7 @@ public struct TransparencyScreen: View {
                 Color.clear.frame(height: 40)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("screen.transparency")
         .navigationTitle("")
@@ -39,11 +39,11 @@ public struct TransparencyScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Transparency")
                 .font(.system(.largeTitle, weight: .bold))
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityAddTraits(.isHeader)
             Text("We say no call-home. Here's how you can check.")
-                .font(RegardsFont.serifItalic(.title3))
-                .foregroundStyle(RegardsDS.muted)
+                .font(FondestFont.serifItalic(.title3))
+                .foregroundStyle(FondestDS.muted)
                 .lineSpacing(2)
         }
         .padding(.horizontal, 20)
@@ -80,13 +80,13 @@ public struct TransparencyScreen: View {
         // `accentInk` (darker) instead of `accent` so white body copy passes
         // AA body contrast — white-on-accent measures ~3.7:1 (fails body AA);
         // white-on-accentInk measures ~8:1.
-        .background(RegardsDS.accentInk, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(FondestDS.accentInk, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var proofsSection: some View {
         VStack(spacing: 0) {
             SectionHeader("Technical proofs")
-            RegardsCard {
+            FondestCard {
                 VStack(spacing: 0) {
                     proofRow(
                         label: "Zero networking call sites (source-auditable)",
@@ -121,7 +121,7 @@ public struct TransparencyScreen: View {
     private var auditSection: some View {
         VStack(spacing: 0) {
             SectionHeader("Audit yourself")
-            RegardsCard {
+            FondestCard {
                 VStack(spacing: 0) {
                     auditRow(id: "transparency.source",
                              title: "Read the source",
@@ -146,7 +146,7 @@ public struct TransparencyScreen: View {
     private func proofRow(label: String, status: String, value: String?) -> some View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
-                Circle().fill(RegardsDS.accent).frame(width: 20, height: 20)
+                Circle().fill(FondestDS.accent).frame(width: 20, height: 20)
                 Image(systemName: "checkmark")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.white)
@@ -157,19 +157,19 @@ public struct TransparencyScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(label)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                 Text(status)
                     .font(.caption)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .lineSpacing(2)
                 if let value {
                     Text(value)
-                        .font(RegardsFont.mono(.caption))
-                        .foregroundStyle(RegardsDS.muted)
+                        .font(FondestFont.mono(.caption))
+                        .foregroundStyle(FondestDS.muted)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RegardsDS.hairSoft, in: RoundedRectangle(cornerRadius: 6))
+                        .background(FondestDS.hairSoft, in: RoundedRectangle(cornerRadius: 6))
                         .padding(.top, 2)
                 }
             }
@@ -193,15 +193,15 @@ public struct TransparencyScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                     Text(detail)
-                        .font(RegardsFont.mono(.caption))
-                        .foregroundStyle(isAccent ? RegardsDS.accentInk : RegardsDS.muted)
+                        .font(FondestFont.mono(.caption))
+                        .foregroundStyle(isAccent ? FondestDS.accentInk : FondestDS.muted)
                 }
                 Spacer()
                 Text("Open")
                     .font(.subheadline)
-                    .foregroundStyle(RegardsDS.accentInk)
+                    .foregroundStyle(FondestDS.accentInk)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)

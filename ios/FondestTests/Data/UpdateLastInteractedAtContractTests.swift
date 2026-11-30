@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Blocker (staged review): `ContactRepository.updateLastInteractedAt` —
 /// added the round every "Caught up" and "Log other" action started

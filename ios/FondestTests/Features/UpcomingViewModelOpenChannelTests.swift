@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `UpcomingViewModel.openChannel` (TF-08).
 @MainActor

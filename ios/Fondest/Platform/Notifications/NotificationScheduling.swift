@@ -20,9 +20,9 @@ public enum NotificationAuthorizationStatus: String, Sendable, Equatable {
 /// reminder, a digest for every contact sharing a slot start, or an occasion
 /// (birthday or anniversary). Occasions are never part of a digest.
 public enum NotificationCategory: String, Sendable, Equatable, CaseIterable {
-    case cadence = "regards.cadence"
-    case digest = "regards.digest"
-    case occasion = "regards.occasion"
+    case cadence = "fondest.cadence"
+    case digest = "fondest.digest"
+    case occasion = "fondest.occasion"
 }
 
 /// A notification action the user took, decoded from the OS response.
@@ -136,8 +136,8 @@ public final class UserNotificationsAdapter: NSObject, NotificationScheduling, U
     private let continuation: AsyncStream<NotificationAction>.Continuation
 
     private static let contactIdKey = "contactId"
-    private static let caughtUpActionIdentifier = "regards.caught-up"
-    private static let snoozeActionIdentifier = "regards.snooze"
+    private static let caughtUpActionIdentifier = "fondest.caught-up"
+    private static let snoozeActionIdentifier = "fondest.snooze"
 
     /// Internal so a test can build a fresh adapter; see the type's comment.
     override init() {
@@ -197,7 +197,7 @@ public final class UserNotificationsAdapter: NSObject, NotificationScheduling, U
 
     // MARK: - UNUserNotificationCenterDelegate
 
-    /// What a notification shows while Regards is in the foreground. Without
+    /// What a notification shows while Fondest is in the foreground. Without
     /// the delegate method below, the system shows nothing.
     static let foregroundPresentationOptions: UNNotificationPresentationOptions = [.banner, .list, .sound]
 

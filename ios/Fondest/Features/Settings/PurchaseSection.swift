@@ -19,12 +19,12 @@ struct PurchaseSection: View {
 
     var body: some View {
         SectionHeader("Lifetime access")
-        RegardsCard {
+        FondestCard {
             VStack(spacing: 0) {
                 if let status = PurchaseViewModel.statusLine(tier: store.tier, daysLeft: store.trialDaysLeft) {
                     Text(status)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 6)
@@ -61,7 +61,7 @@ struct PurchaseSection: View {
 
         if isLifetime {
             SectionHeader("Support")
-            RegardsCard {
+            FondestCard {
                 tips
             }
             footnote("Tips are optional and unlock nothing.", id: "settings.support.note")
@@ -77,7 +77,7 @@ struct PurchaseSection: View {
         case .loading:
             Text("Loading tips…")
                 .font(.body)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
@@ -85,7 +85,7 @@ struct PurchaseSection: View {
             VStack(spacing: 0) {
                 Text(PurchaseViewModel.loadFailedText)
                     .font(.body)
-                    .foregroundStyle(RegardsDS.danger)
+                    .foregroundStyle(FondestDS.danger)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
@@ -112,7 +112,7 @@ struct PurchaseSection: View {
             // again, so a control here would be inert.
             Text("\(product.displayName). Thank you.")
                 .font(.body)
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
@@ -124,11 +124,11 @@ struct PurchaseSection: View {
                 HStack {
                     Text(product.displayName)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                     Spacer()
                     Text(product.displayPrice)
                         .font(.body)
-                        .foregroundStyle(RegardsDS.accentInk)
+                        .foregroundStyle(FondestDS.accentInk)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
@@ -153,11 +153,11 @@ struct PurchaseSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.accentInk)
+                        .foregroundStyle(FondestDS.accentInk)
                     if let subtitle {
                         Text(subtitle)
                             .font(.footnote)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                     }
                 }
                 Spacer()
@@ -176,7 +176,7 @@ struct PurchaseSection: View {
     private func footnote(_ text: String, id: String) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(RegardsDS.muted)
+            .foregroundStyle(FondestDS.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
             .padding(.top, 8)

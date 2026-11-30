@@ -5,7 +5,7 @@ import Observation
 final class AllContactsViewModel {
     private(set) var contacts: [Contact] = []
     private(set) var now: Date = .distantPast
-    private(set) var loadState: RegardsLoadState = .loading
+    private(set) var loadState: FondestLoadState = .loading
     /// Rows the repository could not decode this load (R50). Healthy
     /// contacts stay usable alongside this — the corrupt row is never
     /// dropped from the database, just excluded from `contacts`.
@@ -117,5 +117,5 @@ final class AllContactsViewModel {
         }.map(\.id))
     }
 
-    private static let log = RegardsLogger.feature("AllContacts")
+    private static let log = FondestLogger.feature("AllContacts")
 }

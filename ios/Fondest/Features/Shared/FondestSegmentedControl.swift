@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Two-option route switcher shared by the Overdue and Upcoming tabs.
-public struct RegardsSegmentedControl<Tab: Hashable>: View {
+public struct FondestSegmentedControl<Tab: Hashable>: View {
     public struct Option: Identifiable {
         public let id: Tab
         public let label: String
@@ -36,7 +36,7 @@ public struct RegardsSegmentedControl<Tab: Hashable>: View {
             }
         }
         .padding(3)
-        .background(RegardsDS.hairSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(FondestDS.hairSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal, 20)
         .sensoryFeedback(.selection, trigger: selection)
     }
@@ -56,7 +56,7 @@ public struct RegardsSegmentedControl<Tab: Hashable>: View {
                     HStack(spacing: 6) {
                         Text(opt.label)
                             .font(.subheadline.weight(selection == opt.id ? .semibold : .medium))
-                            .foregroundStyle(RegardsDS.ink)
+                            .foregroundStyle(FondestDS.ink)
                         if let count = opt.count {
                             Text("\(count)")
                                 .font(.caption.weight(.semibold))
@@ -65,12 +65,12 @@ public struct RegardsSegmentedControl<Tab: Hashable>: View {
                                 .background(
                                     Capsule().fill(
                                         selection == opt.id
-                                            ? RegardsDS.accentSoft
-                                            : RegardsDS.hairSoft
+                                            ? FondestDS.accentSoft
+                                            : FondestDS.hairSoft
                                     )
                                 )
                                 .foregroundStyle(
-                                    selection == opt.id ? RegardsDS.accentInk : RegardsDS.muted
+                                    selection == opt.id ? FondestDS.accentInk : FondestDS.muted
                                 )
                         }
                     }
@@ -78,7 +78,7 @@ public struct RegardsSegmentedControl<Tab: Hashable>: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                     .modifier(
-                        RegardsSegmentSelectionSurface(
+                        FondestSegmentSelectionSurface(
                             isSelected: selection == opt.id,
                             namespace: selectionTransition
                         )
@@ -87,14 +87,14 @@ public struct RegardsSegmentedControl<Tab: Hashable>: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(opt.label)\(opt.count.map { ", \($0)" } ?? "")")
                 .accessibilityAddTraits(selection == opt.id ? .isSelected : [])
-                .accessibilityIdentifier("regards-segment.\(opt.label.lowercased())")
+                .accessibilityIdentifier("fondest-segment.\(opt.label.lowercased())")
             }
         }
     }
 
 }
 
-private struct RegardsSegmentSelectionSurface: ViewModifier {
+private struct FondestSegmentSelectionSurface: ViewModifier {
     let isSelected: Bool
     let namespace: Namespace.ID
 
@@ -104,15 +104,15 @@ private struct RegardsSegmentSelectionSurface: ViewModifier {
             if #available(iOS 26.0, *) {
                 content
                     .glassEffect(
-                        .regular.tint(RegardsDS.accentSoft).interactive(),
+                        .regular.tint(FondestDS.accentSoft).interactive(),
                         in: .rect(cornerRadius: 9)
                     )
-                    .glassEffectID("regards.segment.selection", in: namespace)
+                    .glassEffectID("fondest.segment.selection", in: namespace)
             } else {
                 content.background {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(RegardsDS.surface)
-                        .shadow(color: RegardsDS.ink.opacity(0.06), radius: 1, y: 1)
+                        .fill(FondestDS.surface)
+                        .shadow(color: FondestDS.ink.opacity(0.06), radius: 1, y: 1)
                 }
             }
         } else {

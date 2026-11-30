@@ -1,11 +1,11 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
-/// Stress suite — **not part of the default `RegardsTests` CI gate**
-/// (`.github/workflows/ios-ci.yml`'s "Run RegardsTests" step explicitly
+/// Stress suite — **not part of the default `FondestTests` CI gate**
+/// (`.github/workflows/ios-ci.yml`'s "Run FondestTests" step explicitly
 /// `-skip-testing:`s this file). Run it manually (`xcodebuild test
-/// -only-testing:RegardsTests/ContactsSourceStressTests`) when touching
+/// -only-testing:FondestTests/ContactsSourceStressTests`) when touching
 /// `runOffCooperativePool` itself or investigating a real R25 regression.
 ///
 /// Round 10: a hosted reviewer correctly flagged that

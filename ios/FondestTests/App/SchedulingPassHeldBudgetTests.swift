@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The 60-request budget while Contacts is unknown (§9a, R66). A held occasion row takes a slot only while its
 /// request is pending with the OS, so a failed read never cancels a cadence request to make room for a held

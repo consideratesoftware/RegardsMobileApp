@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Scan Regards/ for networking call sites
+      - name: Scan Fondest/ for networking call sites
         run: scripts/check-no-network.sh
 
   domain-purity-grep:
@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Scan ios/Regards/Domain for platform imports
+      - name: Scan ios/Fondest/Domain for platform imports
         run: scripts/check-domain-purity.sh
 
   android-manifest-guard:

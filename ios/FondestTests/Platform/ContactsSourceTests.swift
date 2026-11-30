@@ -1,7 +1,7 @@
 import Contacts
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// R25 — `CNContactsSource.fetchAllContacts` used to run `enumerateContacts`
 /// synchronously on whatever cooperative-pool thread the runtime handed the

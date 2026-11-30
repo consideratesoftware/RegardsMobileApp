@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Contact Detail under virtual merges (TF-10, §10 item 4). Any card of a
 /// group opens as the group: the face's cadence, reminders and actions, the

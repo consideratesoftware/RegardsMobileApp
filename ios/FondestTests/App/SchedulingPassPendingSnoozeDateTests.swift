@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `SchedulingPass.pendingSnoozeDate` and `nextReminderDate` coverage, split out of
 /// `SchedulingPassTests` when that struct crossed SwiftLint's 300-line type

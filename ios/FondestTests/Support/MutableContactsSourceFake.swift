@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// A `ContactsSource` whose authorization status and visible contact list
 /// can change between calls — for scenarios a fixed fixture can't model,

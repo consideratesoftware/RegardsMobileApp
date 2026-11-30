@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Gap-only Sundays (R62) where the transition lands at midnight, and probes
 /// on the gap Sunday itself before the gap.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Blocker: under `.limited`, `fetchAllContacts()` only ever returns the
 /// picker-selected subset, so a stored contact outside it isn't evidence of

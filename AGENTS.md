@@ -14,13 +14,13 @@ then `TESTFLIGHT_PLAN.md`, before implementing anything non-trivial. Section
 cross-references in code comments point into `ARCHITECTURE.md`; §1–§17 must
 never be renumbered.
 
-Regards is a **local-first, no-backend, no-network** mobile app. Privacy is a merge-gated invariant (see the privacy-grep guard below), not a marketing claim.
+Fondest is a **local-first, no-backend, no-network** mobile app. Privacy is a merge-gated invariant (see the privacy-grep guard below), not a marketing claim.
 
 Status: pre-alpha, iOS-first. The `android/` directory is a scaffold only: architecture, port map, and the `AN-##` execution queue live in `ANDROID_PORT.md`, and Android feature work is gated by decision #41 (§16). PRs are not currently accepted (solo project under PolyForm Noncommercial 1.0.0).
 
 ## iOS — the only live platform today
 
-All iOS work lives under `ios/`. The Xcode project is generated from `ios/project.yml` by **XcodeGen**; never hand-edit `Regards.xcodeproj`.
+All iOS work lives under `ios/`. The Xcode project is generated from `ios/project.yml` by **XcodeGen**; never hand-edit `Fondest.xcodeproj`.
 
 ### Setup
 
@@ -35,18 +35,18 @@ brew install xcodegen swiftlint
 cd ios && xcodegen generate
 ```
 
-Commit both `project.yml` *and* the regenerated `Regards.xcodeproj/`. CI runs `xcodegen generate && git diff --exit-code` — a drifted xcodeproj fails the `xcodegen-determinism` job.
+Commit both `project.yml` *and* the regenerated `Fondest.xcodeproj/`. CI runs `xcodegen generate && git diff --exit-code` — a drifted xcodeproj fails the `xcodegen-determinism` job.
 
 ### Build and test
 
 ```bash
 cd ios
-xcodebuild -project Regards.xcodeproj -scheme Regards \
+xcodebuild -project Fondest.xcodeproj -scheme Fondest \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -onlyUsePackageVersionsFromResolvedFile build
 
 # Full test action (both unit + accessibility suites):
-xcodebuild -project Regards.xcodeproj -scheme Regards \
+xcodebuild -project Fondest.xcodeproj -scheme Fondest \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -onlyUsePackageVersionsFromResolvedFile test
 ```
@@ -57,15 +57,15 @@ Run a single suite or test:
 
 ```bash
 # Only the swift-testing unit bundle
-xcodebuild ... -only-testing:RegardsTests test
+xcodebuild ... -only-testing:FondestTests test
 # Only the accessibility XCUITest bundle
-xcodebuild ... -only-testing:RegardsAccessibilityTests test
+xcodebuild ... -only-testing:FondestAccessibilityTests test
 # A specific test identifier
-xcodebuild ... -only-testing:RegardsTests/OverdueViewModelTests/testName test
+xcodebuild ... -only-testing:FondestTests/OverdueViewModelTests/testName test
 ```
 
 The unused `RegardsUITests` placeholder target was removed in TF-01. User-flow
-automation belongs in `RegardsAccessibilityTests` until a real general UI suite
+automation belongs in `FondestAccessibilityTests` until a real general UI suite
 has an owned release criterion.
 
 ### Lint
@@ -80,12 +80,12 @@ Notable SwiftLint customizations in `.swiftlint.yml`: a custom rule (`button_req
 
 The app follows a strict layered design (ARCHITECTURE.md §5). Two of those layer boundaries are enforced by grep-based CI guards in `.github/workflows/guards.yml`:
 
-1. **Domain purity (§5).** `ios/Regards/Domain/**` must be pure Swift. No imports from `UIKit`, `SwiftUI`, `Contacts`, `EventKit`, `UserNotifications`, `GRDB`, `StoreKit`, or `Network`, including preconcurrency and selective imports. Platform-dependent code belongs in `Regards/Platform/` or `Regards/Data/`.
-2. **No networking anywhere in app sources (§11).** The shared privacy guard scans `ios/Regards` for call sites of `URLSession*`, `NWConnection/Endpoint/Listener/PathMonitor/Interface/Path`, `URLRequest`, `URLProtocol`, `NSURLConnection`, `CFSocket*`, and `CF{Read,Write}Stream*`. The pattern matches `Foo.` or `Foo(`, so the same names may appear as bare tokens in user-facing copy without tripping the gate. Narrow any new copy around these terms carefully.
+1. **Domain purity (§5).** `ios/Fondest/Domain/**` must be pure Swift. No imports from `UIKit`, `SwiftUI`, `Contacts`, `EventKit`, `UserNotifications`, `GRDB`, `StoreKit`, or `Network`, including preconcurrency and selective imports. Platform-dependent code belongs in `Fondest/Platform/` or `Fondest/Data/`.
+2. **No networking anywhere in app sources (§11).** The shared privacy guard scans `ios/Fondest` for call sites of `URLSession*`, `NWConnection/Endpoint/Listener/PathMonitor/Interface/Path`, `URLRequest`, `URLProtocol`, `NSURLConnection`, `CFSocket*`, and `CF{Read,Write}Stream*`. The pattern matches `Foo.` or `Foo(`, so the same names may appear as bare tokens in user-facing copy without tripping the gate. Narrow any new copy around these terms carefully.
 
-Layout inside `ios/Regards/`:
+Layout inside `ios/Fondest/`:
 
-- `App/` — `@main` app entry (`RegardsApp.swift`), the production-first
+- `App/` — `@main` app entry (`FondestApp.swift`), the production-first
   `AppLaunchCoordinator`, and `AppEnvironment` (the repository bundle injected
   at the root view).
 - `Domain/` — pure-Swift entities (`Contact`, `Channel`, `TimeOfDay`, `DayOfWeek`, `ReminderWindow`, …), the `ReminderEngine`, `DuplicateDetector`, `ChannelCatalog`, `DeepLinkBuilder`. Unit-tested in isolation.
@@ -96,9 +96,9 @@ Layout inside `ios/Regards/`:
   permission, action, and scheduling seam (`NotificationScheduling.swift`);
   production scheduling waits for TF-07e slice 4 (R57). `Calendar/`,
   `DeepLinks/`, and `Billing/` arrive in Phases 1C–2 (ARCHITECTURE.md §12).
-- `DesignSystem/` — `RegardsDS` tokens (colors, typography, WCAG contrast helpers) and shared primitives (`Avatar`, `ChannelGlyph`, `Tag`, `Wordmark`).
+- `DesignSystem/` — `FondestDS` tokens (colors, typography, WCAG contrast helpers) and shared primitives (`Avatar`, `ChannelGlyph`, `Tag`, `Wordmark`).
 - `Features/` — one folder per screen (`Overdue`, `Upcoming`, `Contacts`, `ContactDetail`, `EditContact`, `MergeDuplicates`, `ReminderWindows`, `Onboarding`, `Settings`, `Shared`). Each screen owns its `*Screen.swift` view and a `*ViewModel.swift` where stateful.
-- `Resources/` — `Info.plist`, asset catalog. (`PrivacyInfo.xcprivacy` lives at `ios/Regards/PrivacyInfo.xcprivacy`, not under `Resources/` — it's added as an explicit resource in `project.yml`.)
+- `Resources/` — `Info.plist`, asset catalog. (`PrivacyInfo.xcprivacy` lives at `ios/Fondest/PrivacyInfo.xcprivacy`, not under `Resources/` — it's added as an explicit resource in `project.yml`.)
 
 ### Production runtime and dependency injection
 
@@ -113,7 +113,7 @@ Navigation uses **one `NavigationStack` per tab** with per-tab `NavigationPath` 
 
 ## Accessibility is release-blocking
 
-`RegardsAccessibilityTests` runs `XCUIApplication.performAccessibilityAudit()`
+`FondestAccessibilityTests` runs `XCUIApplication.performAccessibilityAudit()`
 across the registered screens. Pull requests run focused regressions for
 changed flows (the manual smoke goes to the pre-release device pass); the
 one-run audit after merges plus nightly and pre-release 5× stress workflows
@@ -218,7 +218,7 @@ to trigger the hosted review against the final base.
 
 ## Things to avoid
 
-- Hand-editing `Regards.xcodeproj/` — always go via `project.yml` + `xcodegen generate`.
+- Hand-editing `Fondest.xcodeproj/` — always go via `project.yml` + `xcodegen generate`.
 - Importing Apple frameworks from `Domain/`.
 - Adding any networking primitive — even via an indirect wrapper — without explicitly updating ARCHITECTURE.md §11 and the privacy-grep guard first.
 - Writing back to system Contacts outside the partial-field `CNSaveRequest` pattern described in §7 (never delete, never bulk-edit, never merge system contacts — merges are virtual via the local `ContactGroup` table).

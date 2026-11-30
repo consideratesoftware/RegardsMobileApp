@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Locates this test bundle, which holds `Products.storekit`.
 final class BillingTestBundle {
@@ -38,7 +38,7 @@ struct StoreKitConfigurationTests {
             BillingProductID.tipThanks: "6.99",
             BillingProductID.tipFeature: "14.99",
         ])
-        #expect(BillingProductID.all.allSatisfy { !$0.lowercased().contains("regards") })
+        #expect(BillingProductID.all.allSatisfy { !$0.lowercased().contains("fondest") })
         #expect(Set(BillingProductID.all).count == 4)
     }
 }

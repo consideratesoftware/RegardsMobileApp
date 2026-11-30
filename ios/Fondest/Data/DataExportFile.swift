@@ -45,5 +45,5 @@ struct DataExportFile: Sendable {
         return String(format: "data-export-%04d-%02d-%02d.json", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
 
-    private static let log = RegardsLogger.feature("DataExport")
+    private static let log = FondestLogger.feature("DataExport")
 }

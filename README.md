@@ -1,8 +1,8 @@
-# Regards
+# Fondest
 
 **Keep your people in your regards.**
 
-Regards is a local-first mobile app that reminds you to stay in touch with the people who matter — at times that respect your day, with one tap into your preferred way to reach out.
+Fondest is a local-first mobile app that reminds you to stay in touch with the people who matter — at times that respect your day, with one tap into your preferred way to reach out.
 
 It answers one question: *"Who have I been meaning to talk to, but haven't?"*
 
@@ -23,21 +23,21 @@ It answers one question: *"Who have I been meaning to talk to, but haven't?"*
 ## What it doesn't do
 
 - No cloud. No account. No sync.
-- No message reading. Regards never looks at your email, SMS, or messenger history.
+- No message reading. Fondest never looks at your email, SMS, or messenger history.
 - No analytics, no trackers, no ads, ever.
 - No AI suggestions for what to say. You know your people better than a model does.
 - No subscription. One-time purchase with a 7-day free trial, plus an optional tip jar.
 
 ## Privacy — verifiable, not marketing
 
-Regards makes a strong privacy claim and backs it up with technical, legal, and transparency guarantees:
+Fondest makes a strong privacy claim and backs it up with technical, legal, and transparency guarantees:
 
 - **iOS: no networking code in our modules.** CI rejects networking call sites,
   and App Transport Security stays on strict defaults with every exception
   disabled. V1 billing will use the OS-provided StoreKit framework.
 - **Data at rest uses iOS Data Protection.** The local database uses
   `NSFileProtectionCompleteUntilFirstUserAuthentication`.
-- **Contacts are read on-device only.** Editing a contact writes only the fields you change, through `CNSaveRequest`. Regards never deletes, bulk-edits, or merges your system contacts.
+- **Contacts are read on-device only.** Editing a contact writes only the fields you change, through `CNSaveRequest`. Fondest never deletes, bulk-edits, or merges your system contacts.
 - **Calendar access is optional, local-only, and read-only.** No OAuth calendar integrations — ever.
 - **Source is available for audit.** Every line of code is publicly readable under the license below.
 - **App Store declaration:** "Data Not Collected" across the board.
@@ -93,7 +93,7 @@ The entire build is being documented publicly, biweekly, on Substack — from be
 
 ## Contributing
 
-This is a solo-developer project in its earliest phase. The code is source-available so you can **read, audit, learn from, and fork it for personal or educational use** — that's a core part of the privacy claim. Bug reports and feature suggestions via [GitHub Issues](https://github.com/consideratesoftware/RegardsMobileApp/issues) are welcome.
+This is a solo-developer project in its earliest phase. The code is source-available so you can **read, audit, learn from, and fork it for personal or educational use** — that's a core part of the privacy claim. Bug reports and feature suggestions via [GitHub Issues](https://github.com/consideratesoftware/FondestMobileApp/issues) are welcome.
 
 Pull requests are **not currently being accepted** while the architecture is still stabilizing. That will change once V1 ships. When it does, contributors will be asked to sign a CLA so the project retains the ability to relicense later if warranted.
 
@@ -101,11 +101,11 @@ Commercial use, resale, or redistribution of the code or a derivative app is **n
 
 ## License
 
-Regards is released under the **[PolyForm Noncommercial License 1.0.0](./LICENSE)**.
+Fondest is released under the **[PolyForm Noncommercial License 1.0.0](./LICENSE)**.
 
 In plain English: you can read the code, run it locally, learn from it, fork it for personal or educational purposes, and audit the privacy claims. You **cannot** sell it, redistribute it commercially, or ship a paid fork to an app store.
 
-This is "source-available," not "open source" in the OSI sense. The distinction matters to purists, and Regards respects it — this README will never call the project open source. The choice of PolyForm-NC over MIT/Apache is about protecting against commercial cloning while preserving every bit of the transparency that makes the privacy claim credible. See [`ARCHITECTURE.md`](./ARCHITECTURE.md) §11 for the full rationale.
+This is "source-available," not "open source" in the OSI sense. The distinction matters to purists, and Fondest respects it — this README will never call the project open source. The choice of PolyForm-NC over MIT/Apache is about protecting against commercial cloning while preserving every bit of the transparency that makes the privacy claim credible. See [`ARCHITECTURE.md`](./ARCHITECTURE.md) §11 for the full rationale.
 
 ---
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-11 integration after TF-07c (§9: starter tracking is a cadence edit).
 /// A `save()` that lands at least 1 write calls `onSaved` exactly once, before

@@ -48,7 +48,7 @@ public final class EditContactViewModel {
     public var phones: [ContactCard.Entry] = []
     public var emails: [ContactCard.Entry] = []
 
-    /// The Regards-local notes, shown read-only.
+    /// The Fondest-local notes, shown read-only.
     public let notes: String
 
     private var base: ContactCard?
@@ -65,7 +65,7 @@ public final class EditContactViewModel {
     private let announce: @MainActor (String) -> Void
     /// Nil when the launch has no billing, which never locks (TF-14).
     private let entitlement: EntitlementStore?
-    private static let log = RegardsLogger.feature("EditContact")
+    private static let log = FondestLogger.feature("EditContact")
 
     static let blankNameMessage = "Add a first or last name."
     /// Spoken for a save that fails after the user left the screen, where

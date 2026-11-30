@@ -2,7 +2,7 @@ import SwiftUI
 
 public struct UpcomingScreen: View {
     let viewModel: UpcomingViewModel
-    @State private var segment: RegardsSegment = .upcoming
+    @State private var segment: FondestSegment = .upcoming
     // Wrapped in `@State` via `init` below, not a plain default-initialized
     // property — see `RowActionAnnouncer`'s doc comment for why.
     @State private var rowActionAnnouncer: RowActionAnnouncer
@@ -29,7 +29,7 @@ public struct UpcomingScreen: View {
         self._rowActionAnnouncer = State(initialValue: rowActionAnnouncer)
     }
 
-    // `List`, not `ScrollView` + `RegardsCard` — see `OverdueScreen`'s
+    // `List`, not `ScrollView` + `FondestCard` — see `OverdueScreen`'s
     // matching doc comment (owner decision, reversing R52) for why.
     public var body: some View {
         List {
@@ -38,7 +38,7 @@ public struct UpcomingScreen: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         // See `OverdueScreen.body`'s matching `.safeAreaInset` for why this
         // is needed: the floating/minimizing tab bar does not reserve its
         // own footprint in `List`'s automatic bottom content inset, so the
@@ -49,7 +49,7 @@ public struct UpcomingScreen: View {
         .navigationTitle("Upcoming")
         .navigationBarTitleDisplayMode(.large)
         .accessibilityIdentifier("screen.upcoming")
-        // Initial load is owned by `RegardsTabRoot`; `.onAppear` reloads on
+        // Initial load is owned by `FondestTabRoot`; `.onAppear` reloads on
         // every subsequent appearance — see `OverdueScreen`'s matching
         // doc comment for why a tab switch, not a `NavigationStack` pop,
         // is the trigger since round 12.
@@ -79,12 +79,12 @@ public struct UpcomingScreen: View {
     private var header: some View {
         Text("Next \(viewModel.horizonDays) days")
             .font(.subheadline)
-            .foregroundStyle(RegardsDS.muted)
+            .foregroundStyle(FondestDS.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityFocused($isSubtitleFocused)
             .plainListRow(topPadding: 4)
 
-        RegardsSegmentedControl(
+        FondestSegmentedControl(
             selection: Binding(
                 get: { segment },
                 set: { newValue in
@@ -101,7 +101,7 @@ public struct UpcomingScreen: View {
 
         Text("Get ahead of things — mark someone caught up before the reminder fires.")
             .font(.footnote)
-            .foregroundStyle(RegardsDS.muted)
+            .foregroundStyle(FondestDS.muted)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .plainListRow(topPadding: 8, bottomPadding: 14)
@@ -141,8 +141,8 @@ public struct UpcomingScreen: View {
                                 }
                             }
                         )
-                        .listRowBackground(RegardsDS.surface)
-                        .listRowSeparatorTint(RegardsDS.hair)
+                        .listRowBackground(FondestDS.surface)
+                        .listRowSeparatorTint(FondestDS.hair)
                     }
                 } header: {
                     SectionHeader(group.header)
@@ -168,7 +168,7 @@ public struct UpcomingScreen: View {
     private var empty: some View {
         ContentUnavailableView {
             Label("Nothing upcoming", systemImage: "calendar")
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
         } description: {
             Text("Reminders for the next \(viewModel.horizonDays) days will show up here.")
         }
@@ -185,7 +185,7 @@ public struct UpcomingScreen: View {
                 Task { await viewModel.load() }
             }
             .buttonStyle(.borderedProminent)
-            .tint(RegardsDS.accentInk)
+            .tint(FondestDS.accentInk)
         }
         .frame(maxWidth: .infinity)
     }
@@ -256,7 +256,7 @@ struct UpcomingRow: View {
         // specifically (vs. nav-bar actions or segmented-control
         // buttons that also live on this screen).
         .accessibilityIdentifier("upcoming.row")
-        // No `.regardsContactTransitionSource` any more (round 12) — see
+        // No `.fondestContactTransitionSource` any more (round 12) — see
         // `OverdueRow`'s matching comment for why.
         // Swipe right → Caught up, cadence rows only (owner decision round
         // 12, matching the tap-target reasoning `OverdueRow` carries and
@@ -276,12 +276,12 @@ struct UpcomingRow: View {
     private var nameAndTag: some View {
         HStack(spacing: 6) {
             Text(row.name)
-                .font(RegardsFont.rowTitle())
-                .foregroundStyle(RegardsDS.ink)
+                .font(FondestFont.rowTitle())
+                .foregroundStyle(FondestDS.ink)
             if row.kind == .birthday {
-                RegardsTag("birthday", tone: .accent)
+                FondestTag("birthday", tone: .accent)
             } else if row.kind == .anniversary {
-                RegardsTag("anniversary", tone: .accent)
+                FondestTag("anniversary", tone: .accent)
             }
         }
     }
@@ -310,14 +310,14 @@ struct UpcomingRow: View {
         if let occasionText = row.occasionText {
             Text(occasionText)
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
         }
     }
 
     private var time: some View {
         Text(row.timeOfDayText)
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(RegardsDS.ink)
+            .foregroundStyle(FondestDS.ink)
             .monospacedDigit()
     }
 
@@ -345,7 +345,7 @@ private struct CaughtUpSwipeAction: ViewModifier {
                 } label: {
                     Label("Caught up", systemImage: isLocked ? "lock" : "checkmark")
                 }
-                .tint(RegardsDS.accentInk)
+                .tint(FondestDS.accentInk)
                 .accessibilityLabel(
                     isLocked ? EntitlementStore.lockedLabel("Mark \(name) caught up") : "Mark \(name) caught up"
                 )

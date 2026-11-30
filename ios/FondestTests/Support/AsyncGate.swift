@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// A manually-releasable async gate for tests that need to pause a
 /// suspension point deterministically — e.g. holding a `load()` call's

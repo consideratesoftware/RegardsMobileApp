@@ -16,17 +16,17 @@ struct TrialEndedBanner: View {
                     Text("Reminders keep working. Unlock to make changes.")
                         .font(.footnote)
                 }
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(RegardsDS.accentInk)
+                    .foregroundStyle(FondestDS.accentInk)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .frame(minHeight: 44)
-            .background(RegardsDS.accentSoft)
+            .background(FondestDS.accentSoft)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

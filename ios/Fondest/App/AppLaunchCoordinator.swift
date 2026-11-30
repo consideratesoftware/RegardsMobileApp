@@ -32,7 +32,7 @@ final class AppLaunchCoordinator {
     /// `recordReconciliationCoalesce()`, never assign them directly. Kept as
     /// a plain (non-`@ObservationIgnored`) stored property so reads through
     /// the computed properties below still register with `@Observable`
-    /// tracking — `RootView` depends on that to re-render `RegardsTabRoot`
+    /// tracking — `RootView` depends on that to re-render `FondestTabRoot`
     /// with a fresh `reconciliationGeneration` after every pass.
     private struct ReconciliationCounters {
         var passes = 0
@@ -42,7 +42,7 @@ final class AppLaunchCoordinator {
 
     /// Completed reconciliation passes (launch + foreground + store-change).
     /// `AllContactsScreen` reloads when this changes (via `RootView` →
-    /// `RegardsTabRoot`'s `reconciliationGeneration`); tests also await a
+    /// `FondestTabRoot`'s `reconciliationGeneration`); tests also await a
     /// specific pass deterministically instead of sleeping.
     var reconciliationCount: Int { reconciliationCounters.passes }
     /// Incremented each time a trigger arrived while a pass was already in
@@ -282,10 +282,10 @@ final class AppLaunchCoordinator {
             }
         } catch is CancellationError {
             runtime = nil
-            statusMessage = "Regards couldn't finish opening its local data. Try again."
+            statusMessage = "Fondest couldn't finish opening its local data. Try again."
             phase = .failed
         } catch {
-            statusMessage = "Regards couldn't open its local data. Try again."
+            statusMessage = "Fondest couldn't open its local data. Try again."
             phase = .failed
         }
     }
@@ -352,7 +352,7 @@ final class AppLaunchCoordinator {
         } catch {
             statusMessage = onboardingCompletionPending
                 ? Self.postImportCompletionFailureMessage
-                : "Regards couldn't save onboarding progress. Try again."
+                : "Fondest couldn't save onboarding progress. Try again."
             canContinueWithoutContacts = true
         }
     }
@@ -455,9 +455,9 @@ final class AppLaunchCoordinator {
     }
 
     private static let importFailureMessage =
-        "Regards couldn't finish importing contacts. Retry to resume, or continue without contacts."
+        "Fondest couldn't finish importing contacts. Retry to resume, or continue without contacts."
     private static let postImportCompletionFailureMessage =
-        "Contacts were imported, but Regards couldn't finish setup. Tap Finish setup to try again."
+        "Contacts were imported, but Fondest couldn't finish setup. Tap Finish setup to try again."
 }
 
 /// Launch inputs, outside the class body to keep it under `type_body_length`.

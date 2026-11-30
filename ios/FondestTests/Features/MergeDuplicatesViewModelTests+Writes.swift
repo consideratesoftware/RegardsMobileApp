@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Merge, unmerge and Skip on Merge Duplicates (TF-10, §10 item 6). Merge and
 /// unmerge run through `SchedulingPass.regroup`; Skip stores the pair key.

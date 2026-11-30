@@ -2,8 +2,8 @@ import Foundation
 
 /// Picks the `Billing` for this launch. Release always gets `StoreKitBilling`.
 /// DEBUG rules, in order:
-/// 1. `REGARDS_UI_TEST_ENTITLEMENT` set: `DebugBilling`. It is supported only
-///    with `--regards-mock-runtime`, so its clock is the mock runtime's frozen
+/// 1. `FONDEST_UI_TEST_ENTITLEMENT` set: `DebugBilling`. It is supported only
+///    with `--fondest-mock-runtime`, so its clock is the mock runtime's frozen
 ///    clock, the same one the store reads.
 /// 2. Any fixture launch argument without it: nil, so every existing UI test
 ///    runs on today's UI.
@@ -11,17 +11,17 @@ import Foundation
 ///    never finishes transactions behind a test's `SKTestSession`. It ranks
 ///    above rule 4 because the test action inherits the run action's
 ///    environment.
-/// 4. `REGARDS_BILLING` equal to `storekit` (set by the Regards scheme's run
+/// 4. `FONDEST_BILLING` equal to `storekit` (set by the Fondest scheme's run
 ///    action): `StoreKitBilling`.
 /// 5. Anything else: nil. A Debug build launched without the scheme (on a
 ///    device, say) has no products and no local `.storekit`, and a developer
 ///    phone's trial start is months old, so it would open locked for good.
 enum BillingConfiguration {
     static let fixtureArguments = [
-        "--regards-mock-runtime",
-        "--regards-first-launch-runtime",
-        "--regards-launch-fails-once",
-        "--regards-ready-without-runtime",
+        "--fondest-mock-runtime",
+        "--fondest-first-launch-runtime",
+        "--fondest-launch-fails-once",
+        "--fondest-ready-without-runtime",
     ]
 
     @MainActor
@@ -32,21 +32,21 @@ enum BillingConfiguration {
     @MainActor
     static func make(arguments: [String], environment: [String: String]) -> (any Billing)? {
 #if DEBUG
-        if let entitlement = environment["REGARDS_UI_TEST_ENTITLEMENT"] {
-            let isMockRuntime = arguments.contains("--regards-mock-runtime")
+        if let entitlement = environment["FONDEST_UI_TEST_ENTITLEMENT"] {
+            let isMockRuntime = arguments.contains("--fondest-mock-runtime")
             let clock: @Sendable () -> Date = { isMockRuntime ? MockRepositories.defaultNow : Date() }
             return DebugBilling(
                 entitlement: DebugBilling.Scenario(rawValue: entitlement) ?? .trial,
                 purchaseOutcome: DebugBilling.PurchaseResult(
-                    rawValue: environment["REGARDS_UI_TEST_PURCHASE_OUTCOME"] ?? ""
+                    rawValue: environment["FONDEST_UI_TEST_PURCHASE_OUTCOME"] ?? ""
                 ) ?? .purchased,
-                productsFail: environment["REGARDS_UI_TEST_PRODUCTS"] == "fail",
+                productsFail: environment["FONDEST_UI_TEST_PRODUCTS"] == "fail",
                 clock: clock
             )
         }
         if arguments.contains(where: fixtureArguments.contains) { return nil }
         if environment["XCTestConfigurationFilePath"] != nil { return nil }
-        return environment["REGARDS_BILLING"] == "storekit" ? StoreKitBilling() : nil
+        return environment["FONDEST_BILLING"] == "storekit" ? StoreKitBilling() : nil
 #else
         return StoreKitBilling()
 #endif

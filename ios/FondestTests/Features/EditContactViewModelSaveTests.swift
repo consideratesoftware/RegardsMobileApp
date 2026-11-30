@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-09 review fixes: the form stays locked until a save finishes, a
 /// refusal is announced, the channel value follows the saved card, and a

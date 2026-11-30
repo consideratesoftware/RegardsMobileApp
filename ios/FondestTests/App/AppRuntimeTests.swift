@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 struct AppRuntimeTests {
 
@@ -8,7 +8,7 @@ struct AppRuntimeTests {
     @MainActor
     func mockCompositionSharesClockAndWindow() async throws {
         let runtime = AppRuntime.makeMock()
-        let viewModel = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let viewModel = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
         // The seed cast's occasions come from the occasion provider; the pass
         // writes their rows, and Life Day's (today, 09:00) fired already.
         try await runtime.scheduler.runFull()
@@ -41,9 +41,9 @@ struct AppRuntimeTests {
         let contact = try #require(
             try await runtime.environment.contacts.fetch(id: group.primaryContactId)
         )
-        let overdue = RegardsTabRoot.makeOverdueViewModel(runtime: runtime)
-        let allContacts = RegardsTabRoot.makeAllContactsViewModel(runtime: runtime)
-        let detail = RegardsTabRoot.makeContactDetailViewModel(
+        let overdue = FondestTabRoot.makeOverdueViewModel(runtime: runtime)
+        let allContacts = FondestTabRoot.makeAllContactsViewModel(runtime: runtime)
+        let detail = FondestTabRoot.makeContactDetailViewModel(
             contactId: contact.id,
             runtime: runtime
         )
@@ -171,7 +171,7 @@ struct AppRuntimeTests {
         try await seedEnvironment.window.saveGlobal(persistedWindow)
 
         let runtime = try await AppRuntime.makeProduction(environment: seedEnvironment)
-        let viewModel = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let viewModel = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
 
         #expect(runtime.window.digestHorizonDays == horizonDays)
         #expect(viewModel.horizonDays == horizonDays)
@@ -183,8 +183,8 @@ struct AppRuntimeTests {
     @MainActor
     func settingsEditorSaveUpdatesUpcoming() async throws {
         let runtime = AppRuntime.makeMock()
-        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
-        let editor = RegardsTabRoot.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcoming)
+        let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let editor = FondestTabRoot.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcoming)
         await editor.load()
         let before = try await runtime.environment.window.fetchGlobal()
         let newHorizon = before.digestHorizonDays == 7 ? 30 : 7
@@ -238,7 +238,7 @@ struct AppRuntimeTests {
         var stale = try #require(try await cadenceRow(zoe))
         stale.scheduledFor = runtime.clock().addingTimeInterval(30 * 86_400)
         try await environment.reminders.upsert(stale)
-        let picker = RegardsTabRoot.makeStarterContactsViewModel(runtime: runtime)
+        let picker = FondestTabRoot.makeStarterContactsViewModel(runtime: runtime)
         await picker.load()
         picker.toggle(xena.id)
         picker.toggle(yara.id)
@@ -274,7 +274,7 @@ struct AppRuntimeTests {
             reminders: CountingReminderRepository(base.reminders, failUpsertsForContact: ana.id),
             interactions: base.interactions, window: base.window, profile: base.profile)
         let runtime = try await Self.fixedClockRuntime(environment)
-        let picker = RegardsTabRoot.makeStarterContactsViewModel(runtime: runtime)
+        let picker = FondestTabRoot.makeStarterContactsViewModel(runtime: runtime)
         await picker.load()
         picker.toggle(ana.id)
         picker.toggle(ben.id)
@@ -371,7 +371,7 @@ struct AppRuntimeTests {
         await coordinator.start()
 
         #expect(coordinator.phase == .ready)
-        let viewModel = RegardsTabRoot.makeUpcomingViewModel(runtime: try #require(coordinator.runtime))
+        let viewModel = FondestTabRoot.makeUpcomingViewModel(runtime: try #require(coordinator.runtime))
         await viewModel.load()
         let kinds = Set(viewModel.groups.flatMap(\.rows).map(\.kind))
         #expect(kinds.isSuperset(of: [.birthday, .anniversary]))
@@ -411,7 +411,7 @@ extension AppRuntimeTests {
         let padme = try #require(
             try await runtime.environment.contacts.fetchAll().first { $0.systemContactRef == "sys-padme" }
         )
-        let overdue = RegardsTabRoot.makeOverdueViewModel(runtime: runtime)
+        let overdue = FondestTabRoot.makeOverdueViewModel(runtime: runtime)
         await overdue.load()
         #expect(overdue.rows.contains { $0.contactId == padme.id }, "Setup: Padmé is overdue.")
 
@@ -449,7 +449,7 @@ extension AppRuntimeTests {
         let cast = try await runtime.environment.contacts.fetchAll()
         let contact = try #require(cast.first { $0.systemContactRef == ref })
         try await runtime.scheduler.runFull()
-        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
         await upcoming.load()
         func cadenceDate() -> Date? {
             upcoming.groups.flatMap(\.rows).first { $0.contactId == contact.id && $0.kind == .cadence }?.scheduledFor

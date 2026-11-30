@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Failure, degenerate-window, and spoken-label coverage for Upcoming.
 ///

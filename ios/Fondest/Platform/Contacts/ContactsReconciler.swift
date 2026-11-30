@@ -387,7 +387,7 @@ public struct ContactsReconciler: Sendable {
     /// nothing about whether a resync actually had a chance to finish.
     static let archiveDebounceFloor: TimeInterval = 5 * 60
 
-    private static let log = RegardsLogger.feature("ContactsReconciler")
+    private static let log = FondestLogger.feature("ContactsReconciler")
 }
 
 /// SHA-256 hex digest of a `systemContactRef` — the only form of a contact

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `nextAllowedSlot(includingContainingSlot: true)` reports the start of the
 /// slot a probe is inside, and SchedulingPass names a digest after that start

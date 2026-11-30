@@ -1,10 +1,10 @@
 import Foundation
 
-extension RegardsTabRoot {
+extension FondestTabRoot {
     /// The global reminder-window editor, composed like the factories in
-    /// `RegardsApp.swift` (same justification: `AppRuntimeTests` reaches the
+    /// `FondestApp.swift` (same justification: `AppRuntimeTests` reaches the
     /// composition through this seam). It lives in its own file because
-    /// `RegardsApp.swift` is near SwiftLint's 500-line limit.
+    /// `FondestApp.swift` is near SwiftLint's 500-line limit.
     ///
     /// `onSaved` reschedules every contact through the runtime's one
     /// `SchedulingPass` (§9 "Global window change"), then hands the window to
@@ -72,5 +72,5 @@ extension RegardsTabRoot {
         )
     }
 
-    private static let schedulingLog = RegardsLogger.feature("SchedulingPass")
+    private static let schedulingLog = FondestLogger.feature("SchedulingPass")
 }

@@ -40,7 +40,7 @@ public struct ChannelGlyph: View {
     // absolute point value.
     @ScaledMetric(relativeTo: .body) private var scaledSize: CGFloat = 18
 
-    public init(channel: Channel, size: CGFloat = 18, color: Color = RegardsDS.muted) {
+    public init(channel: Channel, size: CGFloat = 18, color: Color = FondestDS.muted) {
         self.channel = channel
         self._scaledSize = ScaledMetric(wrappedValue: size, relativeTo: .body)
         self.color = color

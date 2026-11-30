@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// One scripted outcome of `requestAuthorization()`: it succeeds or throws,
 /// and may record the user's decision first (a prompt answered and then

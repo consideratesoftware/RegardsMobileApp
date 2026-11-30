@@ -11,11 +11,11 @@ struct OnboardingNotificationsScreen: View {
     /// The first tap sets it, so a second tap can't start a second answer.
     @State private var isAnswering = false
 
-    /// "Regards can remind you when it's time to get in touch with Han and Leia."
+    /// "Fondest can remind you when it's time to get in touch with Han and Leia."
     /// `nonisolated`: it builds a string and reads no view state, so a test calls
     /// it off the main actor. Older Swift compilers infer main-actor isolation here.
     nonisolated static func reminderMessage(starterNames: [String]) -> String {
-        "Regards can remind you when it's time to get in touch with "
+        "Fondest can remind you when it's time to get in touch with "
             + ListFormatter.localizedString(byJoining: starterNames) + "."
     }
 
@@ -28,7 +28,7 @@ struct OnboardingNotificationsScreen: View {
                         Text("Keep your people in your regards".uppercased())
                             .font(.caption2.weight(.medium))
                             .kerning(1.5)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                             .multilineTextAlignment(.center)
                             // Spoken in natural case: VoiceOver can read all-caps text letter by letter.
                             .accessibilityLabel("Keep your people in your regards")
@@ -38,13 +38,13 @@ struct OnboardingNotificationsScreen: View {
 
                     VStack(spacing: 12) {
                         Text("Want a nudge when it's time?")
-                            .font(RegardsFont.serifItalic(.title))
-                            .foregroundStyle(RegardsDS.ink)
+                            .font(FondestFont.serifItalic(.title))
+                            .foregroundStyle(FondestDS.ink)
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
                         Text(Self.reminderMessage(starterNames: starterNames))
                             .font(.subheadline)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                             .multilineTextAlignment(.center)
                             .lineSpacing(3)
                             .accessibilityIdentifier("onboarding.notifications-message")
@@ -53,7 +53,7 @@ struct OnboardingNotificationsScreen: View {
                             + "You can turn them off any time in iOS Settings."
                         )
                         .font(.subheadline)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                         .multilineTextAlignment(.center)
                         .lineSpacing(3)
                     }
@@ -65,23 +65,23 @@ struct OnboardingNotificationsScreen: View {
                     } label: {
                         Text("Turn on notifications")
                             .font(.headline)
-                            .foregroundStyle(RegardsDS.background)
+                            .foregroundStyle(FondestDS.background)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 54)
                             .padding(.vertical, 8)
-                            .background(RegardsDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .background(FondestDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .disabled(isAnswering)
-                    .accessibilityHint("iOS will ask whether Regards can send notifications.")
+                    .accessibilityHint("iOS will ask whether Fondest can send notifications.")
                     .accessibilityIdentifier("onboarding.notifications-turn-on")
                     .padding(.top, 32)
                     .padding(.horizontal, 24)
 
                     Button("Not now") { answer(turnOn: false) }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(RegardsDS.accentInk)
+                        .foregroundStyle(FondestDS.accentInk)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                         .padding(.top, 4)
@@ -93,7 +93,7 @@ struct OnboardingNotificationsScreen: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .accessibilityIdentifier("screen.onboarding-notifications")
     }
 

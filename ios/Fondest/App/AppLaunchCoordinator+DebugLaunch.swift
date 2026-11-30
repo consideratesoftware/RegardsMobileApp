@@ -1,6 +1,6 @@
 import Foundation
 
-/// The DEBUG-only launch-argument factory (`--regards-mock-runtime` and the
+/// The DEBUG-only launch-argument factory (`--fondest-mock-runtime` and the
 /// UI-test-only launch scenarios) plus its fixture types, which are private
 /// except `DebugNotificationScheduling`, because unit tests use it too. Split
 /// from `AppLaunchCoordinator.swift` to keep that file's primary type body
@@ -15,10 +15,10 @@ extension AppLaunchCoordinator {
     static func configuredForCurrentProcess() -> AppLaunchCoordinator {
         let environment = ProcessInfo.processInfo.environment
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("--regards-mock-runtime") {
+        if arguments.contains("--fondest-mock-runtime") {
             return mockRuntimeLaunch(environment: environment)
         }
-        if arguments.contains("--regards-launch-fails-once") {
+        if arguments.contains("--fondest-launch-fails-once") {
             let runtimeFactory = FirstLaunchUITestRuntimeFactory()
             return AppLaunchCoordinator(
                 dependencies: Dependencies(
@@ -28,9 +28,9 @@ extension AppLaunchCoordinator {
                 )
             )
         }
-        if arguments.contains("--regards-first-launch-runtime") {
+        if arguments.contains("--fondest-first-launch-runtime") {
             let contactsOutcome = FirstLaunchUITestContactsOutcome(
-                rawValue: environment["REGARDS_UI_TEST_CONTACTS_OUTCOME"] ?? "authorized"
+                rawValue: environment["FONDEST_UI_TEST_CONTACTS_OUTCOME"] ?? "authorized"
             ) ?? .authorized
             let fixtureClock: @Sendable () -> Date = { Date(timeIntervalSince1970: 1_785_600_000) }
             let notifications = firstLaunchNotifications(environment: environment, clock: fixtureClock)
@@ -51,7 +51,7 @@ extension AppLaunchCoordinator {
                 )
             )
         }
-        if arguments.contains("--regards-ready-without-runtime") {
+        if arguments.contains("--fondest-ready-without-runtime") {
             return AppLaunchCoordinator(
                 dependencies: Dependencies(
                     makeRuntime: {
@@ -68,7 +68,7 @@ extension AppLaunchCoordinator {
     }
 
     /// The first-launch fake notification center. The notification step needs
-    /// a seam, so only a test that sets `REGARDS_UI_TEST_NOTIFICATION_STATUS`
+    /// a seam, so only a test that sets `FONDEST_UI_TEST_NOTIFICATION_STATUS`
     /// gets one and every other first-launch test skips the step. Never the
     /// real adapter: a system alert would cover the audits. `deny` and `fail`
     /// script the request outcome; anything else grants.
@@ -76,9 +76,9 @@ extension AppLaunchCoordinator {
         environment: [String: String],
         clock: @escaping @Sendable () -> Date
     ) -> DebugNotificationScheduling? {
-        guard let status = environment["REGARDS_UI_TEST_NOTIFICATION_STATUS"] else { return nil }
+        guard let status = environment["FONDEST_UI_TEST_NOTIFICATION_STATUS"] else { return nil }
         let outcome: DebugNotificationScheduling.RequestOutcome
-        switch environment["REGARDS_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] {
+        switch environment["FONDEST_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] {
         case "deny": outcome = .deny
         case "fail": outcome = .fail
         default: outcome = .grant
@@ -90,7 +90,7 @@ extension AppLaunchCoordinator {
         )
     }
 
-    /// The `--regards-mock-runtime` launch. It takes the environment, not
+    /// The `--fondest-mock-runtime` launch. It takes the environment, not
     /// `ProcessInfo`, so a unit test can build it. One notification fake goes
     /// to both the runtime's pass and the coordinator, so the requests the
     /// pass schedules are the ones Settings and tests read. The fake runs on
@@ -101,7 +101,7 @@ extension AppLaunchCoordinator {
     static func mockRuntimeLaunch(environment: [String: String]) -> AppLaunchCoordinator {
         // `unavailable` passes no notification seam at all, so a UI test
         // can check that Settings shows no Notifications section.
-        let notificationStatus = environment["REGARDS_UI_TEST_NOTIFICATION_STATUS"] ?? ""
+        let notificationStatus = environment["FONDEST_UI_TEST_NOTIFICATION_STATUS"] ?? ""
         // Never the real adapter here: a system permission alert
         // would cover the accessibility audits this launch serves.
         let notifications: DebugNotificationScheduling? = notificationStatus == "unavailable"
@@ -110,16 +110,16 @@ extension AppLaunchCoordinator {
                 status: NotificationAuthorizationStatus(rawValue: notificationStatus) ?? .notDetermined,
                 // `fail` makes the system request throw, so a UI test
                 // can reach the Settings request-error line.
-                requestOutcome: environment["REGARDS_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] == "fail"
+                requestOutcome: environment["FONDEST_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] == "fail"
                     ? .fail
                     : .grant,
                 clock: { MockRepositories.defaultNow }
             )
         let runtime = AppRuntime.makeMock(
-            includeDuplicateFixture: environment["REGARDS_UI_TEST_DUPLICATE_FIXTURE"] == "1",
-            seedCorruptRow: environment["REGARDS_UI_TEST_SEED_CORRUPT_ROW"] == "1",
-            seedZeroCapacityContact: environment["REGARDS_UI_TEST_ZERO_CAPACITY_CONTACT"] == "1",
-            includeMergedFixture: environment["REGARDS_UI_TEST_MERGED_FIXTURE"] == "1",
+            includeDuplicateFixture: environment["FONDEST_UI_TEST_DUPLICATE_FIXTURE"] == "1",
+            seedCorruptRow: environment["FONDEST_UI_TEST_SEED_CORRUPT_ROW"] == "1",
+            seedZeroCapacityContact: environment["FONDEST_UI_TEST_ZERO_CAPACITY_CONTACT"] == "1",
+            includeMergedFixture: environment["FONDEST_UI_TEST_MERGED_FIXTURE"] == "1",
             notifications: notifications
         )
         return AppLaunchCoordinator(mockRuntime: runtime, notifications: notifications)
@@ -134,10 +134,10 @@ extension AppLaunchCoordinator {
 // MARK: - DEBUG fixtures
 
 #if DEBUG
-/// Fake `NotificationScheduling` for the `--regards-mock-runtime` launch and
+/// Fake `NotificationScheduling` for the `--fondest-mock-runtime` launch and
 /// unit tests. It never touches the system notification
 /// center, so it never raises the permission alert. The status is whatever
-/// the caller passes (the mock launch reads `REGARDS_UI_TEST_NOTIFICATION_STATUS`),
+/// the caller passes (the mock launch reads `FONDEST_UI_TEST_NOTIFICATION_STATUS`),
 /// a request from `.notDetermined` resolves to the scripted `requestOutcome`,
 /// and `send(_:)` delivers an action as if the user tapped it.
 ///
@@ -267,7 +267,7 @@ private actor FirstLaunchUITestRuntimeFactory {
     }
 }
 
-/// The first-launch Calendar fake. `--regards-calendar-access=<not-determined|denied|restricted|full>`
+/// The first-launch Calendar fake. `--fondest-calendar-access=<not-determined|denied|restricted|full>`
 /// sets the starting status. Without the argument the launch has no Calendar source, so only a test
 /// that asks for one meets the onboarding Calendar step or the Settings Calendar row. A request from
 /// not-determined grants full access without a system alert, which would cover the audits. It holds
@@ -276,7 +276,7 @@ private actor FirstLaunchUITestCalendarSource: CalendarSource {
     private var status: CalendarAuthorizationStatus
 
     static func forArguments(_ arguments: [String]) -> FirstLaunchUITestCalendarSource? {
-        let prefix = "--regards-calendar-access="
+        let prefix = "--fondest-calendar-access="
         guard let value = arguments.first(where: { $0.hasPrefix(prefix) })?.dropFirst(prefix.count) else {
             return nil
         }

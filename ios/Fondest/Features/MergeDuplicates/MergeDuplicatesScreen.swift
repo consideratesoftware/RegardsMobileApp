@@ -27,7 +27,7 @@ public struct MergeDuplicatesScreen: View {
                 Color.clear.frame(height: 40)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("screen.merge-duplicates")
         .navigationTitle("")
@@ -53,11 +53,11 @@ public struct MergeDuplicatesScreen: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Find duplicates")
                 .font(.system(.largeTitle, weight: .bold))
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("Group two entries under one reminder. Nothing is merged in your address book — only in Regards.")
+            Text("Group two entries under one reminder. Nothing is merged in your address book — only in Fondest.")
                 .font(.subheadline)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
                 .lineSpacing(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -68,12 +68,12 @@ public struct MergeDuplicatesScreen: View {
     private var summaryRule: some View {
         HStack(spacing: 14) {
             Text(summaryLabel)
-                .font(RegardsFont.mono(.caption))
-                .foregroundStyle(RegardsDS.muted)
+                .font(FondestFont.mono(.caption))
+                .foregroundStyle(FondestDS.muted)
             Hair().frame(maxWidth: .infinity)
             Text("ranked by strength")
-                .font(RegardsFont.mono(.caption))
-                .foregroundStyle(RegardsDS.muted)
+                .font(FondestFont.mono(.caption))
+                .foregroundStyle(FondestDS.muted)
         }
     }
 
@@ -127,7 +127,7 @@ public struct MergeDuplicatesScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Merged")
                 .font(.headline)
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityAddTraits(.isHeader)
             ForEach(viewModel.merged) { group in
                 mergedRow(group)
@@ -145,11 +145,11 @@ public struct MergeDuplicatesScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(names)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                 if let primary = group.names.first {
                     Text("Primary: \(primary)")
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -162,7 +162,7 @@ public struct MergeDuplicatesScreen: View {
             } label: {
                 Text("Unmerge")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(RegardsDS.accentInk)
+                    .foregroundStyle(FondestDS.accentInk)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -175,7 +175,7 @@ public struct MergeDuplicatesScreen: View {
             .accessibilityIdentifier("merge-duplicates.unmerge")
         }
         .padding(14)
-        .background(RegardsDS.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(FondestDS.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Actions
@@ -212,7 +212,7 @@ public struct MergeDuplicatesScreen: View {
         } label: {
             Label(title, systemImage: "link")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(RegardsDS.accentInk)
+                .foregroundStyle(FondestDS.accentInk)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -229,11 +229,11 @@ public struct MergeDuplicatesScreen: View {
     private var empty: some View {
         VStack(spacing: 8) {
             Text("No duplicates found.")
-                .font(RegardsFont.serifItalic(.title))
-                .foregroundStyle(RegardsDS.ink)
-            Text("Regards didn't find any contacts that look like duplicates.")
+                .font(FondestFont.serifItalic(.title))
+                .foregroundStyle(FondestDS.ink)
+            Text("Fondest didn't find any contacts that look like duplicates.")
                 .font(.subheadline)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -252,7 +252,7 @@ public struct MergeDuplicatesScreen: View {
                 Task { await viewModel.load() }
             }
             .buttonStyle(.borderedProminent)
-            .tint(RegardsDS.accentInk)
+            .tint(FondestDS.accentInk)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 32)
@@ -274,17 +274,17 @@ struct CandidateCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                RegardsTag(tagText, tone: state.confidence == .high && !state.isPicked ? .accent : .neutral)
+                FondestTag(tagText, tone: state.confidence == .high && !state.isPicked ? .accent : .neutral)
                 if !state.isPicked {
                     Text(state.rationale)
-                        .font(RegardsFont.mono(.caption))
-                        .foregroundStyle(RegardsDS.muted)
+                        .font(FondestFont.mono(.caption))
+                        .foregroundStyle(FondestDS.muted)
                 }
                 Spacer()
                 Button(action: onTapSkip) {
                     Text("Skip")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(RegardsDS.accentInk)
+                        .foregroundStyle(FondestDS.accentInk)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -315,7 +315,7 @@ struct CandidateCard: View {
             if let face = state.keptFace {
                 Text("Joins \(face.displayName)'s group. \(face.displayName) stays primary unless you pick a card.")
                     .font(.footnote)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("merge-duplicates.kept-face")
             }
@@ -328,7 +328,7 @@ struct CandidateCard: View {
                     .frame(height: 44)
                     .background(
                         // `accentInk` so the white headline passes AA body contrast.
-                        RegardsDS.accentInk,
+                        FondestDS.accentInk,
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                     )
             }
@@ -341,10 +341,10 @@ struct CandidateCard: View {
             .accessibilityIdentifier("merge-duplicates.merge")
         }
         .padding(14)
-        .background(RegardsDS.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(FondestDS.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(RegardsDS.hair, lineWidth: 0.5)
+                .stroke(FondestDS.hair, lineWidth: 0.5)
         )
     }
 
@@ -372,31 +372,31 @@ struct CandidateCard: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(RegardsDS.accentInk))
+                            .background(Capsule().fill(FondestDS.accentInk))
                             .offset(x: 10, y: -6)
                     }
                 }
                 Text(member.displayName)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                     .lineLimit(1)
                 VStack(alignment: .leading, spacing: 2) {
                     if let phone = member.phone {
-                        Text(phone).font(RegardsFont.mono(.caption))
+                        Text(phone).font(FondestFont.mono(.caption))
                     }
                     if let email = member.email {
-                        Text(email).font(RegardsFont.mono(.caption))
+                        Text(email).font(FondestFont.mono(.caption))
                     }
                     Text(member.cadenceText).font(.caption)
                 }
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
-            .background(RegardsDS.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(FondestDS.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isPrimary ? RegardsDS.accent : Color.clear, lineWidth: 1.5)
+                    .stroke(isPrimary ? FondestDS.accent : Color.clear, lineWidth: 1.5)
             )
         }
         .buttonStyle(.plain)

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Overdue's Caught up against the snapshot `recordInteraction` emits between
 /// its writes (§14 PR22, "moves the contact out of Overdue instantly").

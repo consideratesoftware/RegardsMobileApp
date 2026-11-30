@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the RegardsAccessibilityTests audit suite N times locally to catch
+# Run the FondestAccessibilityTests audit suite N times locally to catch
 # probabilistic flakes before pushing.
 #
 # Usage:
@@ -23,8 +23,8 @@ cd "$SCRIPT_DIR/.."
 
 RUNS="${1:-5}"
 DESTINATION="${SIMULATOR_DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}"
-SCHEME="Regards"
-PROJECT="Regards.xcodeproj"
+SCHEME="Fondest"
+PROJECT="Fondest.xcodeproj"
 
 if ! [[ "$RUNS" =~ ^[0-9]+$ ]] || [ "$RUNS" -lt 1 ]; then
   echo "error: expected a positive integer run count, got '$RUNS'" >&2
@@ -44,7 +44,7 @@ xcodebuild \
   -scheme "$SCHEME" \
   -destination "$DESTINATION" \
   -configuration Debug \
-  -only-testing:RegardsAccessibilityTests \
+  -only-testing:FondestAccessibilityTests \
   -onlyUsePackageVersionsFromResolvedFile \
   build-for-testing \
   | eval $PIPE
@@ -58,7 +58,7 @@ for run in $(seq 1 "$RUNS"); do
       -scheme "$SCHEME" \
       -destination "$DESTINATION" \
       -configuration Debug \
-      -only-testing:RegardsAccessibilityTests \
+      -only-testing:FondestAccessibilityTests \
       -onlyUsePackageVersionsFromResolvedFile \
       test-without-building \
       | eval $PIPE

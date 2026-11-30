@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The pass over the real occasion source (TF-12, PR30): `OccasionStore` fed by
 /// Contacts and Calendar fakes. Dates are New York local times (`PassFixture`);
@@ -69,7 +69,7 @@ struct SchedulingPassOccasionSourceTests {
             environment: environment, clock: { now }, occasionStore: store)
 
         try await runtime.scheduler.runFull()
-        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
         await upcoming.load()
 
         let rows = upcoming.groups.flatMap(\.rows).filter { $0.kind == .birthday }

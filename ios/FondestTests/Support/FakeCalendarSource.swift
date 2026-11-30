@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// A `CalendarSource` whose status and birthdays a test sets. It never raises
 /// a system prompt. `fetchGate`, when set, holds the next fetch open after it

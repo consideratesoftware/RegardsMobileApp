@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-09 (R13, R17, R51): the Edit Contact form loads the system card, sends
 /// Contacts only the fields the user changed, keeps the typed rows when a

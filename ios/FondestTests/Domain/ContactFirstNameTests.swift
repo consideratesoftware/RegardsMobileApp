@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-12 (§9 contract 5): notification copy names a person by
 /// `Contact.firstName`, the trimmed given name, else the display name.

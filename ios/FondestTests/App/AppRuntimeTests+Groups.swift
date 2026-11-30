@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 // A merge from Merge Duplicates reaches Overdue through the snapshot stream,
 // with no second `load()` (TF-10). The duplicate fixture's 2 Luke cards are
@@ -13,7 +13,7 @@ extension AppRuntimeTests {
         let cast = try await runtime.environment.contacts.fetchAll()
         let luke = try #require(cast.first { $0.systemContactRef == "sys-luke" })
         let duplicate = try #require(cast.first { $0.systemContactRef == "ui-test-luke-duplicate" })
-        let overdue = RegardsTabRoot.makeOverdueViewModel(runtime: runtime)
+        let overdue = FondestTabRoot.makeOverdueViewModel(runtime: runtime)
         await overdue.load()
         #expect(overdue.rows.contains { $0.contactId == duplicate.id }, "Setup: both Luke cards are overdue.")
 
@@ -62,7 +62,7 @@ extension AppRuntimeTests {
             await cadenceRequests().map(\.body) == ["Luke Skywalker and Luke Skywalker are overdue."],
             "Setup: both Luke cards are in one digest."
         )
-        let viewModel = RegardsTabRoot.makeMergeDuplicatesViewModel(runtime: runtime)
+        let viewModel = FondestTabRoot.makeMergeDuplicatesViewModel(runtime: runtime)
         await viewModel.load()
         let candidate = try #require(viewModel.candidates.first {
             $0.id == MergeDuplicatesViewModel.pairKey(luke.id, duplicate.id)

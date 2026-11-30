@@ -18,11 +18,11 @@ struct ChannelChoiceSheet: View {
                     } label: {
                         HStack {
                             Text(viewModel.label(for: option))
-                                .foregroundStyle(RegardsDS.ink)
+                                .foregroundStyle(FondestDS.ink)
                             Spacer()
                             if option == viewModel.selected {
                                 Image(systemName: "checkmark")
-                                    .foregroundStyle(RegardsDS.accentInk)
+                                    .foregroundStyle(FondestDS.accentInk)
                                     .accessibilityHidden(true)
                             }
                         }

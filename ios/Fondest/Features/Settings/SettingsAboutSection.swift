@@ -14,7 +14,7 @@ struct SettingsAboutSection: View {
 
     var body: some View {
         SectionHeader("About")
-        RegardsCard {
+        FondestCard {
             VStack(spacing: 0) {
                 linkRow(
                     id: "settings.behind-the-app",
@@ -74,15 +74,15 @@ struct SettingsAboutSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                     Text(subtitle)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                 }
                 Spacer()
                 Image(systemName: "arrow.up.forward.app")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)

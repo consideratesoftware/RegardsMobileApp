@@ -3,7 +3,7 @@ import Foundation
 #if DEBUG
 /// The in-memory `ContactsWriting` the mock and first-launch UI-test
 /// runtimes use, so no UI test writes the simulator's address book.
-/// `REGARDS_UI_TEST_CONTACTS_WRITE=denied` reports access off, `=fails`
+/// `FONDEST_UI_TEST_CONTACTS_WRITE=denied` reports access off, `=fails`
 /// makes every save throw while the stored card stays as it was, and `=slow`
 /// holds every save for 4 seconds before it works.
 ///
@@ -17,7 +17,7 @@ actor DebugContactsWriter: ContactsWriting {
         case slow
 
         init(environment: [String: String]) {
-            switch environment["REGARDS_UI_TEST_CONTACTS_WRITE"] {
+            switch environment["FONDEST_UI_TEST_CONTACTS_WRITE"] {
             case "denied": self = .denied
             case "fails": self = .fails
             case "slow": self = .slow
@@ -34,8 +34,8 @@ actor DebugContactsWriter: ContactsWriting {
     /// launch (which writes the real address book).
     static let forCurrentProcess: DebugContactsWriter? = {
         let arguments = ProcessInfo.processInfo.arguments
-        guard arguments.contains("--regards-mock-runtime")
-            || arguments.contains("--regards-first-launch-runtime") else { return nil }
+        guard arguments.contains("--fondest-mock-runtime")
+            || arguments.contains("--fondest-first-launch-runtime") else { return nil }
         return DebugContactsWriter(mode: Mode(environment: ProcessInfo.processInfo.environment))
     }()
 

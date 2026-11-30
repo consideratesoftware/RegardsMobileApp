@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ReminderWindow` structural validation (decision #28 / R3) and the
 /// `TimeOfDay` decode guard (R38). Wrapping allowed ranges are made

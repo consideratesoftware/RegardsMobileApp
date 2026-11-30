@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// "Caught up" persistence and cross-screen live updates for
 /// `OverdueViewModel` (ARCHITECTURE.md §14 PR22). `OverdueViewModelTests`

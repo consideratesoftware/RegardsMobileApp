@@ -1,7 +1,7 @@
 import XCTest
 
 /// The Settings Calendar row and the onboarding Calendar step (TF-12). They
-/// use the first-launch fixture with `--regards-calendar-access=<status>`,
+/// use the first-launch fixture with `--fondest-calendar-access=<status>`,
 /// which gives the launch a fake Calendar source, so no system alert can
 /// cover an audit. Without that argument the launch has no Calendar source.
 /// Write-only and the request failure are covered by
@@ -21,9 +21,9 @@ extension ScreensAccessibilityTests {
     @MainActor
     private func launchPastStarters(calendar: String, dynamicTypeSize: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["--regards-first-launch-runtime", "--regards-calendar-access=\(calendar)"]
+        app.launchArguments += ["--fondest-first-launch-runtime", "--fondest-calendar-access=\(calendar)"]
         if let dynamicTypeSize {
-            app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
+            app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
         }
         app.launch()
         app.reachOnboardingStarterStep()

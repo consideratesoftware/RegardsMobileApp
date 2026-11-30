@@ -21,18 +21,18 @@ struct OnboardingCalendarScreen: View {
 
                     VStack(spacing: 12) {
                         Text("Birthdays from Calendar?")
-                            .font(RegardsFont.serifItalic(.title))
-                            .foregroundStyle(RegardsDS.ink)
+                            .font(FondestFont.serifItalic(.title))
+                            .foregroundStyle(FondestDS.ink)
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
                         Text(CalendarAccessViewModel.askSubtitle)
                             .font(.subheadline)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                             .multilineTextAlignment(.center)
                             .lineSpacing(3)
                         Text("It never adds or changes events. You can change this any time in Settings.")
                             .font(.subheadline)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                             .multilineTextAlignment(.center)
                             .lineSpacing(3)
                     }
@@ -44,12 +44,12 @@ struct OnboardingCalendarScreen: View {
                     } label: {
                         Text(CalendarAccessViewModel.askTitle)
                             .font(.headline)
-                            .foregroundStyle(RegardsDS.background)
+                            .foregroundStyle(FondestDS.background)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 54)
                             .padding(.vertical, 8)
-                            .background(RegardsDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .background(FondestDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .disabled(isAnswering)
@@ -60,7 +60,7 @@ struct OnboardingCalendarScreen: View {
 
                     Button("Not now") { answer(turnOn: false) }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(RegardsDS.accentInk)
+                        .foregroundStyle(FondestDS.accentInk)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                         .padding(.top, 4)
@@ -72,7 +72,7 @@ struct OnboardingCalendarScreen: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .accessibilityIdentifier("screen.onboarding-calendar")
     }
 

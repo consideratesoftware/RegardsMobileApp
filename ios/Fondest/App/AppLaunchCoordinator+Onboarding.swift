@@ -139,7 +139,7 @@ extension AppLaunchCoordinator {
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
-    private static let notificationStepLog = RegardsLogger.feature("AppLaunchCoordinator")
+    private static let notificationStepLog = FondestLogger.feature("AppLaunchCoordinator")
 
     /// State for the Settings Contacts access row (R14's re-entry clause).
     /// Nil without a Contacts source (the DEBUG mock runtime), which hides the

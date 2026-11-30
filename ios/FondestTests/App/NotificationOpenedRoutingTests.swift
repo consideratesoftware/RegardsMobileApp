@@ -1,17 +1,17 @@
 import Foundation
 import Testing
 import UserNotifications
-@testable import Regards
+@testable import Fondest
 
 /// TF-08 slice 2. The default tap on a delivered notification only routes.
 /// Each test calls the handler directly with a fresh router, so none shares
-/// `RegardsIntentRouter.shared`.
+/// `FondestIntentRouter.shared`.
 @MainActor
 struct NotificationOpenedRoutingTests {
     typealias Helpers = NotificationActionHandlingTests
 
     /// A default tap only routes. These call the handler directly with a fresh
-    /// router, so no test shares `RegardsIntentRouter.shared`.
+    /// router, so no test shares `FondestIntentRouter.shared`.
     @Test(
         "A default tap on an active contact's notification routes to its detail in Overdue",
         arguments: RepositoryContractBackend.allCases
@@ -19,7 +19,7 @@ struct NotificationOpenedRoutingTests {
     func openedForAnActiveContactRoutesToItsDetail(backend: RepositoryContractBackend) async throws {
         let harness = try await Helpers.readyHarness(backend: backend)
         let contact = try await Helpers.seed(harness, id: 640, suffix: "opened")
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.opened(contact.id), router: router)
 
@@ -38,7 +38,7 @@ struct NotificationOpenedRoutingTests {
         let missing = try contractUUID(642)
 
         for id in [archived.id, missing] {
-            let router = RegardsIntentRouter()
+            let router = FondestIntentRouter()
             await harness.launch.handleNotificationAction(.opened(id), router: router)
             let request = try #require(router.request)
             #expect(request.tab == .overdue)
@@ -49,7 +49,7 @@ struct NotificationOpenedRoutingTests {
     @Test("A digest tap, which names no contact, routes to the Overdue root")
     func openedDigestRoutesToOverdue() async throws {
         let harness = try await Helpers.readyHarness(backend: .grdb)
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.opened(nil), router: router)
 
@@ -65,7 +65,7 @@ struct NotificationOpenedRoutingTests {
     func openedWritesNothing(backend: RepositoryContractBackend) async throws {
         let harness = try await Helpers.readyHarness(backend: backend)
         let contact = try await Helpers.seed(harness, id: 643, suffix: "opened-writes")
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.opened(contact.id), router: router)
 
@@ -105,7 +105,7 @@ struct NotificationOpenedRoutingTests {
             let action = UserNotificationsAdapter.action(
                 identifier: UNNotificationDefaultActionIdentifier, userInfo: built.content.userInfo)
             #expect(action == .opened(expected))
-            let router = RegardsIntentRouter()
+            let router = FondestIntentRouter()
             await harness.launch.handleNotificationAction(try #require(action), router: router)
             let routed = try #require(router.request)
             #expect(routed.tab == .overdue)
@@ -118,7 +118,7 @@ struct NotificationOpenedRoutingTests {
         let harness = try await Helpers.harness(backend: .grdb, onboarded: false)
         await harness.launch.start()
         #expect(harness.launch.phase == .onboarding)
-        let router = RegardsIntentRouter()
+        let router = FondestIntentRouter()
 
         await harness.launch.handleNotificationAction(.opened(nil), router: router)
 

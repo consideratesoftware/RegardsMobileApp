@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `CancellableBox`'s own doc comment for why `set`/`cancel` can each be
 /// called before the other; this file proves both orderings actually behave

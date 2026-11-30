@@ -96,7 +96,7 @@ public struct ContactsImporter: Sendable {
         return Result(imported: imported, skipped: skipped, failed: failed)
     }
 
-    private static let log = RegardsLogger.feature("ContactsImporter")
+    private static let log = FondestLogger.feature("ContactsImporter")
 
     /// Pure mapping function. Exposed for unit tests so each translation
     /// rule can be checked without going through the importer's I/O.

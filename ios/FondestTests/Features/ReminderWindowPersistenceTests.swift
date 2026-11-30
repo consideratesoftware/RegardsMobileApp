@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-05 slice 3: an edited window survives a relaunch, and the picker's
 /// time-of-day conversion does not depend on the device zone.
@@ -10,7 +10,7 @@ import Testing
 /// mutation is indistinguishable there. It is caught on any other zone. TF-06
 /// documented the same limit when it dropped `NSTimeZone.default` mutation.
 ///
-/// `RegardsTabRoot.makeReminderWindowsViewModel(runtime:upcoming:)` returns the
+/// `FondestTabRoot.makeReminderWindowsViewModel(runtime:upcoming:)` returns the
 /// global-target editor wired so `onSaved` calls `upcoming.updateWindow`.
 @MainActor
 struct ReminderWindowPersistenceTests {
@@ -19,7 +19,7 @@ struct ReminderWindowPersistenceTests {
     func editedWindowSurvivesRelaunch() async throws {
         let fileManager = FileManager.default
         let root = fileManager.temporaryDirectory
-            .appendingPathComponent("regards-window-relaunch-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("fondest-window-relaunch-\(UUID().uuidString)", isDirectory: true)
         // Best-effort cleanup of the temp directory; a leftover file cannot affect another test.
         defer { try? fileManager.removeItem(at: root) }
         let fileName = "relaunch.sqlite"
@@ -32,8 +32,8 @@ struct ReminderWindowPersistenceTests {
             )
             try await environment.window.saveGlobal(stored)
             let runtime = try await AppRuntime.makeProduction(environment: environment)
-            let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
-            let editor = RegardsTabRoot.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcoming)
+            let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
+            let editor = FondestTabRoot.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcoming)
             await editor.load()
             editor.draft.digestHorizonDays = 7
             editor.draft.allowedDays = .saturday
@@ -54,7 +54,7 @@ struct ReminderWindowPersistenceTests {
         )
         let runtime = try await AppRuntime.makeProduction(environment: reopened)
         #expect(runtime.window == saved)
-        #expect(RegardsTabRoot.makeUpcomingViewModel(runtime: runtime).horizonDays == 7)
+        #expect(FondestTabRoot.makeUpcomingViewModel(runtime: runtime).horizonDays == 7)
     }
 
     /// The picker works in a fixed reference date (2000-01-01 00:00 UTC, epoch

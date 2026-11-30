@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Schema v7 (`DismissedDuplicatePair`, ARCHITECTURE.md §7; TF-10): fresh
 /// creation, the upgrade from v6 and from v1, and a second migrate.
@@ -35,7 +35,7 @@ struct DatabaseMigratorV7Tests {
     @Test("v6 upgrade keeps every contact, group and reminder row and adds an empty table")
     func v6ToV7KeepsEveryRow() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v6")
         try await queue.write { db in
             try db.execute(sql: """
@@ -74,13 +74,13 @@ struct DatabaseMigratorV7Tests {
     @Test("v1 upgrade reaches the latest schema with the table")
     func v1UpgradeToLatestHasTheTable() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
 
         try migrator.migrate(queue)
 
         let (found, applied) = try await queue.read { db in
-            (try Self.columns(db), try RegardsSchema.migrator().appliedIdentifiers(db))
+            (try Self.columns(db), try FondestSchema.migrator().appliedIdentifiers(db))
         }
         #expect(Set(found.keys) == ["pairKey", "dismissedAt"])
         #expect(applied.contains("v7"))
@@ -89,11 +89,11 @@ struct DatabaseMigratorV7Tests {
     @Test("A second launch's migrate keeps a skipped pair")
     func secondMigrateIsANoOp() async throws {
         let queue = try DatabaseQueue()
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
         let groups = GRDBRepositories(dbQueue: queue).groups
         try await groups.dismissPair("x|y", at: Date(timeIntervalSince1970: 1_800_000_000))
 
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
 
         #expect(try await groups.dismissedPairKeys() == ["x|y"])
         let dismissedAt = try await queue.read { db in

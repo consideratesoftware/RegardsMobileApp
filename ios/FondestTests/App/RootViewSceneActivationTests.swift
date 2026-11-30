@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// No test previously exercised `RootView`'s actual `.onChange(of: scenePhase)`
 /// binding to `AppLaunchCoordinator.handleSceneActivation()` — every
@@ -138,7 +138,7 @@ struct RootViewSceneActivationTests {
 
 // `eventuallyPumpingRunLoop`, `pumpRunLoopBriefly`, and `settleViewUpdate`
 // (used above as `settleSceneUpdate` was previously) now live in
-// `RegardsTests/Support/Eventually.swift` — round 11 promoted them from
+// `FondestTests/Support/Eventually.swift` — round 11 promoted them from
 // file-private helpers here so `AllContactsCorruptionAnnouncementTests`
 // could reuse the same run-loop-pumping wait for its own `TabView`
 // appearance-transition race, instead of duplicating this logic.

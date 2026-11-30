@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-enum RegardsTab: String, CaseIterable, Hashable, Sendable {
+enum FondestTab: String, CaseIterable, Hashable, Sendable {
     case overdue
     case upcoming
     case contacts
@@ -13,21 +13,21 @@ enum RegardsTab: String, CaseIterable, Hashable, Sendable {
 /// System requests return the requested tab to its root without disturbing
 /// any other tab's preserved stack.
 @Observable @MainActor
-final class RegardsNavigationState {
-    var selected: RegardsTab
+final class FondestNavigationState {
+    var selected: FondestTab
     var overduePath = NavigationPath()
     var upcomingPath = NavigationPath()
     var contactsPath = NavigationPath()
     /// Typed, unlike the other paths: Settings pushes only its own routes,
     /// and the starter picker checks the top route before it pops.
-    var settingsPath: [RegardsSettingsRoute] = []
+    var settingsPath: [FondestSettingsRoute] = []
     var contactsSearchText = ""
 
-    init(selected: RegardsTab = .overdue) {
+    init(selected: FondestTab = .overdue) {
         self.selected = selected
     }
 
-    func openRoot(_ tab: RegardsTab) {
+    func openRoot(_ tab: FondestTab) {
         switch tab {
         case .overdue:
             overduePath = NavigationPath()
@@ -44,7 +44,7 @@ final class RegardsNavigationState {
 
     /// Opens a system request: the tab root, then the contact's detail when
     /// the request names one. Only Overdue takes a contact today.
-    func open(_ request: RegardsIntentRouter.Request) {
+    func open(_ request: FondestIntentRouter.Request) {
         openRoot(request.tab)
         if let contactId = request.contactId, request.tab == .overdue {
             overduePath.append(contactId)
@@ -56,14 +56,14 @@ final class RegardsNavigationState {
 /// app on a top-level destination. App Intents submit a request; the tab root
 /// consumes it. No feature owns a hidden global routing side effect.
 @Observable @MainActor
-final class RegardsIntentRouter {
+final class FondestIntentRouter {
     struct Request: Equatable, Sendable {
         let id: UUID
-        let tab: RegardsTab
+        let tab: FondestTab
         let contactId: UUID?
     }
 
-    static let shared = RegardsIntentRouter()
+    static let shared = FondestIntentRouter()
 
     private(set) var request: Request?
 #if DEBUG
@@ -74,7 +74,7 @@ final class RegardsIntentRouter {
 
     init() {}
 
-    func submit(_ tab: RegardsTab, contactId: UUID? = nil) {
+    func submit(_ tab: FondestTab, contactId: UUID? = nil) {
         let newRequest = Request(id: UUID(), tab: tab, contactId: contactId)
         request = newRequest
 #if DEBUG

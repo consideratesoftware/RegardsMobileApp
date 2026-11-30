@@ -68,7 +68,7 @@ struct CalendarAccessRow: View {
                 if viewModel.requestFailed {
                     Text(CalendarAccessViewModel.requestFailedMessage)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.danger)
+                        .foregroundStyle(FondestDS.danger)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 14)
@@ -86,10 +86,10 @@ struct CalendarAccessRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                 Text(subtitle)
                     .font(.footnote)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
             }
             Spacer()
             if isBusy {
@@ -100,7 +100,7 @@ struct CalendarAccessRow: View {
             if showsArrow {
                 Image(systemName: "arrow.up.forward.app")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .accessibilityHidden(true)
             }
         }

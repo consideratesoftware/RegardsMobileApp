@@ -1,5 +1,5 @@
 import Testing
-@testable import Regards
+@testable import Fondest
 
 extension AppLaunchCoordinatorTests {
     @Test("Limited authorization resumes import like full authorization")

@@ -64,7 +64,7 @@ public struct OnboardingScreen: View {
                     if let statusMessage {
                         Text(statusMessage)
                             .font(.footnote)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                             .multilineTextAlignment(.center)
                             .padding(.top, 12)
                             .padding(.horizontal, 28)
@@ -74,7 +74,7 @@ public struct OnboardingScreen: View {
                     if canContinueWithoutContacts, let onContinueWithoutContacts {
                         Button(continueActionTitle, action: onContinueWithoutContacts)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(RegardsDS.accentInk)
+                            .foregroundStyle(FondestDS.accentInk)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                             .padding(.top, 4)
@@ -91,7 +91,7 @@ public struct OnboardingScreen: View {
                         // Sibling to the "Allow contacts access" CTA above —
                         // body-sized tappable text, so `accentInk` for AA
                         // against the light background.
-                        .foregroundStyle(RegardsDS.accentInk)
+                        .foregroundStyle(FondestDS.accentInk)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                         .padding(.top, 4)
@@ -103,7 +103,7 @@ public struct OnboardingScreen: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .accessibilityIdentifier("screen.onboarding")
         .onChange(of: statusMessage, initial: true) { _, message in
             statusEffectGeneration &+= 1
@@ -134,7 +134,7 @@ public struct OnboardingScreen: View {
             Text("Keep your people in your regards".uppercased())
                 .font(.caption2.weight(.medium))
                 .kerning(1.5)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
                 .multilineTextAlignment(.center)
                 // Spoken in natural case: VoiceOver can read all-caps text letter by letter.
                 .accessibilityLabel("Keep your people in your regards")
@@ -149,7 +149,7 @@ public struct OnboardingScreen: View {
                 id: \.self
             ) { name in
                 Avatar(name: name, size: 64)
-                    .overlay(Circle().stroke(RegardsDS.background, lineWidth: 3))
+                    .overlay(Circle().stroke(FondestDS.background, lineWidth: 3))
             }
         }
         .frame(maxWidth: .infinity)
@@ -159,8 +159,8 @@ public struct OnboardingScreen: View {
     private var pitch: some View {
         VStack(spacing: 12) {
             Text("Next, we'll read your contacts.")
-                .font(RegardsFont.serifItalic(.title))
-                .foregroundStyle(RegardsDS.ink)
+                .font(FondestFont.serifItalic(.title))
+                .foregroundStyle(FondestDS.ink)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             Text(
@@ -169,7 +169,7 @@ public struct OnboardingScreen: View {
                 + "else is read. It stays on this phone and is never sent anywhere."
             )
             .font(.subheadline)
-            .foregroundStyle(RegardsDS.muted)
+            .foregroundStyle(FondestDS.muted)
             .multilineTextAlignment(.center)
             .lineSpacing(3)
             .padding(.horizontal, 28)
@@ -183,26 +183,26 @@ public struct OnboardingScreen: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
-        .background(RegardsDS.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(FondestDS.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(RegardsDS.hair, lineWidth: 0.5)
+                .stroke(FondestDS.hair, lineWidth: 0.5)
         )
     }
 
     private func bullet(title: String, body: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Circle()
-                .fill(RegardsDS.accent)
+                .fill(FondestDS.accent)
                 .frame(width: 7, height: 7)
                 .padding(.top, 7)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                 Text(body)
                     .font(.footnote)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .lineSpacing(2)
             }
             Spacer(minLength: 0)
@@ -214,7 +214,7 @@ public struct OnboardingScreen: View {
         Button(action: onAllow) {
             Text(isBusy ? "Importing contacts…" : "Allow contacts access")
                 .font(.headline)
-                .foregroundStyle(RegardsDS.background)
+                .foregroundStyle(FondestDS.background)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 // `minHeight`, not a fixed `height` (staged review round 11,
@@ -227,7 +227,7 @@ public struct OnboardingScreen: View {
                 .frame(minHeight: 54)
                 .padding(.vertical, 8)
                 // Background-on-`accentInk` passes AA in both color schemes.
-                .background(RegardsDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(FondestDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(isBusy)

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `SchedulingPass.regroup`'s cycle carry (TF-10, §9a, MUST 3 and 4): a merge or unmerge moves a
 /// target's anchor with no interaction, and must not notify again for a cycle that already fired

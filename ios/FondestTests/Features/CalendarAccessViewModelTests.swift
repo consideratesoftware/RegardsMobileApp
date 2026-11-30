@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
-@testable import Regards
+@testable import Fondest
 
 /// TF-12: the Settings Calendar row's state. These drive
 /// `CalendarAccessViewModel` with `FakeCalendarSource`, so no test raises the

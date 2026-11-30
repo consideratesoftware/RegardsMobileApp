@@ -6,7 +6,7 @@ script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd "$script_directory/../.." && pwd)"
 fixtures_directory="$script_directory/fixtures/domain-coverage"
 gate="$repository_root/scripts/check-domain-coverage.sh"
-fake_bin="$(mktemp -d "${TMPDIR:-/tmp}/regards-coverage-gate.XXXXXX")"
+fake_bin="$(mktemp -d "${TMPDIR:-/tmp}/fondest-coverage-gate.XXXXXX")"
 trap 'rm -rf -- "$fake_bin"' EXIT
 
 ln -s "$fixtures_directory/xcrun" "$fake_bin/xcrun"
@@ -57,7 +57,7 @@ expect_failure "minimum above 100" run_gate valid.json 150
 expect_failure "negative minimum" run_gate valid.json -5
 expect_failure "option-like minimum" run_gate valid.json --version
 expect_failure "non-numeric minimum" run_gate valid.json invalid
-expect_failure "missing Regards.app target" run_gate missing-app.json 95
+expect_failure "missing Fondest.app target" run_gate missing-app.json 95
 expect_failure "missing Domain files" run_gate missing-domain.json 95
 expect_failure "incomplete Domain file set" run_gate partial-domain.json 95
 expect_failure "zero executable Domain lines" run_gate zero-domain.json 95

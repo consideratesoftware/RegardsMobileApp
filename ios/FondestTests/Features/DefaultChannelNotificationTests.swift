@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-08's default-channel change runs a full pass. A channel is not part of
 /// any reminder row or notification text, so that pass's sync must leave

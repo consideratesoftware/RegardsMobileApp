@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 // The group anchor (TF-10): the pass, Overdue and Contact Detail all count a
 // face from the latest interaction across its cards, whichever card has it.

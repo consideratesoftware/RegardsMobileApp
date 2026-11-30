@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// What an `observeSchedule()` snapshot holds and when it re-emits (R10):
 /// ordering, field-scoped contact writes, re-tracking, and rows or reads

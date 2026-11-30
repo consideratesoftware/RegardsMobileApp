@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-08 slice 3 (R58): the reconciler's insert path uses the given default,
 /// and value re-derivation covers every phone channel and FaceTime.

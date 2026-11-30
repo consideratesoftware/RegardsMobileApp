@@ -129,7 +129,7 @@ extension SchedulingPass {
     /// tested without a pass. A row whose contact has no name in `names` is dropped. Every fire date is
     /// floored to the whole second, as the center stores it. Cadence rows sharing that second become one
     /// `digest-{epochSeconds}` request when there are 2 or more; occasions are never grouped. Titles are
-    /// empty (owner ruling: iOS shows "Regards"). Visible text holds first names only (`Contact.firstName`).
+    /// empty (owner ruling: iOS shows "Fondest"). Visible text holds first names only (`Contact.firstName`).
     static func notificationRequests(
         for rows: [ScheduledReminder],
         names: [UUID: String]

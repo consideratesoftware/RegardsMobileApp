@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Where the pass runs (TF-07c, §9a "Triggers"): the `.ready` phase on launch
 /// and retry, foreground, a global window save, and a contact override save.
@@ -79,8 +79,8 @@ struct SchedulingPassTriggerTests {
         await harness.launch.start()
         let runtime = try #require(harness.launch.runtime)
         let schedulerBefore = runtime.scheduler
-        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
-        let editor = RegardsTabRoot.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcoming)
+        let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let editor = FondestTabRoot.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcoming)
         await editor.load()
         #expect(try await Self.cadenceRow(harness, contact)?.scheduledFor == Self.la(Self.overdueSlot))
         editor.draft.allowedTimeRanges = [TimeRange(start: TimeOfDay(hour: 14), end: TimeOfDay(hour: 15))]
@@ -108,7 +108,7 @@ struct SchedulingPassTriggerTests {
             scheduledFor: Self.la("2027-03-30 12:00"),
             osNotificationId: "contact-\(bystander.id.uuidString)-cadence")
         try await harness.repositories.reminders.upsert(staleRow)
-        let editor = RegardsTabRoot.makeContactWindowEditor(contactId: edited.id, runtime: runtime)
+        let editor = FondestTabRoot.makeContactWindowEditor(contactId: edited.id, runtime: runtime)
         await editor.load()
         editor.draft.allowedTimeRanges = [TimeRange(start: TimeOfDay(hour: 14), end: TimeOfDay(hour: 15))]
 
@@ -136,7 +136,7 @@ struct SchedulingPassTriggerTests {
         await harness.launch.start()
         let runtime = try #require(harness.launch.runtime)
         #expect(try await Self.cadenceRow(harness, contact)?.scheduledFor == Self.la("2027-03-10 14:00"))
-        let editor = RegardsTabRoot.makeContactWindowEditor(contactId: contact.id, runtime: runtime)
+        let editor = FondestTabRoot.makeContactWindowEditor(contactId: contact.id, runtime: runtime)
         await editor.load()
 
         let reset = await editor.resetToDefault()
@@ -182,8 +182,8 @@ struct SchedulingPassTriggerTests {
     func globalSaveWithFailingPassSaysRemindersDidNotUpdate() async throws {
         let harness = try await Self.failingPassHarness()
         let runtime = try #require(harness.launch.runtime)
-        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
-        let editor = RegardsTabRoot.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcoming)
+        let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let editor = FondestTabRoot.makeReminderWindowsViewModel(runtime: runtime, upcoming: upcoming)
         await editor.load()
         editor.draft.allowedTimeRanges = Self.afternoon
 
@@ -201,7 +201,7 @@ struct SchedulingPassTriggerTests {
         let harness = try await Self.failingPassHarness()
         let runtime = try #require(harness.launch.runtime)
         let contact = try await NotificationActionHandlingTests.seed(harness, id: 708, suffix: "failing-override")
-        let editor = RegardsTabRoot.makeContactWindowEditor(contactId: contact.id, runtime: runtime)
+        let editor = FondestTabRoot.makeContactWindowEditor(contactId: contact.id, runtime: runtime)
         await editor.load()
         editor.draft.allowedTimeRanges = Self.afternoon
 
@@ -221,7 +221,7 @@ struct SchedulingPassTriggerTests {
         let override = ReminderWindow(
             allowedDays: .allDays, allowedTimeRanges: Self.afternoon, timezoneIdentifier: "America/Los_Angeles")
         _ = try await harness.repositories.contacts.updateReminderWindowOverride(id: contact.id, window: override)
-        let editor = RegardsTabRoot.makeContactWindowEditor(contactId: contact.id, runtime: runtime)
+        let editor = FondestTabRoot.makeContactWindowEditor(contactId: contact.id, runtime: runtime)
         await editor.load()
 
         let reset = await editor.resetToDefault()

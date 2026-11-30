@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import Regards
+@testable import Fondest
 
 /// WCAG contrast gate for the design-system palette. Runs on every PR — if a
 /// color tweak drops a pair below its minimum ratio, CI fails before the
@@ -9,8 +9,8 @@ import UIKit
 struct ColorContrastTests {
 
     @Test("Every registered contrast pair meets or exceeds its minimum ratio",
-          arguments: RegardsPalette.contrastPairs)
-    func pairMeetsMinimum(pair: RegardsPalette.Pair) {
+          arguments: FondestPalette.contrastPairs)
+    func pairMeetsMinimum(pair: FondestPalette.Pair) {
         let ratio = WCAGContrast.ratio(
             foreground: pair.foreground.tuple,
             background: pair.background.tuple)
@@ -36,20 +36,20 @@ struct ColorContrastTests {
     /// All are body text.
     @Test("The registry keeps the Danger, Muted and Accent Ink pairs on Background and Surface at 4.5")
     func registryKeepsDangerMutedAndAccentInkSurfacePairs() {
-        typealias Colors = (foreground: RegardsPalette.SRGB, background: RegardsPalette.SRGB)
+        typealias Colors = (foreground: FondestPalette.SRGB, background: FondestPalette.SRGB)
         let required: [String: Colors] = [
-            "Danger on Background (light)": (RegardsPalette.dangerLight, RegardsPalette.backgroundLight),
-            "Danger on Background (dark)": (RegardsPalette.dangerDark, RegardsPalette.backgroundDark),
-            "Danger on Surface (light)": (RegardsPalette.dangerLight, RegardsPalette.surfaceLight),
-            "Danger on Surface (dark)": (RegardsPalette.dangerDark, RegardsPalette.surfaceDark),
-            "Muted on Surface (light)": (RegardsPalette.mutedLight, RegardsPalette.surfaceLight),
-            "Muted on Surface (dark)": (RegardsPalette.mutedDark, RegardsPalette.surfaceDark),
-            "Accent Ink on Surface (light)": (RegardsPalette.accentInkLight, RegardsPalette.surfaceLight),
-            "Accent Ink on Surface (dark)": (RegardsPalette.accentInkDark, RegardsPalette.surfaceDark),
+            "Danger on Background (light)": (FondestPalette.dangerLight, FondestPalette.backgroundLight),
+            "Danger on Background (dark)": (FondestPalette.dangerDark, FondestPalette.backgroundDark),
+            "Danger on Surface (light)": (FondestPalette.dangerLight, FondestPalette.surfaceLight),
+            "Danger on Surface (dark)": (FondestPalette.dangerDark, FondestPalette.surfaceDark),
+            "Muted on Surface (light)": (FondestPalette.mutedLight, FondestPalette.surfaceLight),
+            "Muted on Surface (dark)": (FondestPalette.mutedDark, FondestPalette.surfaceDark),
+            "Accent Ink on Surface (light)": (FondestPalette.accentInkLight, FondestPalette.surfaceLight),
+            "Accent Ink on Surface (dark)": (FondestPalette.accentInkDark, FondestPalette.surfaceDark),
         ]
 
         for (name, colors) in required {
-            let matches = RegardsPalette.contrastPairs.filter { $0.name == name }
+            let matches = FondestPalette.contrastPairs.filter { $0.name == name }
             #expect(matches.count == 1, "contrastPairs should list \(name) once, found \(matches.count)")
             guard let pair = matches.first else { continue }
             #expect(pair.minimumRatio == 4.5, "\(name) is body text and needs 4.5")
@@ -61,8 +61,8 @@ struct ColorContrastTests {
     @Test("Muted light vs Background light is comfortably above AA body threshold")
     func mutedLightAboveAA() {
         let ratio = WCAGContrast.ratio(
-            foreground: RegardsPalette.mutedLight.tuple,
-            background: RegardsPalette.backgroundLight.tuple)
+            foreground: FondestPalette.mutedLight.tuple,
+            background: FondestPalette.backgroundLight.tuple)
         // The PR1 audit caught the original value at ~3.9:1; we should now be
         // well above 4.5.
         #expect(ratio >= 4.5, "muted-on-bg = \(ratio)")

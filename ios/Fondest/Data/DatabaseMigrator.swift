@@ -1,9 +1,9 @@
 import Foundation
 import GRDB
 
-/// GRDB schema + migrations for the Regards local DB (ARCHITECTURE.md §7).
+/// GRDB schema + migrations for the Fondest local DB (ARCHITECTURE.md §7).
 /// Every table + index listed in §7 lands in the `v1` migration.
-public enum RegardsSchema {
+public enum FondestSchema {
 
     public static func migrator() -> DatabaseMigrator {
         var m = DatabaseMigrator()
@@ -256,10 +256,10 @@ public enum RegardsSchema {
 
 extension JSONEncoder {
     fileprivate func jsonStringEncoded<T: Encodable>(_ value: T) throws -> String {
-        try Self.regardsJSONString(from: encode(value))
+        try Self.fondestJSONString(from: encode(value))
     }
 
-    static func regardsJSONString(from data: Data) throws -> String {
+    static func fondestJSONString(from data: Data) throws -> String {
         guard let json = String(data: data, encoding: .utf8) else {
             throw DataError.invalidJSONEncoding
         }

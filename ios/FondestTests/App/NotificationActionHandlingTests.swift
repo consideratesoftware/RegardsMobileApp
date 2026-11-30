@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-06 slice 2. Notification actions (Caught up, Snooze 1 week) arrive on
 /// `NotificationScheduling.actions` and the coordinator applies them to

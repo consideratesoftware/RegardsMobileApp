@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Launch-time behavior of the notification action consumer: what a buffered
 /// action meets when `start()` is still loading, fails, retries, or ends in

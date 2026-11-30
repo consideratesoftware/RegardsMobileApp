@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// What only the database backend of the data seam can show (TF-15): the
 /// export covers every migrated table with its stored values, and the erase
@@ -78,7 +78,7 @@ struct AppDataGRDBTests {
         let contact = Contact(
             systemContactRef: "erase-file", displayName: "Zebediah Quux", tracked: true, notes: "Xylophonic marmalade")
         try await repositories.contacts.upsert(contact)
-        let file = root.appendingPathComponent("Regards/erase.sqlite")
+        let file = root.appendingPathComponent("Fondest/erase.sqlite")
         func fileHolds(_ word: String) throws -> Bool {
             try Data(contentsOf: file).range(of: Data(word.utf8)) != nil
         }

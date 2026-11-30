@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Occasion rows and the cadence/occasion same-day rule (TF-07c, §9 contracts
 /// 4 and 6, R5). Dates are New York local times

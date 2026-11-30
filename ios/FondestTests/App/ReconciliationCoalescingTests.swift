@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Fix 9: overlapping reconciliation triggers must coalesce into a single
 /// in-flight `ContactsReconciler.reconcile()` pass rather than running two
@@ -202,7 +202,7 @@ struct ReconciliationCoalescingTests {
 /// `reconcileNow` for pass #3, and a bare `Task.yield()` doesn't reliably
 /// give that suspended `Task` a real scheduling turn under contention.
 /// Fixed by pumping the run loop each cycle — the same primitive
-/// `eventuallyPumpingRunLoop` uses (`RegardsTests/Support/Eventually.swift`)
+/// `eventuallyPumpingRunLoop` uses (`FondestTests/Support/Eventually.swift`)
 /// — so a scheduling turn is a real event, not a hope, and by only counting
 /// a cycle toward "stable" while `reconciliationTask == nil`, so a pass
 /// genuinely in flight can never be mistaken for quiescence.

@@ -12,7 +12,7 @@ final class LaunchAccessibilityTests: XCTestCase {
     @MainActor
     func testLaunchAndOverdueTabPassAccessibilityAudit() throws {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-mock-runtime")
+        app.launchArguments.append("--fondest-mock-runtime")
         app.launch()
 
         // The deterministic mock runtime starts ready and should render the
@@ -30,8 +30,8 @@ final class LaunchAccessibilityTests: XCTestCase {
     @MainActor
     func testProductionOpenFailurePassesAuditAndRetryRecovers() throws {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-launch-fails-once")
-        app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = "accessibility5"
+        app.launchArguments.append("--fondest-launch-fails-once")
+        app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = "accessibility5"
         app.launch()
 
         let failure = app.descendants(matching: .any)["launch.failure"]
@@ -54,8 +54,8 @@ final class LaunchAccessibilityTests: XCTestCase {
     @MainActor
     func testReadyWithoutRuntimePassesAuditAndRetryRecovers() throws {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-ready-without-runtime")
-        app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = "accessibility5"
+        app.launchArguments.append("--fondest-ready-without-runtime")
+        app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = "accessibility5"
         app.launch()
 
         let failure = app.descendants(matching: .any)["launch.failure"]
@@ -83,8 +83,8 @@ final class LaunchAccessibilityTests: XCTestCase {
     @MainActor
     func testFirstLaunchImportsContactsAndReachesProductionTabs() throws {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-first-launch-runtime")
-        app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = "accessibility5"
+        app.launchArguments.append("--fondest-first-launch-runtime")
+        app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = "accessibility5"
         app.launch()
 
         let concept = app.descendants(matching: .any)["screen.onboarding-concept"]
@@ -216,9 +216,9 @@ final class LaunchAccessibilityTests: XCTestCase {
     @MainActor
     private func firstLaunchApp(contactsOutcome: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-first-launch-runtime")
-        app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = "accessibility5"
-        app.launchEnvironment["REGARDS_UI_TEST_CONTACTS_OUTCOME"] = contactsOutcome
+        app.launchArguments.append("--fondest-first-launch-runtime")
+        app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = "accessibility5"
+        app.launchEnvironment["FONDEST_UI_TEST_CONTACTS_OUTCOME"] = contactsOutcome
         return app
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Occasion hand-offs the TF-12 review left untested (§7 "Scheduling under virtual merges", §9a): a reconcile
 /// that archives and unarchives the card that owns a group's birthday, a run while Calendar has no known

@@ -1,5 +1,5 @@
 import Testing
-@testable import Regards
+@testable import Fondest
 
 extension ContactRepositoryContractTests {
     @Test(

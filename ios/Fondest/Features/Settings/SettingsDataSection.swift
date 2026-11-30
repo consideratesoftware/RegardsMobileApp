@@ -10,7 +10,7 @@ struct SettingsDataSection: View {
 
     var body: some View {
         SectionHeader("Your data")
-        RegardsCard {
+        FondestCard {
             VStack(spacing: 0) {
                 Button {
                     Task { await viewModel.export() }
@@ -18,7 +18,7 @@ struct SettingsDataSection: View {
                     row(
                         title: viewModel.isExporting ? "Preparing…" : "Export my data",
                         subtitle: "A JSON file of everything this app stores.",
-                        ink: RegardsDS.ink,
+                        ink: FondestDS.ink,
                         isBusy: viewModel.isExporting
                     )
                 }
@@ -36,7 +36,7 @@ struct SettingsDataSection: View {
                         row(
                             title: viewModel.isDeleting ? "Deleting…" : "Delete everything",
                             subtitle: "Removes all data in this app. Contacts and Calendar stay as they are.",
-                            ink: RegardsDS.danger,
+                            ink: FondestDS.danger,
                             isBusy: viewModel.isDeleting
                         )
                     }
@@ -94,7 +94,7 @@ struct SettingsDataSection: View {
                     .foregroundStyle(ink)
                 Text(subtitle)
                     .font(.footnote)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
             }
             Spacer()
             if isBusy {

@@ -172,5 +172,5 @@ extension AppLaunchCoordinator {
         recordReconciliationPass()
     }
 
-    private static let reconciliationLog = RegardsLogger.feature("AppLaunchCoordinator")
+    private static let reconciliationLog = FondestLogger.feature("AppLaunchCoordinator")
 }

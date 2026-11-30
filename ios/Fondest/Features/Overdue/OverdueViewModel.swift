@@ -45,7 +45,7 @@ public final class OverdueViewModel {
     /// snapshot as `rows`. `nextDigestDate` reads it against `rows`, so a
     /// row removed on Caught up or Snooze drops its time at once.
     private var pendingCadenceSlots: [UUID: Date] = [:]
-    private(set) var loadState: RegardsLoadState = .loading
+    private(set) var loadState: FondestLoadState = .loading
 
     private let contacts: any ContactRepository
     private let reminders: any ReminderRepository
@@ -416,7 +416,7 @@ public final class OverdueViewModel {
         )
     }
 
-    static let log = RegardsLogger.feature("Overdue")
+    static let log = FondestLogger.feature("Overdue")
 
     /// `snoozedUntil` is the snoozed contact's pending cadence row's
     /// `scheduledFor`: the snooze floor already resolved into the contact's

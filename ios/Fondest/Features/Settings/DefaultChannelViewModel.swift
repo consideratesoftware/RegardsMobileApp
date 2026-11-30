@@ -34,7 +34,7 @@ public final class DefaultChannelViewModel {
     private let waitForReconciliation: @MainActor () async -> Bool
     /// Nil gives no lock.
     private let entitlement: EntitlementStore?
-    private static let log = RegardsLogger.feature("DefaultChannel")
+    private static let log = FondestLogger.feature("DefaultChannel")
 
     init(
         profile: any UserProfileRepository,

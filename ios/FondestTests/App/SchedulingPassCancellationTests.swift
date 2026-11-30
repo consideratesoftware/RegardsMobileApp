@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Which pending rows the pass cancels, which it marks fired instead, and when
 /// it leaves one alone (TF-07c and TF-07e slice 2, §9 re-evaluation triggers

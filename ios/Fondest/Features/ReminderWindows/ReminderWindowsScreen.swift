@@ -74,7 +74,7 @@ public struct ReminderWindowsScreen: View {
                 announce("Saving")
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("screen.reminder-windows")
         .navigationTitle("")
@@ -132,7 +132,7 @@ public struct ReminderWindowsScreen: View {
             .opacity(viewModel.isSaving ? 0.5 : 1)
             Text("All times local · \(viewModel.timezoneName). Daylight saving time is handled automatically.")
                 .font(.caption)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
                 .padding(.top, 22)
@@ -144,11 +144,11 @@ public struct ReminderWindowsScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(isOverride ? "Reminder window" : "Reminder windows")
                 .font(.system(.largeTitle, weight: .bold))
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityAddTraits(.isHeader)
             Text(subtitle)
-                .font(RegardsFont.serifItalic(.title3))
-                .foregroundStyle(RegardsDS.muted)
+                .font(FondestFont.serifItalic(.title3))
+                .foregroundStyle(FondestDS.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
@@ -179,11 +179,11 @@ public struct ReminderWindowsScreen: View {
     private func errorBanner(_ message: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(RegardsDS.accentInk)
+                .foregroundStyle(FondestDS.accentInk)
                 .accessibilityHidden(true)
             Text(message)
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.accentInk)
+                .foregroundStyle(FondestDS.accentInk)
                 .accessibilityIdentifier("reminder-windows.error")
                 .accessibilityFocused($errorFocused)
         }
@@ -191,7 +191,7 @@ public struct ReminderWindowsScreen: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RegardsDS.accentSoft, in: RoundedRectangle(cornerRadius: 12))
+        .background(FondestDS.accentSoft, in: RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 16)
         .padding(.top, 8)
     }
@@ -201,7 +201,7 @@ public struct ReminderWindowsScreen: View {
     private var overrideNote: some View {
         Text("Morning-of time and the Upcoming horizon follow the default window.")
             .font(.footnote)
-            .foregroundStyle(RegardsDS.muted)
+            .foregroundStyle(FondestDS.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
             .padding(.top, 14)
@@ -213,7 +213,7 @@ public struct ReminderWindowsScreen: View {
         } label: {
             Text("Use default window")
                 .font(.body.weight(.medium))
-                .foregroundStyle(RegardsDS.accentInk)
+                .foregroundStyle(FondestDS.accentInk)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 16)
                 .contentShape(Rectangle())

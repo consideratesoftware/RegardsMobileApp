@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// After the write lands, a save or an override reset reschedules through
 /// `onSaved`, which answers whether reminders were rescheduled. A `false`

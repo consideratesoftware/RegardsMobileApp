@@ -83,7 +83,7 @@ extension ScreensAccessibilityTests {
     /// Overdue with no alert. The stub keeps the test from leaving the app.
     @MainActor
     func testOverdueRowTapOpensChannelAndClearsRow() throws {
-        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_DEEP_LINKS": "opens"])
+        let app = launchToOverdue(extraLaunchEnvironment: ["FONDEST_UI_TEST_DEEP_LINKS": "opens"])
         let plainRow = app.descendants(matching: .any)["overdue.row"]
         XCTAssertTrue(plainRow.waitForExistence(timeout: 10))
         let rows = app.descendants(matching: .any).matching(identifier: "overdue.row")
@@ -116,7 +116,7 @@ extension ScreensAccessibilityTests {
     /// tie-breaker this suite cannot provide.
     @MainActor
     func testOverdueChannelFailurePassesAuditAndDismisses() throws {
-        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_DEEP_LINKS": "fails"])
+        let app = launchToOverdue(extraLaunchEnvironment: ["FONDEST_UI_TEST_DEEP_LINKS": "fails"])
         let plainRow = app.descendants(matching: .any)["overdue.row"]
         XCTAssertTrue(plainRow.waitForExistence(timeout: 10))
         let row = app.descendants(matching: .any)
@@ -154,7 +154,7 @@ extension ScreensAccessibilityTests {
     /// reasoning: identical shape, Upcoming's row instead of Overdue's.
     @MainActor
     func testUpcomingChannelFailurePassesAuditAndDismisses() throws {
-        let app = launchToOverdue(extraLaunchEnvironment: ["REGARDS_UI_TEST_DEEP_LINKS": "fails"])
+        let app = launchToOverdue(extraLaunchEnvironment: ["FONDEST_UI_TEST_DEEP_LINKS": "fails"])
         navigateToTab(named: "Upcoming", from: "screen.overdue", to: "screen.upcoming", in: app)
         let plainRow = app.descendants(matching: .any)["upcoming.row"]
         XCTAssertTrue(plainRow.waitForExistence(timeout: 10))

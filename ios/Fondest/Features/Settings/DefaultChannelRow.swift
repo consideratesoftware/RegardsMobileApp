@@ -14,7 +14,7 @@ struct DefaultChannelRow: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .tint(RegardsDS.ink)
+                .tint(FondestDS.ink)
                 .disabled(viewModel.isSaving)
                 .accessibilityIdentifier("settings.default-channel")
                 .padding(.horizontal, 16)
@@ -23,7 +23,7 @@ struct DefaultChannelRow: View {
                 if let message = viewModel.errorMessage {
                     Text(message)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.danger)
+                        .foregroundStyle(FondestDS.danger)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 14)

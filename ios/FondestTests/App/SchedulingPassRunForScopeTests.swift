@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// What `run(for:)` leaves alone (TF-07e, §9 "Notification fired"). Dates are
 /// New York local times (`PassFixture`); the clock starts at 2026-06-10 10:00.

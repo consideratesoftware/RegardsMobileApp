@@ -89,7 +89,7 @@ public struct ContactDetailScreen: View {
 
                     Text("Notes stay on this device. Never written back to your address book.")
                         .font(.caption)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 24)
                         .padding(.top, 20)
@@ -100,9 +100,9 @@ public struct ContactDetailScreen: View {
                 Color.clear.frame(height: 40)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .scrollContentBackground(.hidden)
-        .regardsContactTransitionDestination(id: viewModel.contactID)
+        .fondestContactTransitionDestination(id: viewModel.contactID)
         .accessibilityIdentifier("screen.contact-detail")
         .navigationTitle("Contact")
         .navigationBarTitleDisplayMode(.inline)
@@ -196,7 +196,7 @@ public struct ContactDetailScreen: View {
                         }
                     } label: {
                         Text("Edit")
-                            .foregroundStyle(RegardsDS.accentInk)
+                            .foregroundStyle(FondestDS.accentInk)
                     }
                     .accessibilityIdentifier("contact-detail.edit")
                 }
@@ -270,17 +270,17 @@ extension ContactDetailScreen {
             }
         } label: {
             HStack(spacing: 10) {
-                ChannelGlyph(channel: contact.preferredChannel, size: 20, color: RegardsDS.background)
+                ChannelGlyph(channel: contact.preferredChannel, size: 20, color: FondestDS.background)
                 Text("Open \(contact.preferredChannel.displayName)")
                     .font(.headline)
-                    .foregroundStyle(RegardsDS.background)
+                    .foregroundStyle(FondestDS.background)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .frame(minHeight: 54)
             .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 10 : 0)
-            .background(RegardsDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(FondestDS.accentInk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -411,14 +411,14 @@ extension ContactDetailScreen {
                 Text(title)
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(RegardsDS.accentInk)
+            .foregroundStyle(FondestDS.accentInk)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 44)
             .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 8 : 0)
-            .background(RegardsDS.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(RegardsDS.hair, lineWidth: 0.5))
+            .background(FondestDS.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(FondestDS.hair, lineWidth: 0.5))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(lockable(title))
@@ -446,7 +446,7 @@ extension ContactDetailScreen {
             Text(label.uppercased())
                 .font(.caption2)
                 .kerning(0.5)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
             Text(value)
                 .font(.body.weight(isAccent ? .semibold : .medium))
                 .foregroundStyle(valueColor(isAccent: isAccent, isDanger: isDanger))
@@ -462,9 +462,9 @@ extension ContactDetailScreen {
     }
 
     func valueColor(isAccent: Bool, isDanger: Bool) -> Color {
-        if isDanger { return RegardsDS.danger }
-        if isAccent { return RegardsDS.accentInk }
-        return RegardsDS.ink
+        if isDanger { return FondestDS.danger }
+        if isAccent { return FondestDS.accentInk }
+        return FondestDS.ink
     }
 
     var statusValue: String {

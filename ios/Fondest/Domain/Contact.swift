@@ -1,7 +1,7 @@
 import Foundation
 
 /// The per-contact record (ARCHITECTURE.md §7). System Contacts remain the
-/// source of truth — Regards holds a local mirror keyed by `systemContactRef`
+/// source of truth — Fondest holds a local mirror keyed by `systemContactRef`
 /// for cadence, priority, channel, and tracking state.
 public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
     public let id: UUID
@@ -90,7 +90,7 @@ public struct Contact: Sendable, Codable, Equatable, Hashable, Identifiable {
 }
 
 /// Virtual-merge target (ARCHITECTURE.md §7 `ContactGroup`). We never modify
-/// the underlying system contacts — a group lives only in Regards' DB.
+/// the underlying system contacts — a group lives only in Fondest's DB.
 public struct ContactGroup: Sendable, Codable, Equatable, Hashable, Identifiable {
     public enum Origin: String, Codable, Sendable {
         case user               = "user"

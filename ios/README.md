@@ -1,8 +1,8 @@
-# Regards — iOS
+# Fondest — iOS
 
 Native iOS app built against ARCHITECTURE.md §6 (Swift 6 / SwiftUI / GRDB,
 iOS 17+). Source of truth for the Xcode project is [`project.yml`](project.yml);
-the `Regards.xcodeproj` is regenerated from it.
+the `Fondest.xcodeproj` is regenerated from it.
 
 ## One-time setup
 
@@ -21,7 +21,7 @@ cd ios
 xcodegen generate
 ```
 
-Commit both `project.yml` and the regenerated `Regards.xcodeproj/`.
+Commit both `project.yml` and the regenerated `Fondest.xcodeproj/`.
 
 CI runs `xcodegen generate && git diff --exit-code` on every push — if the
 committed xcodeproj drifts from `project.yml`, the build fails.
@@ -31,15 +31,15 @@ committed xcodeproj drifts from `project.yml`, the build fails.
 ```bash
 cd ios
 xcodebuild \
-  -project Regards.xcodeproj \
-  -scheme Regards \
+  -project Fondest.xcodeproj \
+  -scheme Fondest \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -onlyUsePackageVersionsFromResolvedFile \
   build
 
 xcodebuild \
-  -project Regards.xcodeproj \
-  -scheme Regards \
+  -project Fondest.xcodeproj \
+  -scheme Fondest \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -onlyUsePackageVersionsFromResolvedFile \
   test
@@ -47,9 +47,9 @@ xcodebuild \
 
 The `test` action runs:
 
-- **`RegardsTests`** — `swift-testing` unit suite for Domain, Data, Platform,
+- **`FondestTests`** — `swift-testing` unit suite for Domain, Data, Platform,
   and feature behavior.
-- **`RegardsAccessibilityTests`** — XCUITest suite that launches the app and
+- **`FondestAccessibilityTests`** — XCUITest suite that launches the app and
   calls `XCUIApplication.performAccessibilityAudit()`. The one-run audit runs
   after merges to `main`; the five-run sweep runs nightly and by manual
   dispatch before release. UI pull requests require the staged accessibility
@@ -60,10 +60,10 @@ The `test` action runs:
 
 ## Purchases in Debug builds
 
-A Debug build has no billing unless `REGARDS_BILLING=storekit` is set, so a
+A Debug build has no billing unless `FONDEST_BILLING=storekit` is set, so a
 Debug build installed on a device never locks and shows no purchase cards.
-Running from Xcode with the Regards scheme sets it and uses the local
-`RegardsTests/StoreKit/Products.storekit`. To test real purchases on a device
+Running from Xcode with the Fondest scheme sets it and uses the local
+`FondestTests/StoreKit/Products.storekit`. To test real purchases on a device
 without Xcode, create the products in App Store Connect and use a TestFlight
 (Release) build.
 

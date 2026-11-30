@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// A source with no good read this launch is unknown (`OccasionStore.unknownSources()`), and the pass leaves
 /// the occasion rows and OS requests that source could have written alone (`heldOccasionKinds`). A source

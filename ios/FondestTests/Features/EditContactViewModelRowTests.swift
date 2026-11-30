@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-09 (R17, R51): the form's row controls (Add phone, Add email, a
 /// cleared row) reach the writer as the right edit, a save changes nothing

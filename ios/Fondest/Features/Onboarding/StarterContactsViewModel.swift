@@ -50,7 +50,7 @@ final class StarterContactsViewModel {
     static let limitMessage = "You can pick up to 3 people. Remove one to choose someone else."
     static let saveFailedMessage = "Couldn't save your picks. Try again."
 
-    private(set) var loadState: RegardsLoadState = .loading
+    private(set) var loadState: FondestLoadState = .loading
     /// Every offered contact, sorted by name.
     private(set) var contacts: [Contact] = []
     /// Picked contact ids with the cadence chosen for each.
@@ -85,7 +85,7 @@ final class StarterContactsViewModel {
     @ObservationIgnored private var baseline: [UUID: Int] = [:]
     @ObservationIgnored private var hasLoaded = false
     @ObservationIgnored private var loadGeneration = 0
-    private static let log = RegardsLogger.feature("StarterContacts")
+    private static let log = FondestLogger.feature("StarterContacts")
 
     /// `onSaved` is deliberately undefaulted, like `ReminderWindowsViewModel`'s:
     /// it is how a tracking write reaches SchedulingPass (§9: starter tracking

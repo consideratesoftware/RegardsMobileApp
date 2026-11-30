@@ -76,9 +76,9 @@ extension ScreensAccessibilityTests {
     @MainActor
     private func launchFirstLaunch(dynamicTypeSize: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-first-launch-runtime")
+        app.launchArguments.append("--fondest-first-launch-runtime")
         if let dynamicTypeSize {
-            app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
+            app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
         }
         app.launch()
         return app

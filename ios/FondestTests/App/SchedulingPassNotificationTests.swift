@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The pass's OS calls (TF-07e slice 4, §9a, R57): delivery once per cycle, rows that must never be
 /// scheduled, failures that never fail a run, and the permission ruling. Dates are New York local

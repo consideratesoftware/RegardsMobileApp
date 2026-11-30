@@ -29,11 +29,11 @@ public struct DeepLinker: Sendable {
         open: { await UIApplication.shared.open($0) }
     )
 
-    /// `live` in Release. In Debug, `REGARDS_UI_TEST_DEEP_LINKS=opens` or
+    /// `live` in Release. In Debug, `FONDEST_UI_TEST_DEEP_LINKS=opens` or
     /// `fails` swaps in a stub, so a UI test never leaves the app.
     public static var forCurrentProcess: DeepLinker {
         #if DEBUG
-        switch ProcessInfo.processInfo.environment["REGARDS_UI_TEST_DEEP_LINKS"] {
+        switch ProcessInfo.processInfo.environment["FONDEST_UI_TEST_DEEP_LINKS"] {
         case "opens": return DeepLinker(canOpen: { _ in true }, open: { _ in true })
         case "fails": return DeepLinker(canOpen: { _ in true }, open: { _ in false })
         default: break
@@ -45,6 +45,6 @@ public struct DeepLinker: Sendable {
 
 extension EnvironmentValues {
     /// Every screen reads this; no root injection is needed. Debug UI tests
-    /// choose the stub through `REGARDS_UI_TEST_DEEP_LINKS`.
+    /// choose the stub through `FONDEST_UI_TEST_DEEP_LINKS`.
     @Entry var deepLinker: DeepLinker = .forCurrentProcess
 }

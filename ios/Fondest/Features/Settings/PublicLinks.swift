@@ -7,7 +7,7 @@ import Foundation
 /// `SupportMailTests` reads every one of them.
 enum PublicLinks {
     /// The public source repository (confirmed public on 2026-11-29).
-    static let repository = URL(string: "https://github.com/consideratesoftware/RegardsMobileApp")!
+    static let repository = URL(string: "https://github.com/consideratesoftware/FondestMobileApp")!
     /// The steps to build the app from source.
     static let buildSteps = repository.appending(path: "blob/main/ios/README.md")
     /// The CI script that fails the build on any networking call site (§11).

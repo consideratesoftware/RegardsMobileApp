@@ -1,6 +1,6 @@
 import Foundation
 import GRDB
-@testable import Regards
+@testable import Fondest
 
 /// A real GRDB store whose override column holds text the repositories cannot
 /// write, such as a blob stored by an older version. The raw SQL is confined

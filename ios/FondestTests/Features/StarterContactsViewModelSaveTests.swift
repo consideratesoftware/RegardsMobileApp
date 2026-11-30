@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-11 slice 2: what the starter picker shows after a save that did not go
 /// the simple way. The invariant behind every case here: after `save()` the

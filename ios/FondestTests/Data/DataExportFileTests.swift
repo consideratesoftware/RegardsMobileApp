@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The export file's folder (TF-15): one protected file at a time, removed by
 /// its exact path. Each test writes under its own temp root.

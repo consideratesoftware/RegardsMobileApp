@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Tests for `ContactsReconciler` (PR21 / ARCHITECTURE.md §7 "Re-import &
 /// reconciliation"). Avoids `CNContactStore` entirely by injecting a
@@ -314,5 +314,5 @@ struct ContactsReconcilerTests {
 // MARK: - Fakes
 //
 // `MutableContactsSource`, `RecordingWriteContactRepository`, and
-// `FailingWriteContactRepository` live in RegardsTests/Support — shared
+// `FailingWriteContactRepository` live in FondestTests/Support — shared
 // across the reconciler and launch-coordinator reconciliation suites.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-14 on Merge Duplicates (TF-10). While the trial has ended, Merge, Skip,
 /// Unmerge and Link open the paywall and write nothing. After an unlock the
@@ -86,7 +86,7 @@ struct SoftLockMergeDuplicatesTests {
     func mergeDuplicatesFactoryPassesTheStore() async throws {
         let runtime = AppRuntime.makeMock(includeDuplicateFixture: true)
         let store = await lockedStore(.ended, now: MockRepositories.defaultNow).store
-        let viewModel = RegardsTabRoot.makeMergeDuplicatesViewModel(runtime: runtime, entitlement: store)
+        let viewModel = FondestTabRoot.makeMergeDuplicatesViewModel(runtime: runtime, entitlement: store)
         await viewModel.load()
         let candidate = try #require(viewModel.candidates.first)
         let groupsBefore = try await runtime.environment.groups.fetchAll()

@@ -17,18 +17,18 @@ struct ContactsAccessRow: View {
                     Button {
                         Task { await viewModel.requestAccess() }
                     } label: {
-                        text("Allow Contacts access", "iOS will ask whether Regards can read your contacts.")
+                        text("Allow Contacts access", "iOS will ask whether Fondest can read your contacts.")
                     }
                     .buttonStyle(.plain)
                     .accessibilityFocused(isFocused)
                     .accessibilityIdentifier("settings.contacts-access")
                     .accessibilityLabel("Allow Contacts access")
-                    .accessibilityHint("iOS will ask whether Regards can read your contacts.")
+                    .accessibilityHint("iOS will ask whether Fondest can read your contacts.")
                 case .denied:
                     Button {
                         viewModel.openContactsSettings(using: openURL)
                     } label: {
-                        text("Open iOS Settings", "Contacts access is off for Regards.", showsArrow: true)
+                        text("Open iOS Settings", "Contacts access is off for Fondest.", showsArrow: true)
                     }
                     .buttonStyle(.plain)
                     .accessibilityFocused(isFocused)
@@ -37,7 +37,7 @@ struct ContactsAccessRow: View {
                     // heard with hints turned off.
                     .accessibilityLabel("Contacts access off. Open iOS Settings")
                     .accessibilityHint(
-                        "Opens the settings for Regards in iOS. Regards imports your contacts when you come back."
+                        "Opens the settings for Fondest in iOS. Fondest imports your contacts when you come back."
                     )
                 case .restricted:
                     // No button: iOS Settings can't lift a restriction, so a
@@ -49,12 +49,12 @@ struct ContactsAccessRow: View {
                 case .authorized:
                     // Plain text with no button trait: nothing is left to do,
                     // so a control here would be inert.
-                    text("Contacts access on", "Regards can read your contacts.")
+                    text("Contacts access on", "Fondest can read your contacts.")
                         .accessibilityElement(children: .combine)
                         .accessibilityFocused(isFocused)
                         .accessibilityIdentifier("settings.contacts-access")
                 case .limited:
-                    text("Contacts access limited", "Regards can read only the contacts you shared.")
+                    text("Contacts access limited", "Fondest can read only the contacts you shared.")
                         .accessibilityElement(children: .combine)
                         .accessibilityFocused(isFocused)
                         .accessibilityIdentifier("settings.contacts-access")
@@ -62,7 +62,7 @@ struct ContactsAccessRow: View {
                 if viewModel.requestFailed {
                     Text(ContactsAccessViewModel.requestFailedMessage)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.danger)
+                        .foregroundStyle(FondestDS.danger)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 14)
@@ -78,16 +78,16 @@ struct ContactsAccessRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                 Text(subtitle)
                     .font(.footnote)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
             }
             Spacer()
             if showsArrow {
                 Image(systemName: "arrow.up.forward.app")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .accessibilityHidden(true)
             }
         }

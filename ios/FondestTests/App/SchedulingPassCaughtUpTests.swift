@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `SchedulingPass.recordInteraction` coverage on the shared lock (R59, R60),
 /// split out of `SchedulingPassTests` when that struct crossed SwiftLint's

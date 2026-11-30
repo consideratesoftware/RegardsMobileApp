@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
-@testable import Regards
+@testable import Fondest
 
 /// TF-06 slice 3 (§10 item 7). The Settings notifications row shows one of
 /// three states and only prompts from `.notDetermined`. These tests drive the

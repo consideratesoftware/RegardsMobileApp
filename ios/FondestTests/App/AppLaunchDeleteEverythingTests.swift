@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Delete everything (TF-15, §10 item 7): the coordinator wipes the
 /// database, the OS notifications, the sidecar and the occasion cache, and

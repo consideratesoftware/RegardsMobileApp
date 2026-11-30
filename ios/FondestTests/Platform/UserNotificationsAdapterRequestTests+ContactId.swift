@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UserNotifications
-@testable import Regards
+@testable import Fondest
 
 private let contactX = UUID(uuidString: "5C1F0E52-8A3B-4D7E-9B1A-0C2D3E4F5A6B")!
 
@@ -42,21 +42,21 @@ extension UserNotificationsAdapterRequestTests {
     /// that do nothing.
     @Test("A cadence request with no contact id in its user info decodes to nothing")
     func cadenceRequestWithoutContactIdDecodesToNil() {
-        let request = Self.handBuilt(category: "regards.cadence", contactId: nil)
+        let request = Self.handBuilt(category: "fondest.cadence", contactId: nil)
 
         #expect(UserNotificationsAdapter.decode(request) == nil)
     }
 
     @Test("An occasion request with no contact id in its user info decodes to nothing")
     func occasionRequestWithoutContactIdDecodesToNil() {
-        let request = Self.handBuilt(category: "regards.occasion", contactId: nil)
+        let request = Self.handBuilt(category: "fondest.occasion", contactId: nil)
 
         #expect(UserNotificationsAdapter.decode(request) == nil)
     }
 
     @Test(
         "A cadence or occasion request whose contact id is not a UUID decodes to nothing",
-        arguments: ["regards.cadence", "regards.occasion"]
+        arguments: ["fondest.cadence", "fondest.occasion"]
     )
     func requestWithMalformedContactIdDecodesToNil(category: String) {
         let request = Self.handBuilt(category: category, contactId: "not-a-uuid")
@@ -71,11 +71,11 @@ extension UserNotificationsAdapterRequestTests {
         "A hand-built request decodes to the kind its category names when it has the contact id it needs",
         arguments: [
             (
-                "regards.cadence", contactX.uuidString as String?,
+                "fondest.cadence", contactX.uuidString as String?,
                 ReminderNotificationRequest.Kind.cadence(contactId: contactX)
             ),
-            ("regards.occasion", contactX.uuidString, .occasion(contactId: contactX)),
-            ("regards.digest", nil, .digest),
+            ("fondest.occasion", contactX.uuidString, .occasion(contactId: contactX)),
+            ("fondest.digest", nil, .digest),
         ]
     )
     func handBuiltRequestWithItsContactIdDecodesToItsKind(
@@ -96,14 +96,14 @@ extension UserNotificationsAdapterRequestTests {
     /// request with `repeats: false`, which decodes.
     @Test("A repeating calendar trigger decodes to nothing")
     func repeatingCalendarTriggerDecodesToNil() {
-        let request = Self.handBuilt(category: "regards.cadence", contactId: contactX.uuidString, repeats: true)
+        let request = Self.handBuilt(category: "fondest.cadence", contactId: contactX.uuidString, repeats: true)
 
         #expect(UserNotificationsAdapter.decode(request) == nil)
     }
 
     @Test("A time-interval trigger decodes to nothing")
     func timeIntervalTriggerDecodesToNil() {
-        let calendarRequest = Self.handBuilt(category: "regards.cadence", contactId: contactX.uuidString)
+        let calendarRequest = Self.handBuilt(category: "fondest.cadence", contactId: contactX.uuidString)
         let request = UNNotificationRequest(
             identifier: calendarRequest.identifier,
             content: calendarRequest.content,
@@ -126,7 +126,7 @@ extension UserNotificationsAdapterRequestTests {
             calendar: Self.gmtCalendar, timeZone: .gmt, year: 2026, month: 10, day: 1, hour: 3, minute: 0, second: 0
         )
         components.setValue(nil, for: missing)
-        let calendarRequest = Self.handBuilt(category: "regards.cadence", contactId: contactX.uuidString)
+        let calendarRequest = Self.handBuilt(category: "fondest.cadence", contactId: contactX.uuidString)
         let request = UNNotificationRequest(
             identifier: calendarRequest.identifier,
             content: calendarRequest.content,
@@ -166,7 +166,7 @@ extension UserNotificationsAdapterRequestTests {
         let components = DateComponents(
             calendar: calendar, timeZone: zone, year: 2026, month: 10, day: 1, hour: 3, minute: 0, second: 0
         )
-        let calendarRequest = Self.handBuilt(category: "regards.cadence", contactId: contactX.uuidString)
+        let calendarRequest = Self.handBuilt(category: "fondest.cadence", contactId: contactX.uuidString)
         let request = UNNotificationRequest(
             identifier: calendarRequest.identifier,
             content: calendarRequest.content,

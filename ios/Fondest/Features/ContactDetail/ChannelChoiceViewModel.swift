@@ -34,7 +34,7 @@ public final class ChannelChoiceViewModel {
     private let runPass: @MainActor (UUID) async throws -> Void
     /// Nil gives today's behavior: no lock (TF-14).
     private let entitlement: EntitlementStore?
-    private static let log = RegardsLogger.feature("ChannelChoice")
+    private static let log = FondestLogger.feature("ChannelChoice")
 
     /// Not `public`: `EntitlementStore` is internal.
     init(

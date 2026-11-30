@@ -2,7 +2,7 @@ import XCTest
 
 /// TF-09 (R13, R17): the Edit Contact form on the mock runtime. Saves go to
 /// the in-memory DEBUG writer, never the simulator's address book.
-/// `REGARDS_UI_TEST_CONTACTS_WRITE=denied` turns access off, `=fails`
+/// `FONDEST_UI_TEST_CONTACTS_WRITE=denied` turns access off, `=fails`
 /// makes every save fail, and `=slow` holds every save for 4 seconds.
 extension ScreensAccessibilityTests {
 
@@ -100,7 +100,7 @@ extension ScreensAccessibilityTests {
 
     @MainActor
     func testEditContactAccessOffPassesAudit() throws {
-        let app = openEditContact(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "denied"])
+        let app = openEditContact(environment: ["FONDEST_UI_TEST_CONTACTS_WRITE": "denied"])
         let message = app.staticTexts["edit-contact.message"]
         XCTAssertTrue(message.waitForExistence(timeout: 10))
         XCTAssertEqual(message.label, "Contacts access is off, so changes can't be saved to Contacts.")
@@ -111,7 +111,7 @@ extension ScreensAccessibilityTests {
 
     @MainActor
     func testEditContactFailedSaveKeepsTyping() throws {
-        let app = openEditContact(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "fails"])
+        let app = openEditContact(environment: ["FONDEST_UI_TEST_CONTACTS_WRITE": "fails"])
         let firstName = app.textFields["edit-contact.field-first"]
         assertEditForm(in: app, firstName: "Leia")
         replaceText(in: firstName, with: "Bail")
@@ -133,7 +133,7 @@ extension ScreensAccessibilityTests {
     /// save still lands, and Contact Detail stays on screen (R13).
     @MainActor
     func testEditContactCloseWhileSavingLeaves() throws {
-        let app = openEditContact(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "slow"])
+        let app = openEditContact(environment: ["FONDEST_UI_TEST_CONTACTS_WRITE": "slow"])
         assertEditForm(in: app, firstName: "Leia")
         replaceText(in: app.textFields["edit-contact.field-first"], with: "Bail")
 

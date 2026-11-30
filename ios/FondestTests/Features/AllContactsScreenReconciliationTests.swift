@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Blocker: `AllContactsScreen` must reload when `reconciliationGeneration`
 /// changes, not on raw `scenePhase` (which races `AppLaunchCoordinator`'s
@@ -70,5 +70,5 @@ private struct ReconciliationGenerationHarness: View {
     }
 }
 
-// `SettableContactRepository` lives in RegardsTests/Support — shared across
+// `SettableContactRepository` lives in FondestTests/Support — shared across
 // the AllContacts reconciliation/announcement suites.

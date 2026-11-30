@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
-@testable import Regards
+@testable import Fondest
 
 /// The behavior of the Settings notifications row that lives in the view, not
 /// the view model: the scene turning active re-reads the permission. It hosts

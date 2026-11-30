@@ -23,7 +23,7 @@ import Foundation
 /// contact identifier lives on disk outside the protected database itself.
 ///
 /// Round 12 correction: this used to live directly in `Application
-/// Support/Regards` — the *same* directory `DatabaseFactory.makeDatabase()`
+/// Support/Fondest` — the *same* directory `DatabaseFactory.makeDatabase()`
 /// protects. Composition order defeated the `.complete` claim above: in
 /// production, `AppLaunchCoordinator.production()` constructs this store
 /// eagerly (setting `.complete` on that directory), but `makeRuntime`'s
@@ -33,7 +33,7 @@ import Foundation
 /// it afterward, including this file, which is only ever written by `save()`
 /// well after that point) to the weaker class. `applicationSupport()` now
 /// gives this store its own `ReconcilerState` subdirectory, nested under
-/// `Regards` but never touched by `DatabaseFactory`, so nothing else can
+/// `Fondest` but never touched by `DatabaseFactory`, so nothing else can
 /// silently override the protection class applied here.
 public struct MissingContactRefStore: Sendable {
     private let fileURL: URL
@@ -57,12 +57,12 @@ public struct MissingContactRefStore: Sendable {
         self.fileURL = unprotectedFileURL
     }
 
-    /// Production location: Application Support/Regards/ReconcilerState —
-    /// nested under the same `Regards` directory `DatabaseFactory` uses for
+    /// Production location: Application Support/Fondest/ReconcilerState —
+    /// nested under the same `Fondest` directory `DatabaseFactory` uses for
     /// the database, but in its own subdirectory, not a sibling file
-    /// directly inside `Regards` itself. That nesting is deliberate (round
+    /// directly inside `Fondest` itself. That nesting is deliberate (round
     /// 12): `DatabaseFactory.makeDatabase()` sets its own protection class
-    /// on `Regards` every time it runs, and would silently downgrade this
+    /// on `Fondest` every time it runs, and would silently downgrade this
     /// store's `.complete` claim to the database's weaker
     /// `.completeUntilFirstUserAuthentication` if both protected the same
     /// directory — see the type's own doc comment above for the exact
@@ -85,7 +85,7 @@ public struct MissingContactRefStore: Sendable {
     /// this type in isolation.
     static func applicationSupport(root: URL, fileManager: FileManager = .default) throws -> MissingContactRefStore {
         try MissingContactRefStore(
-            directory: root.appendingPathComponent("Regards", isDirectory: true)
+            directory: root.appendingPathComponent("Fondest", isDirectory: true)
                 .appendingPathComponent("ReconcilerState", isDirectory: true),
             fileManager: fileManager
         )

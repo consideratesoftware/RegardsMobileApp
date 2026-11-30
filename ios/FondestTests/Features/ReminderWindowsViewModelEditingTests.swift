@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-05 slice 3: the editor's editing controls on the view model. Each test
 /// checks the edit and that nothing else in the draft moved. The stored

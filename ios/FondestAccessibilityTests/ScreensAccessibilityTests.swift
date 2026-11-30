@@ -124,7 +124,7 @@ final class ScreensAccessibilityTests: XCTestCase {
         // install now starts at the concept screen (slice 3), so the only way
         // here is Get started.
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-first-launch-runtime")
+        app.launchArguments.append("--fondest-first-launch-runtime")
         app.launch()
         app.passOnboardingConcept()
         try app.performAccessibilityAudit(for: Self.structuralAuditCategories)

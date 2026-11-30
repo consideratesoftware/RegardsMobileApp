@@ -1,7 +1,7 @@
 import Foundation
 import os
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// An occasion row across a year rollover and a clock set back (TF-07e, §9
 /// "Notification fired", §19 R69). Dates are New York local times

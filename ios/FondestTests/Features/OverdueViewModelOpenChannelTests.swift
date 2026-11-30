@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `OverdueViewModel.openChannel` (TF-08), mirroring the Upcoming and
 /// Contact Detail cases, plus the announcement a successful open posts.

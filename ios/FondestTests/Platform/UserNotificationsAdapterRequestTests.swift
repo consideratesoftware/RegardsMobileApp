@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UserNotifications
-@testable import Regards
+@testable import Fondest
 
 private let contactX = UUID(uuidString: "5C1F0E52-8A3B-4D7E-9B1A-0C2D3E4F5A6B")!
 
@@ -36,7 +36,7 @@ struct UserNotificationsAdapterRequestTests {
         #expect(mapped.identifier == "contact-\(contactX.uuidString)-cadence")
         #expect(mapped.content.title == "Time to reach out")
         #expect(mapped.content.body == "It has been a while since you talked to Ada.")
-        #expect(mapped.content.categoryIdentifier == "regards.cadence")
+        #expect(mapped.content.categoryIdentifier == "fondest.cadence")
         #expect(mapped.content.userInfo["contactId"] as? String == contactX.uuidString)
     }
 
@@ -54,7 +54,7 @@ struct UserNotificationsAdapterRequestTests {
         let mapped = UserNotificationsAdapter.makeRequest(request, now: now)
 
         #expect(mapped.identifier == "digest-1790000000")
-        #expect(mapped.content.categoryIdentifier == "regards.digest")
+        #expect(mapped.content.categoryIdentifier == "fondest.digest")
         #expect(mapped.content.userInfo["contactId"] == nil)
     }
 
@@ -65,7 +65,7 @@ struct UserNotificationsAdapterRequestTests {
 
         let mapped = UserNotificationsAdapter.makeRequest(request, now: now)
 
-        #expect(mapped.content.categoryIdentifier == "regards.occasion")
+        #expect(mapped.content.categoryIdentifier == "fondest.occasion")
         #expect(mapped.content.userInfo["contactId"] as? String == contactX.uuidString)
     }
 
@@ -77,9 +77,9 @@ struct UserNotificationsAdapterRequestTests {
         )
         let userInfo = mapped.content.userInfo
 
-        #expect(UserNotificationsAdapter.action(identifier: "regards.caught-up", userInfo: userInfo)
+        #expect(UserNotificationsAdapter.action(identifier: "fondest.caught-up", userInfo: userInfo)
             == .caughtUp(contactX))
-        #expect(UserNotificationsAdapter.action(identifier: "regards.snooze", userInfo: userInfo)
+        #expect(UserNotificationsAdapter.action(identifier: "fondest.snooze", userInfo: userInfo)
             == .snooze(contactX))
     }
 
@@ -118,7 +118,7 @@ struct UserNotificationsAdapterRequestTests {
     @Test("The category raw values are pinned")
     func categoryRawValuesArePinned() {
         #expect(
-            NotificationCategory.allCases.map(\.rawValue) == ["regards.cadence", "regards.digest", "regards.occasion"]
+            NotificationCategory.allCases.map(\.rawValue) == ["fondest.cadence", "fondest.digest", "fondest.occasion"]
         )
     }
 
@@ -318,7 +318,7 @@ struct UserNotificationsAdapterRequestTests {
 
     // MARK: Foreground presentation
 
-    @Test("A notification that arrives while Regards is in the foreground shows a banner, the list and sound")
+    @Test("A notification that arrives while Fondest is in the foreground shows a banner, the list and sound")
     func willPresentShowsBannerListAndSound() {
         #expect(UserNotificationsAdapter.foregroundPresentationOptions == [.banner, .list, .sound])
     }

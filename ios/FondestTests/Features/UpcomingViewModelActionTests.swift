@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// "Mark caught up" persistence and cross-screen live updates for
 /// `UpcomingViewModel` (ARCHITECTURE.md §14 PR22). The boundary/duplicate/

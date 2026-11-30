@@ -71,7 +71,7 @@ extension ScreensAccessibilityTests {
     /// The entitlement card says the trial ended and offers Unlock.
     @MainActor
     func testLockedSettingsKeepsExportAndDelete() {
-        let app = launchDeniedToSettings(extraLaunchEnvironment: ["REGARDS_UI_TEST_ENTITLEMENT": "ended"])
+        let app = launchDeniedToSettings(extraLaunchEnvironment: ["FONDEST_UI_TEST_ENTITLEMENT": "ended"])
         let status = app.descendants(matching: .any)["settings.lifetime-status"]
         XCTAssertTrue(status.waitForExistence(timeout: 10), "The entitlement card should show its status.")
         XCTAssertEqual(status.label, "Free trial ended")

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ChannelAction.perform` and `.open`: what a tap builds, opens and records,
 /// and what the user is told when any step fails (TF-08, §8).
@@ -74,7 +74,7 @@ struct ChannelActionTests {
         let alert = await run(.phoneCall, value: "", linker: linker, recorded: recorded)
 
         #expect(alert?.title == "Couldn't call Padmé Amidala")
-        #expect(alert?.message == "Regards has no valid phone number for Padmé Amidala. Nothing was logged.")
+        #expect(alert?.message == "Fondest has no valid phone number for Padmé Amidala. Nothing was logged.")
         #expect(linker.opened.isEmpty)
         #expect(recorded.count < 1)
     }
@@ -137,7 +137,7 @@ struct ChannelActionTests {
         let alert = await run(.whatsapp, value: "+14155550140", linker: linker, recorded: recorded, recordFails: true)
 
         #expect(alert?.title == "Couldn't log this")
-        #expect(alert?.message == "WhatsApp opened, but Regards couldn't record it. "
+        #expect(alert?.message == "WhatsApp opened, but Fondest couldn't record it. "
             + "Mark Padmé Amidala caught up when you're done.")
         #expect(linker.opened.count == 1)
     }

@@ -1,19 +1,19 @@
 import Foundation
 import SwiftUI
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Should-fix 9: when `corruptionMessage` newly becomes non-nil — whether on
 /// first load or a later `reconciliationGeneration`-driven reload — the
 /// screen must post a VoiceOver announcement, the same repo pattern
-/// `RegardsApp`/`OnboardingScreen` already use for their own recoverable
+/// `FondestApp`/`OnboardingScreen` already use for their own recoverable
 /// states. This hosts the real screen (SwiftUI `.task`/`.onChange`
 /// lifecycle, no UIKit accessibility-tree walking — that path is
 /// CI-fragile, see the deleted `AllContactsCorruptionAccessibilityTests`)
 /// and asserts through an injected effects closure instead.
 ///
 /// Round 10: the announcement must only fire while this screen is actually
-/// the visible tab. `RegardsTabRoot` mounts every tab's content inside one
+/// the visible tab. `FondestTabRoot` mounts every tab's content inside one
 /// `TabView`, so a background `CNContactStoreDidChange` reconciling while
 /// the user sits on Overdue/Detail/Settings still reloads this screen's
 /// data (`reconciliationGeneration` doesn't care which tab is frontmost) —
@@ -161,7 +161,7 @@ private final class TabSelectionModel: ObservableObject {
     }
 }
 
-/// Mirrors `RegardsTabRoot`'s shape closely enough to exercise real
+/// Mirrors `FondestTabRoot`'s shape closely enough to exercise real
 /// `TabView` mount/appear semantics: `AllContactsScreen` sits alongside a
 /// second, otherwise-irrelevant tab so switching `selection.selectedTab`
 /// drives genuine `.onAppear`/`.onDisappear` calls without ever removing

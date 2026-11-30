@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-08 slice 3 (R58): `UserProfile.defaultChannel` round trip and the
 /// `updatePreferredChannel` compare-and-set, on both backends.

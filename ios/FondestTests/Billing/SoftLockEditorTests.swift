@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-14 part 2. Contact Detail checks the lock when a sheet or editor
 /// opens. The trial can end while it stays open, so the channel pick and the

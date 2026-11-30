@@ -1,5 +1,5 @@
 import Foundation
-@testable import Regards
+@testable import Fondest
 
 /// A scripted `ContactsWriting` for the Edit Contact unit tests. It records
 /// every edit it receives. A save applies the edit with the Domain rule

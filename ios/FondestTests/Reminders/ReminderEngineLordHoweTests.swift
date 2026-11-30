@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `nextAllowedSlot` around Lord Howe's 30-minute DST shifts: spring-forward
 /// Sun Oct 4 2026 (02:00 +10:30 -> 02:30 +11:00) and fall-back Sun Apr 5 2026

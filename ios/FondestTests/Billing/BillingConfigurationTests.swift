@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The DEBUG launch rules in `BillingConfiguration`.
 @MainActor
@@ -8,11 +8,11 @@ struct BillingConfigurationTests {
     @Test("A mock-runtime UI test gets DebugBilling on the frozen mock clock, even with the StoreKit opt-in")
     func uiTestEntitlementGetsDebugBillingOnTheMockClock() async throws {
         let billing = BillingConfiguration.make(
-            arguments: ["--regards-mock-runtime"],
+            arguments: ["--fondest-mock-runtime"],
             environment: [
-                "REGARDS_UI_TEST_ENTITLEMENT": "trial",
-                "REGARDS_UI_TEST_PURCHASE_OUTCOME": "pending",
-                "REGARDS_BILLING": "storekit",
+                "FONDEST_UI_TEST_ENTITLEMENT": "trial",
+                "FONDEST_UI_TEST_PURCHASE_OUTCOME": "pending",
+                "FONDEST_BILLING": "storekit",
             ]
         )
         let debug = try #require(billing as? DebugBilling)
@@ -34,20 +34,20 @@ struct BillingConfigurationTests {
         #expect(BillingConfiguration.make(arguments: [], environment: [:]) == nil)
     }
 
-    @Test("A run from the Regards scheme opts in to StoreKit")
+    @Test("A run from the Fondest scheme opts in to StoreKit")
     func storeKitOptInGetsStoreKit() {
-        let billing = BillingConfiguration.make(arguments: [], environment: ["REGARDS_BILLING": "storekit"])
+        let billing = BillingConfiguration.make(arguments: [], environment: ["FONDEST_BILLING": "storekit"])
         #expect(billing is StoreKitBilling)
     }
 
     @Test("Only the exact value storekit opts in", arguments: ["", "1", "StoreKit", "debug"])
     func otherOptInValuesGetNoBilling(value: String) {
-        #expect(BillingConfiguration.make(arguments: [], environment: ["REGARDS_BILLING": value]) == nil)
+        #expect(BillingConfiguration.make(arguments: [], environment: ["FONDEST_BILLING": value]) == nil)
     }
 
     @Test("The unit-test host and fixture launches ignore the inherited StoreKit opt-in")
     func testHostAndFixturesIgnoreTheOptIn() {
-        let optIn = ["REGARDS_BILLING": "storekit"]
+        let optIn = ["FONDEST_BILLING": "storekit"]
         var host = optIn
         host["XCTestConfigurationFilePath"] = "x"
         #expect(BillingConfiguration.make(arguments: [], environment: host) == nil)

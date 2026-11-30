@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ReminderEngine.occasionFireDate` in zones where Foundation resolves a
 /// wall-clock time to the wrong instant (R63). The Chatham gap and the Lord Howe

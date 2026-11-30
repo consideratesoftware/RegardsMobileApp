@@ -19,17 +19,17 @@ extension ContactDetailScreen {
                 .padding(.top, 16)
             Text(contact.displayName)
                 .font(.system(.title, weight: .bold))
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityAddTraits(.isHeader)
             Text(viewModel.priorityLabel)
-                .font(RegardsFont.serifItalic(.body))
-                .foregroundStyle(RegardsDS.muted)
+                .font(FondestFont.serifItalic(.body))
+                .foregroundStyle(FondestDS.muted)
             // Static text, no control (TF-10, §10 item 4). Unmerge lives on
             // Merge Duplicates.
             if let merged = viewModel.mergedWithText {
                 Text(merged)
                     .font(.footnote)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
                     .accessibilityIdentifier("contact-detail.merged-with")
@@ -41,7 +41,7 @@ extension ContactDetailScreen {
     func cadenceCard(contact: Contact) -> some View {
         VStack(spacing: 0) {
             SectionHeader("Cadence")
-            RegardsCard {
+            FondestCard {
                 VStack(spacing: 0) {
                     detailRow(label: "Every", value: viewModel.cadenceLabel)
                     Hair(inset: 16)
@@ -89,7 +89,7 @@ extension ContactDetailScreen {
                 Text("Change")
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(RegardsDS.accentInk)
+            .foregroundStyle(FondestDS.accentInk)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -122,7 +122,7 @@ extension ContactDetailScreen {
                         .accessibilityIdentifier("contact-detail.window-never-opens")
                 }
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.danger)
+                .foregroundStyle(FondestDS.danger)
                 .padding(.bottom, 8)
             }
         }
@@ -133,7 +133,7 @@ extension ContactDetailScreen {
     func channelCard(contact: Contact) -> some View {
         VStack(spacing: 0) {
             SectionHeader("Preferred channel")
-            RegardsCard {
+            FondestCard {
                 AccessibilityAdaptiveLayout {
                     HStack(spacing: 12) {
                         channelSummary(contact: contact)
@@ -163,7 +163,7 @@ extension ContactDetailScreen {
                 Text("Change")
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(RegardsDS.accentInk)
+            .foregroundStyle(FondestDS.accentInk)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -196,17 +196,17 @@ extension ContactDetailScreen {
         HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(RegardsDS.accentSoft)
+                    .fill(FondestDS.accentSoft)
                     .frame(width: 36, height: 36)
-                ChannelGlyph(channel: contact.preferredChannel, size: 18, color: RegardsDS.accentInk)
+                ChannelGlyph(channel: contact.preferredChannel, size: 18, color: FondestDS.accentInk)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(contact.preferredChannel.displayName)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(RegardsDS.ink)
+                    .foregroundStyle(FondestDS.ink)
                 Text(contact.preferredChannelValue)
-                    .font(RegardsFont.mono(.footnote))
-                    .foregroundStyle(RegardsDS.muted)
+                    .font(FondestFont.mono(.footnote))
+                    .foregroundStyle(FondestDS.muted)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -217,11 +217,11 @@ extension ContactDetailScreen {
     var interactionsCard: some View {
         VStack(spacing: 0) {
             SectionHeader("Recent interactions")
-            RegardsCard {
+            FondestCard {
                 if viewModel.interactions.isEmpty {
                     Text("No interactions logged yet.")
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
                 } else {
@@ -265,12 +265,12 @@ extension ContactDetailScreen {
 
     func notesCard(contact: Contact) -> some View {
         VStack(spacing: 0) {
-            SectionHeader("Notes · private to Regards")
-            RegardsCard {
+            SectionHeader("Notes · private to Fondest")
+            FondestCard {
                 Text(contact.notes.isEmpty ? "No notes yet." : contact.notes)
                     .font(.subheadline)
                     .italic(!contact.notes.isEmpty)
-                    .foregroundStyle(contact.notes.isEmpty ? RegardsDS.muted : RegardsDS.ink)
+                    .foregroundStyle(contact.notes.isEmpty ? FondestDS.muted : FondestDS.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
@@ -281,15 +281,15 @@ extension ContactDetailScreen {
 
     func interactionDate(_ value: String, fixedWidth: CGFloat? = nil) -> some View {
         Text(value)
-            .font(RegardsFont.mono(.footnote))
-            .foregroundStyle(RegardsDS.muted)
+            .font(FondestFont.mono(.footnote))
+            .foregroundStyle(FondestDS.muted)
             .frame(width: fixedWidth, alignment: .leading)
     }
 
     func interactionDescription(_ value: String) -> some View {
         Text(value)
             .font(.footnote)
-            .foregroundStyle(RegardsDS.ink)
+            .foregroundStyle(FondestDS.ink)
     }
 
     /// What VoiceOver hears after a Log other pick. nil when the pick failed

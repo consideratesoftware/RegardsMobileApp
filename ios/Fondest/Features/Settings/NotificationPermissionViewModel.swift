@@ -33,7 +33,7 @@ public final class NotificationPermissionViewModel {
     /// landing after `.authorized` would bring the "Turn on" button back).
     private var latestReadNumber = 0
     private var appliedReadNumber = 0
-    private static let log = RegardsLogger.feature("NotificationPermission")
+    private static let log = FondestLogger.feature("NotificationPermission")
 
     public init(
         notifications: any NotificationScheduling,
@@ -112,7 +112,7 @@ public final class NotificationPermissionViewModel {
         }
     }
 
-    /// Opens the Regards page in iOS Settings, where a denied permission can
+    /// Opens the Fondest page in iOS Settings, where a denied permission can
     /// be changed. Lives here so the view holds no URL logic and a test can
     /// pass its own `OpenURLAction` and see the URL.
     public func openNotificationSettings(using openURL: OpenURLAction) {

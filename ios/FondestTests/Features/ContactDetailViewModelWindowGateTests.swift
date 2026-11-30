@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// The Contact Detail "Reminder window" row and its Change button exist only
 /// for a contact that can have a cadence reminder: tracked, with a cadence of

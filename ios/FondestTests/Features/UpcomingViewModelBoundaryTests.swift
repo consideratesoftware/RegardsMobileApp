@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 // The repository fakes live in Support/RepositoryFakes.swift so this file and
 // MockRepositoriesTests.swift share one implementation.

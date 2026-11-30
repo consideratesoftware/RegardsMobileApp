@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 /// Runs one behavior contract against the seeded in-memory mock and an
 /// in-memory production database. Tests compare their own rows with the
 /// pre-existing fixture so the shipping mock keeps its representative data.

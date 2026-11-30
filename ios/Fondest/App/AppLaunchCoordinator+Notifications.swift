@@ -56,7 +56,7 @@ extension AppLaunchCoordinator {
     /// their next `load()` rather than immediately.
     func handleNotificationAction(
         _ action: NotificationAction,
-        router: RegardsIntentRouter = .shared
+        router: FondestIntentRouter = .shared
     ) async {
         // Counts every exit, dropped and ineligible included, after the
         // action's writes have finished.
@@ -114,7 +114,7 @@ extension AppLaunchCoordinator {
         }
     }
 
-    private static let notificationLog = RegardsLogger.feature("AppLaunchCoordinator")
+    private static let notificationLog = FondestLogger.feature("AppLaunchCoordinator")
 }
 
 /// Forwards every member to `base`. `requestAuthorization()` also runs

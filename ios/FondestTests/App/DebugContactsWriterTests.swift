@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-09: the in-memory writer the UI tests use. `=fails` throws on save and
 /// leaves the card as it was, so the form's failed-save test sees a real
@@ -12,9 +12,9 @@ struct DebugContactsWriterTests {
 
     @Test("A scripted failure throws and keeps the card; a working writer saves")
     func scriptedFailureThrowsAndKeepsTheCard() async throws {
-        #expect(DebugContactsWriter.Mode(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "fails"]) == .fails)
-        #expect(DebugContactsWriter.Mode(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "denied"]) == .denied)
-        #expect(DebugContactsWriter.Mode(environment: ["REGARDS_UI_TEST_CONTACTS_WRITE": "slow"]) == .slow)
+        #expect(DebugContactsWriter.Mode(environment: ["FONDEST_UI_TEST_CONTACTS_WRITE": "fails"]) == .fails)
+        #expect(DebugContactsWriter.Mode(environment: ["FONDEST_UI_TEST_CONTACTS_WRITE": "denied"]) == .denied)
+        #expect(DebugContactsWriter.Mode(environment: ["FONDEST_UI_TEST_CONTACTS_WRITE": "slow"]) == .slow)
         #expect(DebugContactsWriter.Mode(environment: [:]) == .works)
 
         let failing = DebugContactsWriter(mode: .fails)

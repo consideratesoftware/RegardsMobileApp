@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 @main @MainActor
-struct RegardsApp: App {
+struct FondestApp: App {
     @State private var launch: AppLaunchCoordinator
 
     init() {
@@ -51,7 +51,7 @@ struct RootView: View {
                 OnboardingFlowView(launch: launch, onWhyWeAsk: { showsTransparency = true })
             case .ready:
                 if let runtime = launch.runtime {
-                    RegardsTabRoot(
+                    FondestTabRoot(
                         runtime: runtime,
                         reconciliationGeneration: launch.reconciliationCount,
                         notifications: launch.notifications,
@@ -123,27 +123,27 @@ struct RootView: View {
 
     private var launchFailure: some View {
         ContentUnavailableView {
-            Label("Unable to open Regards", systemImage: "exclamationmark.triangle")
+            Label("Unable to open Fondest", systemImage: "exclamationmark.triangle")
         } description: {
-            Text(launch.statusMessage ?? "Regards couldn't open its local data. Try again.")
+            Text(launch.statusMessage ?? "Fondest couldn't open its local data. Try again.")
         } actions: {
             Button {
                 Task { await launch.retry() }
             } label: {
                 Text("Try Again")
                     .font(.headline)
-                    .foregroundStyle(RegardsDS.background)
+                    .foregroundStyle(FondestDS.background)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
                     .frame(minHeight: 44)
-                    .background(RegardsDS.accentInk, in: Capsule())
+                    .background(FondestDS.accentInk, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityFocused($launchFailureFocused)
             .accessibilityIdentifier("launch.try-again")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .accessibilityIdentifier("launch.failure")
     }
 
@@ -151,20 +151,20 @@ struct RootView: View {
         guard launch.phase == .failed || (launch.phase == .ready && launch.runtime == nil) else {
             return nil
         }
-        return launch.statusMessage ?? "Regards couldn't open its local data. Try again."
+        return launch.statusMessage ?? "Fondest couldn't open its local data. Try again."
     }
 }
 
 /// The tab-bar root. Every feature screen reaches users through one of the
 /// four tabs. Each tab wraps its content in a `NavigationStack` so pushes
 /// (Contact Detail, Edit, Transparency, …) stay local to the tab.
-struct RegardsTabRoot: View {
+struct FondestTabRoot: View {
     let runtime: AppRuntime
     /// Threaded straight through from `AppLaunchCoordinator.reconciliationCount`
     /// via `RootView` — see `AllContactsScreen.reconciliationGeneration`'s
     /// doc comment for why this exists instead of a `scenePhase` hook.
     let reconciliationGeneration: Int
-    @State private var navigation = RegardsNavigationState()
+    @State private var navigation = FondestNavigationState()
     @State private var overdueVM: OverdueViewModel
     @State private var upcomingVM: UpcomingViewModel
     @State private var mergeDuplicatesVM: MergeDuplicatesViewModel
@@ -181,7 +181,7 @@ struct RegardsTabRoot: View {
     @State var entitlement: EntitlementStore?
     /// Nil when the launch has no data repository, which hides Your data.
     @State var dataControlsVM: DataControlsViewModel?
-    @State private var intentRouter = RegardsIntentRouter.shared
+    @State private var intentRouter = FondestIntentRouter.shared
     @Namespace private var overdueContactTransition
     @Namespace private var upcomingContactTransition
     @Namespace private var contactsContactTransition
@@ -293,12 +293,12 @@ struct RegardsTabRoot: View {
                 legacyTabView
             }
         }
-        .modifier(RegardsTabBarBehavior())
+        .modifier(FondestTabBarBehavior())
         // `accentInk` (darker warm) rather than `accent` (lighter terracotta)
         // so tab-bar icon + label contrast passes AA against the tab bar's
         // translucent system surface — `accent` on that surface measures
         // ~3.4:1, below body-text AA. `accentInk` is ~8:1.
-        .tint(RegardsDS.accentInk)
+        .tint(FondestDS.accentInk)
         .onChange(of: intentRouter.request) { _, request in
             handleIntentRequest(request)
         }
@@ -321,24 +321,24 @@ struct RegardsTabRoot: View {
     @available(iOS 18.0, *)
     private var modernTabView: some View {
         TabView(selection: $navigation.selected) {
-            Tab("Overdue", systemImage: "exclamationmark.circle", value: RegardsTab.overdue) {
+            Tab("Overdue", systemImage: "exclamationmark.circle", value: FondestTab.overdue) {
                 overdueRoot
             }
 
-            Tab("Upcoming", systemImage: "calendar", value: RegardsTab.upcoming) {
+            Tab("Upcoming", systemImage: "calendar", value: FondestTab.upcoming) {
                 upcomingRoot
             }
 
             Tab(
                 "Contacts",
                 systemImage: "person.2",
-                value: RegardsTab.contacts,
+                value: FondestTab.contacts,
                 role: .search
             ) {
                 contactsRoot
             }
 
-            Tab("Settings", systemImage: "gearshape", value: RegardsTab.settings) {
+            Tab("Settings", systemImage: "gearshape", value: FondestTab.settings) {
                 settingsRoot
             }
         }
@@ -349,19 +349,19 @@ struct RegardsTabRoot: View {
         TabView(selection: $navigation.selected) {
             overdueRoot
                 .tabItem { Label("Overdue", systemImage: "exclamationmark.circle") }
-                .tag(RegardsTab.overdue)
+                .tag(FondestTab.overdue)
 
             upcomingRoot
                 .tabItem { Label("Upcoming", systemImage: "calendar") }
-                .tag(RegardsTab.upcoming)
+                .tag(FondestTab.upcoming)
 
             contactsRoot
                 .tabItem { Label("Contacts", systemImage: "person.2") }
-                .tag(RegardsTab.contacts)
+                .tag(FondestTab.contacts)
 
             settingsRoot
                 .tabItem { Label("Settings", systemImage: "gearshape") }
-                .tag(RegardsTab.settings)
+                .tag(FondestTab.settings)
         }
     }
 
@@ -387,7 +387,7 @@ struct RegardsTabRoot: View {
                 contactDetail(for: contactId)
             }
         }
-        .environment(\.regardsContactTransitionNamespace, overdueContactTransition)
+        .environment(\.fondestContactTransitionNamespace, overdueContactTransition)
     }
 
     private var upcomingRoot: some View {
@@ -404,7 +404,7 @@ struct RegardsTabRoot: View {
                 contactDetail(for: contactId)
             }
         }
-        .environment(\.regardsContactTransitionNamespace, upcomingContactTransition)
+        .environment(\.fondestContactTransitionNamespace, upcomingContactTransition)
     }
 
     private var contactsRoot: some View {
@@ -418,26 +418,26 @@ struct RegardsTabRoot: View {
                 contactDetail(for: contactId)
             }
         }
-        .environment(\.regardsContactTransitionNamespace, contactsContactTransition)
+        .environment(\.fondestContactTransitionNamespace, contactsContactTransition)
     }
 
     private var settingsRoot: some View {
         NavigationStack(path: $navigation.settingsPath) {
             settingsScreen
-                .navigationDestination(for: RegardsSettingsRoute.self) { route in
+                .navigationDestination(for: FondestSettingsRoute.self) { route in
                     settingsDestination(for: route)
                 }
         }
     }
 
-    private func handleIntentRequest(_ request: RegardsIntentRouter.Request?) {
+    private func handleIntentRequest(_ request: FondestIntentRouter.Request?) {
         guard let request else { return }
         navigation.open(request)
         intentRouter.consume(request.id)
     }
 
     @ViewBuilder
-    private func settingsDestination(for route: RegardsSettingsRoute) -> some View {
+    private func settingsDestination(for route: FondestSettingsRoute) -> some View {
         switch route {
         case .reminderWindows:
             ReminderWindowsScreen(viewModel: Self.makeReminderWindowsViewModel(
@@ -494,5 +494,5 @@ struct RegardsTabRoot: View {
 }
 
 #Preview("Tab root") {
-    RegardsTabRoot(runtime: .makeMock())
+    FondestTabRoot(runtime: .makeMock())
 }

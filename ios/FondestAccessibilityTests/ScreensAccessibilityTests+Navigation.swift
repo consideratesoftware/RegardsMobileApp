@@ -30,22 +30,22 @@ extension ScreensAccessibilityTests {
         extraLaunchEnvironment: [String: String] = [:]
     ) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments.append("--regards-mock-runtime")
+        app.launchArguments.append("--fondest-mock-runtime")
         for (key, value) in extraLaunchEnvironment { app.launchEnvironment[key] = value }
         if let dynamicTypeSize {
-            app.launchEnvironment["REGARDS_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
+            app.launchEnvironment["FONDEST_UI_TEST_DYNAMIC_TYPE"] = dynamicTypeSize
         }
         if includeDuplicateFixture {
-            app.launchEnvironment["REGARDS_UI_TEST_DUPLICATE_FIXTURE"] = "1"
+            app.launchEnvironment["FONDEST_UI_TEST_DUPLICATE_FIXTURE"] = "1"
         }
         if seedCorruptRow {
-            app.launchEnvironment["REGARDS_UI_TEST_SEED_CORRUPT_ROW"] = "1"
+            app.launchEnvironment["FONDEST_UI_TEST_SEED_CORRUPT_ROW"] = "1"
         }
         if let notificationStatus {
-            app.launchEnvironment["REGARDS_UI_TEST_NOTIFICATION_STATUS"] = notificationStatus
+            app.launchEnvironment["FONDEST_UI_TEST_NOTIFICATION_STATUS"] = notificationStatus
         }
         if let notificationRequestOutcome {
-            app.launchEnvironment["REGARDS_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] = notificationRequestOutcome
+            app.launchEnvironment["FONDEST_UI_TEST_NOTIFICATION_REQUEST_OUTCOME"] = notificationRequestOutcome
         }
         app.launch()
         let overdue = app.descendants(matching: .any)["screen.overdue"]
@@ -138,7 +138,7 @@ extension ScreensAccessibilityTests {
         )
 
         // A prior scroll on `source` can leave the floating tab bar
-        // minimized (`RegardsTabBarBehavior`'s `tabBarMinimizeBehavior
+        // minimized (`FondestTabBarBehavior`'s `tabBarMinimizeBehavior
         // (.onScrollDown)`, iOS 26+) — standard system behavior, not a bug:
         // a real user scrolls back up before tapping a different tab, and
         // the minimized bar's other buttons are genuinely absent from the

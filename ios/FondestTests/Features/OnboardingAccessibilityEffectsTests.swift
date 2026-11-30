@@ -1,7 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import Regards
+@testable import Fondest
 
 @MainActor
 struct OnboardingAccessibilityEffectsTests {
@@ -115,7 +115,7 @@ struct OnboardingAccessibilityEffectsTests {
 
         suspension.resumeNext()
         #expect(await eventually { suspension.arrivalCount == 3 })
-        #expect(recorder.announcements == ["Regards couldn't open its local data. Try again."])
+        #expect(recorder.announcements == ["Fondest couldn't open its local data. Try again."])
         #expect(recorder.focusAssignments == 0)
 
         suspension.resumeNext()

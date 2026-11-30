@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-11 slice 3 (ARCHITECTURE.md §10.8, R14): the onboarding steps in the
 /// launch path. A fresh launch shows the concept screen, "Get started" shows
@@ -340,7 +340,7 @@ extension AppLaunchCoordinatorTests {
     @Test("A fresh limited install offers only the shared people and says the list is limited")
     func limitedImportOffersSharedSubsetOnly() async throws {
         let environment = try ProductionRepositoryFactory.makeInMemoryEnvironment()
-        // The system shows Regards 2 of the user's 5 contacts; the other 3
+        // The system shows Fondest 2 of the user's 5 contacts; the other 3
         // never reach the source, so they never reach the store.
         let source = ScriptedLaunchContactsSource(status: .limited, contacts: [Self.han, Self.systemContact])
         let launch = coordinator(environment: environment, source: source)

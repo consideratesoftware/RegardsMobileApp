@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Occasion rows for a contact whose window has no cadence capacity (R4, §9 contracts 2 and 4), and the
 /// fired row of an occasion that never notifies, and the zero-capacity record after a run that throws (TF-07g).

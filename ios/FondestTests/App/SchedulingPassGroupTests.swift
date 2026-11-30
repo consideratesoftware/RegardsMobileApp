@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Virtual merges in the pass (TF-10, §7 "Scheduling under virtual merges", §9a): one target per
 /// group, the member-max anchor, a member's actions acting on the group row, and the run scope.

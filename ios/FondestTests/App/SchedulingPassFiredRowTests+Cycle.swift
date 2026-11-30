@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// A fired row keeps its cycle (`ScheduledReminder.firedCycle`, §7 v4, §9
 /// "Notification fired"), so a clock set back cannot re-arm it. Split from

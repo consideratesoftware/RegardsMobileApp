@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Corrupt stored rows (TF-07c, §9a "Corrupt rows"): the pass reads one
 /// `fetchSchedule()` snapshot, which drops what it can't decode, and

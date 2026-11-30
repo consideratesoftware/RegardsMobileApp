@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// What a save writes, field by field, for both targets (I1, I3). Each test
 /// checks the written values and that everything it must not touch is

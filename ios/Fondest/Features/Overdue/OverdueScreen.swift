@@ -6,7 +6,7 @@ public struct OverdueScreen: View {
     // `UpcomingScreen`. The tab root owns which actual `TabView` tab is
     // shown; this binding only drives the pill highlight and fires the
     // callback that asks the tab root to switch.
-    @State private var segment: RegardsSegment = .overdue
+    @State private var segment: FondestSegment = .overdue
     // Wrapped in `@State` via `init` below, not a plain default-initialized
     // property — see `RowActionAnnouncer`'s doc comment for why.
     @State private var rowActionAnnouncer: RowActionAnnouncer
@@ -37,7 +37,7 @@ public struct OverdueScreen: View {
         self._rowActionAnnouncer = State(initialValue: rowActionAnnouncer)
     }
 
-    // `List`, not `ScrollView` + `RegardsCard` (owner decision, reversing
+    // `List`, not `ScrollView` + `FondestCard` (owner decision, reversing
     // R52 before anything shipped — see `ARCHITECTURE.md`'s R52 register
     // entry): Caught up / Snooze move from per-row buttons to native swipe
     // actions, and `.swipeActions` only functions inside `List` — a custom
@@ -54,7 +54,7 @@ public struct OverdueScreen: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         // The old `ScrollView` carried a trailing `Color.clear.frame(height:
         // 40)` for this; `List` needs the same clearance explicitly (round
         // 12 follow-up) since the floating/minimizing tab bar doesn't
@@ -69,7 +69,7 @@ public struct OverdueScreen: View {
         .navigationTitle("Overdue")
         .navigationBarTitleDisplayMode(.large)
         .accessibilityIdentifier("screen.overdue")
-        // No `.task { await viewModel.load() }` here — `RegardsTabRoot`
+        // No `.task { await viewModel.load() }` here — `FondestTabRoot`
         // loads both tab VMs concurrently on root appear so the cross-tab
         // counters are populated before the user sees either screen.
         // A Contact Detail Snooze arrives live through the
@@ -106,12 +106,12 @@ public struct OverdueScreen: View {
     private var header: some View {
         Text(subtitle)
             .font(.subheadline)
-            .foregroundStyle(RegardsDS.muted)
+            .foregroundStyle(FondestDS.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityFocused($isSubtitleFocused)
             .plainListRow(topPadding: 4)
 
-        RegardsSegmentedControl(
+        FondestSegmentedControl(
             selection: Binding(
                 get: { segment },
                 set: { newValue in
@@ -172,7 +172,7 @@ public struct OverdueScreen: View {
                     if let label = viewModel.nextDigestLabel {
                         Text("Next reminder: \(label)")
                             .font(.footnote)
-                            .foregroundStyle(RegardsDS.muted)
+                            .foregroundStyle(FondestDS.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("overdue.next-reminder")
                     }
@@ -184,15 +184,15 @@ public struct OverdueScreen: View {
 
     private var digestLead: some View {
         Text("Send your regards")
-            .font(RegardsFont.serifItalic(.title2))
-            .foregroundStyle(RegardsDS.ink)
+            .font(FondestFont.serifItalic(.title2))
+            .foregroundStyle(FondestDS.ink)
             .accessibilityIdentifier("overdue.digest-lead")
     }
 
     private var emptyState: some View {
         ContentUnavailableView {
             Label("All caught up", systemImage: "checkmark.circle")
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
         } description: {
             Text("Nobody's overdue right now.")
         }
@@ -209,7 +209,7 @@ public struct OverdueScreen: View {
                 Task { await viewModel.load() }
             }
             .buttonStyle(.borderedProminent)
-            .tint(RegardsDS.accentInk)
+            .tint(FondestDS.accentInk)
         }
         .frame(maxWidth: .infinity)
     }
@@ -261,8 +261,8 @@ public struct OverdueScreen: View {
                         }
                     }
                 )
-                .listRowBackground(RegardsDS.surface)
-                .listRowSeparatorTint(RegardsDS.hair)
+                .listRowBackground(FondestDS.surface)
+                .listRowSeparatorTint(FondestDS.hair)
             }
         } header: {
             SectionHeader(header)

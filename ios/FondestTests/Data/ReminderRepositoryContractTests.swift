@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ReminderRepository` mock/GRDB contract parity, split out of
 /// `RepositoriesTests.swift` when that file crossed SwiftLint's 500-line

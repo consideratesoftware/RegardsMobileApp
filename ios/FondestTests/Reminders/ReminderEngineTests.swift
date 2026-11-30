@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Shared fixtures for the engine suites. Kept in one place so the window and
 /// DST suites can't drift on window shapes or date parsing.

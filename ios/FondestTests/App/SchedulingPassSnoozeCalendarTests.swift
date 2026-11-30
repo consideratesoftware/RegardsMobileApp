@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `SchedulingPass.snooze`'s calendar-boundary coverage. The calendar math
 /// is the stored floor (`snoozedUntil`); `scheduledFor` is that floor resolved

@@ -1,6 +1,6 @@
 name: Audit stress
 
-# Runs the RegardsAccessibilityTests audit suite 5 times nightly and by manual
+# Runs the FondestAccessibilityTests audit suite 5 times nightly and by manual
 # dispatch to catch probabilistic flakes. Each run is its own matrix job, so
 # one job's time limit covers one suite run. The single-run `Accessibility
 # audit` in `iOS CI` runs after merges to main; neither audit is a per-PR
@@ -59,7 +59,7 @@ env:
   # iOS runtime and pins every xcodebuild -destination to that exact UDID
   # via $SIMULATOR_UDID instead of re-resolving OS=latest.
   SIMULATOR_NAME: "iPhone 17 Pro"
-  SCHEME: Regards
+  SCHEME: Fondest
 
 jobs:
   audit-stress:
@@ -109,17 +109,17 @@ jobs:
         # the hang bound.
         timeout-minutes: 20
         run: scripts/prepare-audit-simulator.sh "$SIMULATOR_NAME"
-      - name: Run RegardsAccessibilityTests (run ${{ matrix.run }} of 5)
+      - name: Run FondestAccessibilityTests (run ${{ matrix.run }} of 5)
         working-directory: ios
         run: |
           set -o pipefail
           xcodebuild \
-            -project Regards.xcodeproj \
+            -project Fondest.xcodeproj \
             -scheme "$SCHEME" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -configuration Debug \
-            -only-testing:RegardsAccessibilityTests \
-            -resultBundlePath build/RegardsAccessibilityTests-${{ matrix.run }}.xcresult \
+            -only-testing:FondestAccessibilityTests \
+            -resultBundlePath build/FondestAccessibilityTests-${{ matrix.run }}.xcresult \
             -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -132,5 +132,5 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: RegardsAccessibilityTests-${{ matrix.run }}.xcresult
-          path: ios/build/RegardsAccessibilityTests-${{ matrix.run }}.xcresult
+          name: FondestAccessibilityTests-${{ matrix.run }}.xcresult
+          path: ios/build/FondestAccessibilityTests-${{ matrix.run }}.xcresult

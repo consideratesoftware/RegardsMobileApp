@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ReminderRepository.observeSchedule()` mock/GRDB contract parity
 /// (ARCHITECTURE.md §9, §14 PR25, R10). One read returns the tracked

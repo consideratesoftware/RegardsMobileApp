@@ -20,7 +20,7 @@ public struct AllContactsScreen: View {
     /// arrive at this tab.
     @State private var isCurrentlyVisible = false
     /// Bumped by `AppLaunchCoordinator.reconciliationCount` (threaded down
-    /// through `RootView` → `RegardsTabRoot` → here) once per completed
+    /// through `RootView` → `FondestTabRoot` → here) once per completed
     /// reconciliation pass. Reloading on this instead of raw `scenePhase`
     /// matters: `scenePhase` becoming `.active` and the coordinator's
     /// `handleSceneActivation()` fire at the same moment with no ordering
@@ -68,7 +68,7 @@ public struct AllContactsScreen: View {
             VStack(spacing: 0) {
                 Text(viewModel.summary)
                     .font(.subheadline)
-                    .foregroundStyle(RegardsDS.muted)
+                    .foregroundStyle(FondestDS.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
@@ -83,7 +83,7 @@ public struct AllContactsScreen: View {
                 Color.clear.frame(height: 40)
             }
         }
-        .background(RegardsDS.background.ignoresSafeArea())
+        .background(FondestDS.background.ignoresSafeArea())
         .scrollContentBackground(.hidden)
         .searchable(text: $searchText, prompt: "Search contacts")
         .accessibilityIdentifier("screen.contacts")
@@ -137,7 +137,7 @@ public struct AllContactsScreen: View {
         case .loaded where visibleContacts.isEmpty:
             emptyState
         case .loaded:
-            RegardsCard {
+            FondestCard {
                 LazyVStack(spacing: 0) {
                     ForEach(visibleContacts) { contact in
                         NavigationLink(value: contact.id) {
@@ -149,7 +149,7 @@ public struct AllContactsScreen: View {
                         .accessibilityIdentifier(
                             viewModel.mergedContactIds.contains(contact.id) ? "contacts.merged-row" : "contacts.row"
                         )
-                        .regardsContactTransitionSource(id: contact.id)
+                        .fondestContactTransitionSource(id: contact.id)
                         if contact.id != visibleContacts.last?.id { Hair(inset: 72) }
                     }
                 }
@@ -166,11 +166,11 @@ public struct AllContactsScreen: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityHidden(true)
             Text(message)
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 20)
@@ -207,7 +207,7 @@ public struct AllContactsScreen: View {
                 Task { await viewModel.load() }
             }
             .buttonStyle(.borderedProminent)
-            .tint(RegardsDS.accentInk)
+            .tint(FondestDS.accentInk)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 32)
@@ -228,17 +228,17 @@ public struct AllContactsScreen: View {
                 HStack(spacing: 6) {
                     Text(contact.displayName)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(RegardsDS.ink)
+                        .foregroundStyle(FondestDS.ink)
                     // The row's combined label then reads "<name>, merged" (TF-10).
                     if viewModel.mergedContactIds.contains(contact.id) {
-                        RegardsTag("merged")
+                        FondestTag("merged")
                     }
                 }
                 // No empty footnote when a contact has neither segment.
                 if !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.muted)
+                        .foregroundStyle(FondestDS.muted)
                 }
             }
             Spacer()
@@ -251,7 +251,7 @@ public struct AllContactsScreen: View {
 
 /// Injectable so tests can assert an announcement fired without a live
 /// VoiceOver session — same shape as `LaunchFailureAccessibilityEffects`
-/// (`RegardsApp.swift`) and `OnboardingAccessibilityEffects`
+/// (`FondestApp.swift`) and `OnboardingAccessibilityEffects`
 /// (`OnboardingScreen.swift`).
 struct AllContactsCorruptionAnnouncementEffects {
     let announce: @MainActor (String) -> Void

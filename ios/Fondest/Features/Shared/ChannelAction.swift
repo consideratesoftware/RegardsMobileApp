@@ -9,7 +9,7 @@ struct ChannelAlert: Equatable {
 
     static let missingContact = ChannelAlert(
         title: "Couldn't open this contact",
-        message: "Regards couldn't load this contact. Try again."
+        message: "Fondest couldn't load this contact. Try again."
     )
 }
 
@@ -48,7 +48,7 @@ enum ChannelAction {
         guard let url = DeepLinkBuilder.build(channel: channel, value: value) else {
             return ChannelAlert(
                 title: title,
-                message: "Regards has no valid \(valueNoun(for: channel)) for \(name). Nothing was logged."
+                message: "Fondest has no valid \(valueNoun(for: channel)) for \(name). Nothing was logged."
             )
         }
         if channel == .discord, !deepLinker.canOpen(url) {
@@ -71,7 +71,7 @@ enum ChannelAction {
         } catch {
             return ChannelAlert(
                 title: "Couldn't log this",
-                message: "\(channel.displayName) opened, but Regards couldn't record it. "
+                message: "\(channel.displayName) opened, but Fondest couldn't record it. "
                     + "Mark \(name) caught up when you're done."
             )
         }

@@ -3,7 +3,7 @@ import UIKit
 
 /// The Edit Contact form (ARCHITECTURE.md §7 write-back, §10 item 5). It
 /// edits the first name, last name, phones and emails on the system card and
-/// shows the Regards-local notes read-only. Save appears only while the form
+/// shows the Fondest-local notes read-only. Save appears only while the form
 /// holds a change. While it does, Cancel replaces Back and asks before
 /// dropping the change. While a save runs, Close replaces Cancel: it leaves
 /// without asking and the save finishes, so an escape route is always on
@@ -25,7 +25,7 @@ public struct EditContactScreen: View {
 
     public var body: some View {
         content
-            .background(RegardsDS.background.ignoresSafeArea())
+            .background(FondestDS.background.ignoresSafeArea())
             .scrollContentBackground(.hidden)
             .accessibilityIdentifier("screen.edit-contact")
             .navigationTitle("Edit Contact")
@@ -126,7 +126,7 @@ public struct EditContactScreen: View {
                 if let nameMessage = viewModel.nameMessage {
                     Text(nameMessage)
                         .font(.footnote)
-                        .foregroundStyle(RegardsDS.danger)
+                        .foregroundStyle(FondestDS.danger)
                         .accessibilityIdentifier("edit-contact.name-message")
                 }
             } header: {
@@ -174,7 +174,7 @@ public struct EditContactScreen: View {
             }
             Section {
                 Text(viewModel.notes.isEmpty ? "No notes." : viewModel.notes)
-                    .foregroundStyle(viewModel.notes.isEmpty ? RegardsDS.muted : RegardsDS.ink)
+                    .foregroundStyle(viewModel.notes.isEmpty ? FondestDS.muted : FondestDS.ink)
                     .accessibilityIdentifier("edit-contact.notes")
             } header: {
                 Text("Notes")
@@ -196,10 +196,10 @@ public struct EditContactScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.muted)
+                .foregroundStyle(FondestDS.muted)
                 .accessibilityHidden(true)
             TextField(label, text: text)
-                .foregroundStyle(RegardsDS.ink)
+                .foregroundStyle(FondestDS.ink)
                 .accessibilityLabel(spoken ?? label)
                 .accessibilityIdentifier(identifier)
         }
@@ -220,7 +220,7 @@ public struct EditContactScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(Self.saveFailedMessage(error))
                 .font(.footnote)
-                .foregroundStyle(RegardsDS.accentInk)
+                .foregroundStyle(FondestDS.accentInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("edit-contact.save-failed")
             if case .accessOff(let status) = error, let action = EditContactViewModel.accessAction(for: status) {
@@ -248,7 +248,7 @@ public struct EditContactScreen: View {
     private func messageText(_ text: String) -> some View {
         Text(text)
             .font(.body)
-            .foregroundStyle(RegardsDS.ink)
+            .foregroundStyle(FondestDS.ink)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("edit-contact.message")

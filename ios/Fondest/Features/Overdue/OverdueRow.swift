@@ -34,8 +34,8 @@ struct OverdueRow: View {
                     Avatar(name: row.name, size: 40, hasAccentRing: isInnerCircle, showsInitials: false)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.name)
-                            .font(RegardsFont.rowTitle())
-                            .foregroundStyle(RegardsDS.ink)
+                            .font(FondestFont.rowTitle())
+                            .foregroundStyle(FondestDS.ink)
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         metadataLine
                     }
@@ -45,15 +45,15 @@ struct OverdueRow: View {
                     // `body`'s opening doc comment). `row.accessibilityLabel`
                     // below is the row's only spoken content, and the hint
                     // names the action.
-                    ChannelGlyph(channel: row.channel, size: 18, color: RegardsDS.muted)
+                    ChannelGlyph(channel: row.channel, size: 18, color: FondestDS.muted)
                 }
             } accessibility: {
                 HStack(alignment: .top, spacing: 10) {
                     Avatar(name: row.name, size: 40, hasAccentRing: isInnerCircle, showsInitials: false)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.name)
-                            .font(RegardsFont.rowTitle())
-                            .foregroundStyle(RegardsDS.ink)
+                            .font(FondestFont.rowTitle())
+                            .foregroundStyle(FondestDS.ink)
                         metadataLine
                     }
                 }
@@ -91,7 +91,7 @@ struct OverdueRow: View {
         // button or the segmented-control buttons that also
         // live on this screen).
         .accessibilityIdentifier("overdue.row")
-        // No `.regardsContactTransitionSource` any more (round 12): that
+        // No `.fondestContactTransitionSource` any more (round 12): that
         // modifier only matters as the *source* half of a matched-zoom
         // push to Contact Detail, and this row no longer pushes anywhere.
         // Swipe right → Caught up (leading edge, owner decision round 12).
@@ -101,7 +101,7 @@ struct OverdueRow: View {
             } label: {
                 Label("Caught up", systemImage: isLocked ? "lock" : "checkmark")
             }
-            .tint(RegardsDS.accentInk)
+            .tint(FondestDS.accentInk)
             .accessibilityLabel(lockable("Mark \(row.name) caught up"))
             .accessibilityHint(isLocked ? EntitlementStore.lockedHint : "Removes this contact from Overdue.")
         }
@@ -112,7 +112,7 @@ struct OverdueRow: View {
             } label: {
                 Label("Snooze", systemImage: isLocked ? "lock" : "clock")
             }
-            .tint(RegardsDS.muted)
+            .tint(FondestDS.muted)
             .accessibilityLabel(lockable("Snooze \(row.name) 1 week"))
             .accessibilityHint(
                 isLocked ? EntitlementStore.lockedHint : "Removes this contact from Overdue for one week."
@@ -127,7 +127,7 @@ struct OverdueRow: View {
     private var metadataLine: some View {
         Text(metadataString)
             .font(.footnote)
-            .foregroundStyle(RegardsDS.muted)
+            .foregroundStyle(FondestDS.muted)
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .truncationMode(.tail)
     }

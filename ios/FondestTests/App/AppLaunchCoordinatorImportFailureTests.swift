@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// R35 made a single row's write failure non-throwing (logged + counted in
 /// `Result.failed`), so `runFirstLaunchImport()` no longer throws just

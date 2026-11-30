@@ -1,5 +1,5 @@
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-08 slice 3 (R58): the one rule that picks a contact's channel and value
 /// from contact-card data and the user's default channel.

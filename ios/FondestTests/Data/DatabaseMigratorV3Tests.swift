@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import GRDB
-@testable import Regards
+@testable import Fondest
 
 /// Schema v3 (`ScheduledReminder.snoozedUntil`, ARCHITECTURE.md §7): fresh
 /// creation and upgrades from v1 and v2. Kept apart from
@@ -54,7 +54,7 @@ struct DatabaseMigratorV3Tests {
     @Test("v2 pending cadence row ends with snoozedUntil equal to scheduledFor")
     func v2ToV3BackfillsPendingCadenceSnooze() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v2")
         let id = try await seedReminder(
             in: queue, kind: .cadence, state: .pending, scheduledFor: 1_800_000_100)
@@ -70,7 +70,7 @@ struct DatabaseMigratorV3Tests {
     )
     func v2ToV3LeavesPendingOccasionNil(kind: ReminderKind) async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v2")
         let id = try await seedReminder(
             in: queue, kind: kind, state: .pending, scheduledFor: 1_800_000_200)
@@ -86,7 +86,7 @@ struct DatabaseMigratorV3Tests {
     )
     func v2ToV3LeavesNonPendingCadenceNil(state: ReminderState) async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v2")
         let id = try await seedReminder(
             in: queue, kind: .cadence, state: state, scheduledFor: 1_800_000_300)
@@ -99,7 +99,7 @@ struct DatabaseMigratorV3Tests {
     @Test("v1 upgrade straight to the latest schema backfills a pending cadence row")
     func v1UpgradeBackfillsPendingCadenceSnooze() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
         let id = try await seedReminder(
             in: queue, kind: .cadence, state: .pending, scheduledFor: 1_800_000_400)
@@ -116,12 +116,12 @@ struct DatabaseMigratorV3Tests {
     @Test("A second launch's migrate does not backfill a pending cadence row again")
     func v3DoesNotRebackfillOnSecondMigrate() async throws {
         let queue = try DatabaseQueue()
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
         let id = try await seedReminder(
             in: queue, kind: .cadence, state: .pending, scheduledFor: 1_800_000_600)
         #expect(try await storedSnoozedUntil(of: id, in: queue) == nil)
 
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
 
         #expect(try await storedSnoozedUntil(of: id, in: queue) == nil)
     }
@@ -129,7 +129,7 @@ struct DatabaseMigratorV3Tests {
     @Test("Backfill changes only snoozedUntil and the repository reads it back")
     func v2ToV3BackfillChangesOnlySnoozedUntil() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v2")
         let id = try await seedReminder(
             in: queue, kind: .cadence, state: .pending, scheduledFor: 1_800_000_500)

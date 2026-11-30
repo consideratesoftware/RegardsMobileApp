@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-15: the Contact support email and the outside addresses. The row's
 /// shape is covered by `ScreensAccessibilityTests+Links`.

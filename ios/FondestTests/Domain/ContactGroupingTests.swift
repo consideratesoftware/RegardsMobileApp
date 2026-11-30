@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// `ContactGrouping` (TF-10, ARCHITECTURE.md §7 "Scheduling under virtual
 /// merges"): who a group's face is, which cards it absorbs, its family, its

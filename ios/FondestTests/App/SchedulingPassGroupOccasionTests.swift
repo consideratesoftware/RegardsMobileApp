@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Occasions under virtual merges (TF-12, §7 "Scheduling under virtual merges", §9a): the face is reminded of
 /// one date per kind from its family's active cards under its own id, an absorbed card gets none, and the

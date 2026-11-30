@@ -1,6 +1,6 @@
 import Foundation
 import os
-@testable import Regards
+@testable import Fondest
 
 /// Shared in-memory repository fakes for unit tests.
 ///

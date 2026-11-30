@@ -1,6 +1,6 @@
 import SwiftUI
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// A refused save is announced to VoiceOver through the screen's injectable
 /// `announce:` closure, following `AllContactsCorruptionAnnouncementTests`:

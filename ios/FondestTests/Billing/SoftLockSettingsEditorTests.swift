@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-14 follow-up. The Settings global window editor and the Settings
 /// starter picker check the lock on Save, as Contact Detail's editors do. A
@@ -26,9 +26,9 @@ struct SoftLockSettingsEditorTests {
     @Test("A global window Save after the trial ended while the editor was open writes nothing")
     func globalWindowSaveAfterTrialEndedWritesNothing() async throws {
         let runtime = AppRuntime.makeMock()
-        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
         let (store, endTrial) = try await SoftLockEditorTests.trialStore()
-        let editor = RegardsTabRoot.makeReminderWindowsViewModel(
+        let editor = FondestTabRoot.makeReminderWindowsViewModel(
             runtime: runtime, upcoming: upcoming, entitlement: store
         )
         await editor.load()
@@ -51,10 +51,10 @@ struct SoftLockSettingsEditorTests {
     @Test("After buying the unlock, the same global window editor's Save writes")
     func globalWindowSaveGoesThroughAfterUnlock() async throws {
         let runtime = AppRuntime.makeMock()
-        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
         let locked = await lockedStore(.ended, now: MockRepositories.defaultNow)
         let store = locked.store
-        let editor = RegardsTabRoot.makeReminderWindowsViewModel(
+        let editor = FondestTabRoot.makeReminderWindowsViewModel(
             runtime: runtime, upcoming: upcoming, entitlement: store
         )
         await editor.load()
@@ -77,10 +77,10 @@ struct SoftLockSettingsEditorTests {
     )
     func globalWindowSaveWritesWhenUnlocked(scenario: DebugBilling.Scenario?) async throws {
         let runtime = AppRuntime.makeMock()
-        let upcoming = RegardsTabRoot.makeUpcomingViewModel(runtime: runtime)
+        let upcoming = FondestTabRoot.makeUpcomingViewModel(runtime: runtime)
         var store: EntitlementStore?
         if let scenario { store = await lockedStore(scenario, now: MockRepositories.defaultNow).store }
-        let editor = RegardsTabRoot.makeReminderWindowsViewModel(
+        let editor = FondestTabRoot.makeReminderWindowsViewModel(
             runtime: runtime, upcoming: upcoming, entitlement: store
         )
         await editor.load()
@@ -198,7 +198,7 @@ struct SoftLockSettingsEditorTests {
     func settingsStarterFactoryPassesTheStore() async throws {
         let runtime = AppRuntime.makeMock()
         let store = await lockedStore(.ended, now: MockRepositories.defaultNow).store
-        let picker = RegardsTabRoot.makeStarterContactsViewModel(runtime: runtime, entitlement: store)
+        let picker = FondestTabRoot.makeStarterContactsViewModel(runtime: runtime, entitlement: store)
         await picker.load()
         // Unpicking a tracked contact always changes the picks; picking one
         // could hit the cap of 3.
@@ -292,7 +292,7 @@ struct SoftLockSettingsEditorTests {
     func defaultChannelFactoryPassesTheStore() async throws {
         let (runtime, contact) = try await Self.defaultChannelWorld()
         let store = await lockedStore(.ended, now: MockRepositories.defaultNow).store
-        let viewModel = RegardsTabRoot.makeDefaultChannelViewModel(runtime: runtime, entitlement: store)
+        let viewModel = FondestTabRoot.makeDefaultChannelViewModel(runtime: runtime, entitlement: store)
         await viewModel.load()
         let profileBefore = try await runtime.environment.profile.fetch()
         let contactBefore = try await runtime.environment.contacts.fetch(id: contact.id)

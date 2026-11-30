@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Schema v8 (`Contact.givenName`, ARCHITECTURE.md §7; TF-12): fresh
 /// creation, the upgrade from v7 and from v1, a second migrate, and the
@@ -29,7 +29,7 @@ struct DatabaseMigratorV8Tests {
     @Test("v7 upgrade keeps every contact and gives each an empty given name")
     func v7ToV8KeepsEveryContactWithAnEmptyGivenName() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v7")
         try await queue.write { db in
             try db.execute(sql: """
@@ -62,13 +62,13 @@ struct DatabaseMigratorV8Tests {
     @Test("v1 upgrade reaches the latest schema with the column")
     func v1UpgradeToLatestHasGivenName() async throws {
         let queue = try DatabaseQueue()
-        let migrator = RegardsSchema.migrator()
+        let migrator = FondestSchema.migrator()
         try migrator.migrate(queue, upTo: "v1")
 
         try migrator.migrate(queue)
 
         let (column, applied) = try await queue.read { db in
-            (try Self.givenNameColumn(db), try RegardsSchema.migrator().appliedIdentifiers(db))
+            (try Self.givenNameColumn(db), try FondestSchema.migrator().appliedIdentifiers(db))
         }
         #expect(column != nil)
         #expect(applied.contains("v8"))
@@ -77,12 +77,12 @@ struct DatabaseMigratorV8Tests {
     @Test("A second launch's migrate keeps a stored given name")
     func secondMigrateKeepsAStoredGivenName() async throws {
         let queue = try DatabaseQueue()
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
         let contacts = GRDBRepositories(dbQueue: queue).contacts
         let leia = Contact(systemContactRef: "v8-leia", displayName: "Leia Organa", givenName: "Leia")
         try await contacts.upsert(leia)
 
-        try RegardsSchema.migrator().migrate(queue)
+        try FondestSchema.migrator().migrate(queue)
 
         #expect(try await contacts.fetch(id: leia.id)?.givenName == "Leia")
     }

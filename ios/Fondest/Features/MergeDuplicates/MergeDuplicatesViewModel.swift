@@ -48,7 +48,7 @@ public final class MergeDuplicatesViewModel {
 
     public private(set) var candidates: [DuplicateCandidateState] = []
     public private(set) var merged: [MergedGroupState] = []
-    private(set) var loadState: RegardsLoadState = .loading
+    private(set) var loadState: FondestLoadState = .loading
     /// True while a merge, unmerge or skip is writing. The buttons are off.
     private(set) var isSaving = false
     /// A failed write's message, shown in an alert with OK.
@@ -380,7 +380,7 @@ public final class MergeDuplicatesViewModel {
 
     // MARK: - Helpers
 
-    static let log = RegardsLogger.feature("MergeDuplicates")
+    static let log = FondestLogger.feature("MergeDuplicates")
     nonisolated static let pickedRationale = "picked by you"
 
     /// The 2 ids, sorted and joined by "|".

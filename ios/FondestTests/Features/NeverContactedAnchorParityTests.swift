@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// Blocker (staged review): `ContactDetailViewModel.overdueSummary` used to
 /// guard on `lastInteractedAt` alone, reporting "on track" for a tracked,

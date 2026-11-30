@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Regards
+@testable import Fondest
 
 /// TF-14 part 2. While the trial has ended, Edit Contact's Save writes
 /// nothing, opens the paywall and keeps every typed value. Trial and lifetime
