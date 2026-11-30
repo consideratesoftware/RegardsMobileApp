@@ -164,6 +164,56 @@ struct SchedulingPassEraseTests {
         try await Self.expectNothingSurvives(fixture)
     }
 
+    /// Pin. A Contacts reconcile's cycle carry, with its snapshot taken before the erase and
+    /// the family changed through the groups repository, writes nothing: queued behind the
+    /// erase it reads the emptied database after taking the lock, and run after it finds the
+    /// same.
+    @Test(
+        "A cycle carry queued behind the erase, or run after it, writes nothing",
+        arguments: RepositoryContractBackend.allCases, Timing.allCases
+    )
+    func aCycleCarryAfterTheEraseWritesNothing(backend: RepositoryContractBackend, timing: Timing) async throws {
+        let fixture = try await PassFixture(backend: backend, scheduling: true)
+        let first = try await fixture.addContact(1)
+        let second = try await fixture.addContact(2, lastInteracted: "2026-06-08 10:00")
+        try await fixture.pass.runFull()
+        let before = try await fixture.repositories.reminders.fetchSchedule()
+        // The family changes with no regroup, so a carry that read this state would write.
+        let group = ContactGroup(
+            id: try contractUUID(7_900), displayName: first.displayName, primaryContactId: first.id,
+            createdAt: PassFixture.at("2026-01-01 10:00"), createdBy: .suggestionAccepted)
+        try await fixture.repositories.groups.merge(group, memberIds: [first.id, second.id])
+
+        switch timing {
+        case .waitingBehindTheErase:
+            let gate = AsyncGate()
+            let erase = Task {
+                try await fixture.pass.erase {
+                    await gate.wait()
+                    try await fixture.repositories.data.eraseAll()
+                    await fixture.notifications?.removeAll()
+                }
+            }
+            await gate.waitUntilArrived()
+            let writes = await fixture.reminders.writeCount
+            let carry = Task { try await fixture.pass.carryCycles(since: before) }
+            for _ in 0..<20 { await Task.yield() }
+            #expect(await fixture.reminders.writeCount == writes)
+            await gate.open()
+            try await erase.value
+            try await carry.value
+        case .afterTheErase:
+            try await Self.eraseLikeDeleteEverything(fixture)
+        }
+        let writes = await fixture.reminders.writeCount
+        if timing == .afterTheErase {
+            try await fixture.pass.carryCycles(since: before)
+        }
+
+        #expect(await fixture.reminders.writeCount == writes)
+        try await Self.expectNothingSurvives(fixture)
+    }
+
     /// Contact 1 is overdue since 05-08 and contact 2 is due on 06-15, so each
     /// holder writes a row once it runs. `unmerge` starts with them merged, and
     /// `runForOneContact` with a new window override on contact 1 that the run

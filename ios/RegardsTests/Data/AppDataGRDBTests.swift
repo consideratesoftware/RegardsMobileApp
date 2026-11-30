@@ -42,6 +42,25 @@ struct AppDataGRDBTests {
         #expect(Set(try #require(mock["tables"] as? [String: Any]).keys) == Set(tables.keys))
     }
 
+    /// Pin. The schema label is the last applied migration of the reopened file.
+    @Test("An export after a part-way migration and a reopen reports v8")
+    func anExportAfterAPartWayMigrationAndAReopenReportsV8() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppDataGRDBTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) } // `try?`: a leftover temp folder fails nothing.
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let path = root.appendingPathComponent("partway.sqlite").path
+        var queue: DatabaseQueue? = try DatabaseQueue(path: path)
+        try RegardsSchema.migrator().migrate(try #require(queue), upTo: "v5")
+        queue = nil
+
+        let reopened = try DatabaseQueue(path: path)
+        try RegardsSchema.migrator().migrate(reopened)
+        let object = try await Self.exportObject(GRDBAppDataRepository(dbQueue: reopened))
+
+        #expect(object["schema"] as? String == "v8")
+    }
+
     @Test("After an erase every table matches a fresh database, except the kept trial values")
     func eraseMatchesAFreshDatabase() async throws {
         let database = try DatabaseFactory.makeInMemoryDatabase()
