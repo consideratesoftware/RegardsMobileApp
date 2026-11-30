@@ -214,9 +214,9 @@ failed job. Without both proofs, or when an app-owned failure repeats under
 §17, treat it as a product finding.
 
 Both audit workflows (`ios-ci.yml`'s accessibility-audit job and
-`audit-stress.yml`'s 5-job stress matrix) run
-`scripts/prepare-audit-simulator.sh` before testing. Each stress job runs it in
-its own boot step. `macos-latest` jobs are fresh ephemeral VMs, so there is no
+`audit-stress.yml`'s 15-job stress matrix of 5 runs by 3 shards) run
+`scripts/prepare-audit-simulator.sh` before testing. Each audit and stress job runs it
+in its own boot step. `macos-latest` jobs are fresh ephemeral VMs, so there is no
 stale simulator state to clean between runs; what the script does instead is
 resolve the pinned device to one exact UDID and pin every subsequent
 `xcodebuild -destination` to it, normalize the status bar so a real runner glyph

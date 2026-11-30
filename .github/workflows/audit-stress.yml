@@ -1,19 +1,15 @@
 name: Audit stress
 
 # Runs the RegardsAccessibilityTests audit suite 5 times nightly and by manual
-# dispatch to catch probabilistic flakes. Each run is its own matrix job, so
-# one job's time limit covers one suite run. The single-run `Accessibility
-# audit` in `iOS CI` runs after merges to main; neither audit is a per-PR
-# gate.
+# dispatch to catch probabilistic flakes. Each run is 3 matrix jobs, one per
+# shard of the suite, so one job's time limit covers one shard. The
+# single-run `Accessibility audit` in `iOS CI` runs after merges to main;
+# neither audit is a per-PR gate.
 #
-# Sizing, from run 44144949564 (cancelled at the old 120-minute limit): the
-# suite has 82 tests (2 skipped) and one run takes about 30 minutes (29.9,
-# 30.9 and 29.1 in iterations 1 to 3). Boot took 3.6 minutes and the build 3.7.
-# Five iterations in one job would need about 157 minutes, and each added test
-# costs about 22 seconds per iteration, so 5 iterations in a row add about 1.8
-# minutes per test. As a matrix of 5 jobs with 2 in parallel, growth costs
-# about 22 seconds per test per job. With 2 jobs at a time, the 5 jobs run in
-# 3 rounds.
+# Sizing: see the comment on the job below. The suite has 151 tests and one
+# unsharded run takes more than 60 minutes (77 minutes on 2026-11-29), so
+# 5 serial runs do not fit in a job. 15 shard jobs at 5 in parallel run in 3
+# rounds of about 36 minutes.
 #
 # This used to run on every pull request. The header claimed "5-6 minutes
 # per PR"; six consecutive real runs took 23, 23, 29, 33, 38 and 49 minutes,
@@ -63,25 +59,30 @@ env:
 
 jobs:
   audit-stress:
-    name: Accessibility audit stress (run ${{ matrix.run }} of 5)
+    name: Accessibility audit stress (run ${{ matrix.run }} of 5, shard ${{ matrix.shard }} of 3)
     runs-on: macos-latest
     strategy:
-      # Each job is one suite run. Let all 5 finish so one flake does not hide
-      # the others.
+      # Each job is one shard of one suite run. Let all 15 finish so one flake
+      # does not hide the others.
       fail-fast: false
-      # macos-latest bills at 10x Linux and shares runners with iOS CI, so
-      # run at most 2 of the 5 at once.
-      max-parallel: 2
+      # macos-latest bills at 10x Linux and shares runners with iOS CI. 5 at
+      # once runs the 15 jobs in 3 rounds.
+      max-parallel: 5
       matrix:
         run: [1, 2, 3, 4, 5]
-    # One job is one suite run. Boot (3.6 minutes) and build (3.7) come from
-    # Audit stress run 44144949564. Boot (9.7) and build and test (40.1) come
-    # from the Accessibility audit job in iOS CI, run 44339078682 at c79348d.
-    # One matrix job needs about 3.6 boot + 3.7 build + 30 for one suite run,
-    # about 40 minutes, under the 90-minute limit. The limit leaves room for
-    # the slower iOS CI numbers and bounds the 2026-08-08-class hang at
-    # 8adeb0d instead of letting it run out the default 6-hour job limit.
-    timeout-minutes: 90
+        shard: [1, 2, 3]
+    # One job is one shard of one suite run: 50 or 51 of the 151 tests, split
+    # by scripts/accessibility-test-shard.sh. How I counted: the stress job at
+    # 135 tests spent 59 minutes in tests (about 26 seconds per test) and
+    # about 13 minutes in boot, build and setup. A shard needs about 13 + 1 for
+    # the enumeration check + 22 for tests, about 36 minutes, under the
+    # 45-minute target. 15 jobs at 5 parallel run in 3 rounds of about 36
+    # minutes, about 108 minutes before queue time and about 1.8 hours with a
+    # 1.15x spread (run 46289608085 saw 64 to 77 minutes across jobs). The
+    # 60-minute limit leaves 1.65x headroom and bounds the 2026-08-08-class
+    # hang at 8adeb0d instead of letting it run out the default 6-hour job
+    # limit. Each added test costs about 9 seconds per shard.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: maxim-lobanov/setup-xcode@v1
@@ -109,7 +110,7 @@ jobs:
         # the hang bound.
         timeout-minutes: 20
         run: scripts/prepare-audit-simulator.sh "$SIMULATOR_NAME"
-      - name: Run RegardsAccessibilityTests (run ${{ matrix.run }} of 5)
+      - name: Build for testing
         working-directory: ios
         run: |
           set -o pipefail
@@ -118,19 +119,65 @@ jobs:
             -scheme "$SCHEME" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -configuration Debug \
-            -only-testing:RegardsAccessibilityTests \
-            -resultBundlePath build/RegardsAccessibilityTests-${{ matrix.run }}.xcresult \
             -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            test \
+            build-for-testing \
+            | xcbeautify --renderer github-actions
+      - name: Verify the shard list against xcodebuild
+        # Fails the job when scripts/accessibility-test-shard.sh and
+        # xcodebuild disagree on the test list, so a test the script cannot
+        # see never goes unrun.
+        working-directory: ios
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild \
+            -project Regards.xcodeproj \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -configuration Debug \
+            -only-testing:RegardsAccessibilityTests \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            test-without-building \
+            -enumerate-tests \
+            -test-enumeration-style flat \
+            -test-enumeration-format text \
+            -test-enumeration-output-path build/a11y-enumeration.txt
+          ../scripts/accessibility-test-shard.sh --verify build/a11y-enumeration.txt
+          echo "Enumeration check passed"
+      - name: Run RegardsAccessibilityTests (run ${{ matrix.run }} of 5, shard ${{ matrix.shard }} of 3)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          ../scripts/accessibility-test-shard.sh ${{ matrix.shard }} 3 > build/a11y-shard.txt
+          only_testing=()
+          while IFS= read -r line; do
+            only_testing+=("$line")
+          done < build/a11y-shard.txt
+          xcodebuild \
+            -project Regards.xcodeproj \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -configuration Debug \
+            "${only_testing[@]}" \
+            -resultBundlePath build/RegardsAccessibilityTests-run-${{ matrix.run }}-shard-${{ matrix.shard }}.xcresult \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            test-without-building \
             | xcbeautify --renderer github-actions
       - name: Upload xcresult
-        # A job the 90-minute limit cancels is cancelled, and failure() is
-        # false then, so the partial xcresult needs the cancelled() check.
+        # failure() is false for a job the time limit cancels, so the partial
+        # result needs the cancelled() check.
         if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: RegardsAccessibilityTests-${{ matrix.run }}.xcresult
-          path: ios/build/RegardsAccessibilityTests-${{ matrix.run }}.xcresult
+          name: RegardsAccessibilityTests-run-${{ matrix.run }}-shard-${{ matrix.shard }}.xcresult
+          path: ios/build/RegardsAccessibilityTests-run-${{ matrix.run }}-shard-${{ matrix.shard }}.xcresult
+
