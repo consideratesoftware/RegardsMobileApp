@@ -1063,8 +1063,10 @@ deep-link
 execution, reconciliation/re-import, write-back, calendar
 ingestion, widgets,
 export/delete, snapshot tests, App Store listing metadata (name/bundle/SKU
-for the record: `Fondest: Stay in Touch`,
-`com.consideratesoftware.fondest`, SKU set by the owner; fields empty otherwise).
+reserved 2026-04-15: `Regards: Stay in Touch`,
+`com.consideratesoftware.regards`, `regards-ios`; the rename on 2026-11-29
+(decision #61) needs a new record: `Fondest: Stay in Touch`,
+`com.consideratesoftware.fondest`, `fondest-ios`; fields empty otherwise).
 
 ## 19. Remediation register
 
@@ -1171,7 +1173,7 @@ Every known defect, drift, or stale artifact in the repo as of 2026-07-01, numbe
 
 ### App Store Connect — record state & required fields
 
-Record: name **"Fondest: Stay in Touch"**, bundle `com.consideratesoftware.fondest`, SKU set by the owner, iOS platform. The bundle id changed with the rename (decision #61), so the renamed app is a new install with its own container: no stored data has to stay readable and no migration is needed. Everything else is empty. Fill order:
+Created 2026-04-15: name **"Regards: Stay in Touch"** (bare "Regards" was taken), bundle `com.consideratesoftware.regards`, SKU `regards-ios`, iOS platform. A record cannot change its bundle id, so create a new record: name **"Fondest: Stay in Touch"**, bundle `com.consideratesoftware.fondest`, SKU `fondest-ios`, iOS platform. Leave the old record as it is. The bundle id changed with the rename (decision #61), so the renamed app is a new install with its own container: no stored data has to stay readable and no migration is needed. Everything else is empty. Fill order:
 
 **Before first TestFlight upload:**
 1. Subtitle (30 chars): `Private personal CRM` (fallbacks: `Local-first contact reminders`, `No cloud. No account. No ads.`).
