@@ -1,6 +1,6 @@
 # Agent adapters
 
-Regards has one vendor-neutral review contract exposed through two adapters:
+Fondest has one vendor-neutral review contract exposed through two adapters:
 
 - `.codex/agents/*.toml` for Codex;
 - `.claude/agents/*.md` for Claude Code.

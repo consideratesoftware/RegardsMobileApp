@@ -39,7 +39,7 @@ fi
 task="$*"
 
 codex exec --cd "$repo_root" \
-  "Act as the builder for Regards. Implement the task completely with tests. Do not stage or commit changes. Task: ${task}"
+  "Act as the builder for Fondest. Implement the task completely with tests. Do not stage or commit changes. Task: ${task}"
 
 if [[ -z "$(git status --porcelain)" ]]; then
   echo "Codex completed without changing the worktree; there is nothing to review."
